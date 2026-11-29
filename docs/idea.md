@@ -2,7 +2,22 @@
 
 ## Overall
 
-Community driven website that allows members to share recommendations. Recommendations exist in categories (Album, Restaurant, TV Series, …). Each category has attributes (length, address, artist). Members can score and/or comment on recommendations.
+Community driven website that allows members to share recommendations. Recommendations exist in categories (Album, Restaurant, TV Series, …). Each category has attributes (length, address, artist). Members recommend items and can comment on them.
+
+## What makes it different
+
+- **Many categories in one place**: albums, restaurants, TV series and more, rather than one site per category.
+- **Trusted people**: recommendations come from people you know or choose to trust. Members can filter the site to only the people they follow, but this is optional, not forced.
+- **No ads or paid placement**: nothing can be promoted for money, and businesses cannot buy visibility.
+- **AI-agent friendly**: full MCP access, so members' assistants can search and contribute (see MCP access).
+
+## Community
+
+The site is open to everyone. It is expected to start with friends and invitees and grow from there.
+
+Members can follow other members. Recommendations from people a member follows carry more weight in what that member sees.
+
+Later (not in the first version): regional editions, for example a Laax subdomain, focused on local restaurants and events.
 
 ## People
 
@@ -11,20 +26,167 @@ Community driven website that allows members to share recommendations. Recommend
 - **Moderators** are Members who are looking after some aspect of the content of the site.
 - **Administrators** have control over the site, for example creating or approving new categories.
 
+## Membership
+
+Joining is invite-only at first. An administrator can open public sign-up later.
+
+Members log in with a one-time link or code sent by email (no passwords). Other login methods may be added over time.
+
+Anti-spam starts simple:
+
+- New members have a posting limit for an initial period. An administrator sets how long that period lasts.
+- The site records who invited whom.
+- Further measures (a bot check at sign-up, removing the right to invite from members whose invitees misbehave) can be added if needed.
+
+A member's public profile shows a display name of their choice, an optional short bio and photo, and their recommendations. A real name or email address is not shown or required.
+
+## Categories
+
+Members can propose a new category, with its attributes. An administrator approves or edits it before it goes live.
+
+Every item has a name (what it is) and can have a URL. Beyond that, each category defines its own attributes, for example:
+
+- a restaurant or an event needs a location;
+- an event needs a date and time.
+
+Each attribute is set per category as required or optional, and as searchable/filterable or not.
+
+When a category's attributes change, existing items are kept. New attributes stay blank until someone fills them in; removed attributes are hidden, not deleted.
+
+**To be decided:** the full set of attribute types, and whether there should be classes of category (for example, a "place" class that always has a location, or an "event" class that always has a date and time), so similar categories share attributes.
+
 ## Recommendations
+
+The site separates the thing being recommended from the people recommending it:
+
+- An **item** is the thing itself (an album, a restaurant, a TV series). It belongs to one category and holds that category's attributes. Each item exists once on the site.
+- A **recommendation** is a member's endorsement of an item, with their own note on why. Many members can recommend the same item; each member recommends an item at most once.
+
+There are no scores or ratings. Recommending is the only signal: a member either recommends an item (for example by starring it) or does not. There is no negative rating.
+
+Comments belong to the item and are a flat list, with no replies.
+
+Visitors can view items as:
+
+- **Most recommended**: the items with the most recommendations;
+- **Trending**: items gaining recommendations recently.
 
 A recommendation is member submitted. Either manually entered, or via a submitted URL which the site attempts to scan to propose what is being recommended.
 
-Some recommendations may be time-bound in their interest, for example for an upcoming event.
+### URL scanning
+
+The scan reads the page's built-in metadata first, then uses AI to fill gaps and suggest the category. It pre-fills the submission form; the member always checks and corrects it before it is saved.
+
+Sources to handle well, eventually:
+
+- Apple Music and Spotify (title, artist, year, cover, length);
+- Google Maps and restaurant websites (name, address, location, website);
+- TV and film (IMDb, streaming services);
+- event pages (ticket sites, venue pages: date, time, place).
+
+The first version may support only some of these, matching the categories it launches with.
+
+Items can have an image (cover art, a restaurant photo), taken from the scanned page where allowed, or uploaded by the member.
+
+When a member submits something that already exists, the site shows the matching item and offers to add their recommendation to it instead of creating a duplicate.
+
+### Time-bound items
+
+Some items are only of interest for a time:
+
+- **one-off events**: a concert, a festival, a talk;
+- **seasonal things**: a ski-season pop-up bar, a summer terrace, a Christmas market.
+
+A time-bound item has a start date and time, and optionally an end date and time.
+
+Once it has passed, it is archived: it drops out of feeds and default search, but stays on the site marked "past", with its recommendations and comments.
+
+Something that repeats (a yearly festival, a seasonal bar) stays the same item and gets its next dates; its recommendations carry over.
+
+## Interests and privacy
+
+The site learns a member's interests from what they state, plus their own activity: what they recommend and who they follow. It does not track what they merely view.
+
+Members can:
+
+- see and edit what the site thinks they are interested in;
+- turn personalisation off and use the general feed;
+- export their data and delete their account, in line with Swiss data protection law and GDPR.
+
+Visitors (not logged in) see the general feed (most recommended and trending) with no tracking and no cookies beyond what the site needs to work.
+
+Recommendations are public and named: anyone can see who recommended what. This is what makes "trusted people" work.
 
 ## Usage
 
-When a visitor or member comes to the site it will display a mixture of top recommendations and recommendations that align with the member’s registered or perceived interests.
+When a visitor comes to the site it displays the most recommended and trending items. For a logged-in member it mixes these with recommendations from people they follow and items that match their interests (see Interests and privacy).
 
 Visitors may search by categories and attributes.
 
-Members may flag a recommendation for moderation, selecting from a list of reasons.
+Members may flag an item, recommendation or comment for moderation, selecting from a list of reasons (see Moderation).
+
+## Moderation
+
+Moderators are assigned a category, a region (once regional editions exist, e.g. Laax), or both, and look after the content within it.
+
+Flag reasons:
+
+- spam or self-promotion;
+- wrong details or a duplicate;
+- offensive or inappropriate;
+- expired or closed (restaurant closed, event over, link dead).
+
+Moderators can:
+
+- edit items, move them to another category, and merge duplicates;
+- hide content pending review, or remove it;
+- warn a member, or suspend them for a time;
+- dismiss a flag, but only with a written justification.
+
+Every moderator action is recorded in an audit log, visible to administrators.
+
+In general a member is told when their content is hidden or removed, or when they are warned or suspended, with the reason. There may be edge cases where they are not (to be decided).
 
 ## MCP access
 
-The site is accessible as an MCP server. Give members, moderators and administrators the ability to interact with the site content.
+The site is accessible as an MCP server, so members' AI assistants can use it. It is for logged-in members, moderators and administrators only; each acts with exactly their own permissions, no more.
+
+Members can, through MCP:
+
+- search and read items, recommendations and comments;
+- recommend existing items and submit new ones (including from a URL).
+
+Commenting, flagging, following and profile changes stay on the website.
+
+Moderators and administrators can do all of their work through MCP: reviewing flags, editing, merging and hiding content, approving categories. These actions go into the same audit log as actions on the website.
+
+Content added through an assistant is labelled as such ("added via assistant"), and assistants are rate-limited in how much they can submit.
+
+## Other features
+
+- **Save for later**: bookmark an item you want to try, without recommending it.
+- **Personal lists**: a member's own shareable lists, for example "My Laax restaurants".
+- **Notifications**: when someone you follow recommends something, or someone comments on an item you recommended.
+
+## Non-goals
+
+Things the site will never do:
+
+- show ads or offer paid placement;
+- offer business accounts, or let a business respond as the business;
+- carry negative reviews or ratings: it is a recommendation site, not a complaints site;
+- rate people: only things are recommended, never individuals.
+
+## First version
+
+Launch categories: **Restaurant** and **TV Series**. Together they cover a place with a location and a simple non-place category.
+
+Included: invite-only membership with email login, items and recommendations, flat comments, following, most recommended and trending views, search by category and attribute, URL scanning for the launch categories (Google Maps and restaurant sites; IMDb and streaming services), images, flagging and moderation, and the audit log.
+
+Later:
+
+- interest matching (the first version uses most recommended, trending and people you follow);
+- MCP access;
+- member-proposed categories (administrators create categories at first);
+- further categories, such as Album and Event;
+- regional editions.
