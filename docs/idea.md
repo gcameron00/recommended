@@ -26,6 +26,20 @@ Later (not in the first version): regional editions, for example a Laax subdomai
 - **Moderators** are Members who are looking after some aspect of the content of the site.
 - **Administrators** have control over the site, for example creating or approving new categories.
 
+## Membership
+
+Joining is invite-only at first. An administrator can open public sign-up later.
+
+Members log in with a one-time link or code sent by email (no passwords). Other login methods may be added over time.
+
+Anti-spam starts simple:
+
+- New members have a posting limit for an initial period. An administrator sets how long that period lasts.
+- The site records who invited whom.
+- Further measures (a bot check at sign-up, removing the right to invite from members whose invitees misbehave) can be added if needed.
+
+A member's public profile shows a display name of their choice, an optional short bio and photo, and their recommendations. A real name or email address is not shown or required.
+
 ## Categories
 
 Members can propose a new category, with its attributes. An administrator approves or edits it before it goes live.
