@@ -26,6 +26,21 @@ Later (not in the first version): regional editions, for example a Laax subdomai
 - **Moderators** are Members who are looking after some aspect of the content of the site.
 - **Administrators** have control over the site, for example creating or approving new categories.
 
+## Categories
+
+Members can propose a new category, with its attributes. An administrator approves or edits it before it goes live.
+
+Every item has a name (what it is) and can have a URL. Beyond that, each category defines its own attributes, for example:
+
+- a restaurant or an event needs a location;
+- an event needs a date and time.
+
+Each attribute is set per category as required or optional, and as searchable/filterable or not.
+
+When a category's attributes change, existing items are kept. New attributes stay blank until someone fills them in; removed attributes are hidden, not deleted.
+
+**To be decided:** the full set of attribute types, and whether there should be classes of category (for example, a "place" class that always has a location, or an "event" class that always has a date and time), so similar categories share attributes.
+
 ## Recommendations
 
 The site separates the thing being recommended from the people recommending it:
