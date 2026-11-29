@@ -119,7 +119,7 @@ Recommendations are public and named: anyone can see who recommended what. This 
 
 ## Usage
 
-When a visitor or member comes to the site it will display a mixture of top recommendations and recommendations that align with the member’s registered or perceived interests.
+When a visitor comes to the site it displays the most recommended and trending items. For a logged-in member it mixes these with recommendations from people they follow and items that match their interests (see Interests and privacy).
 
 Visitors may search by categories and attributes.
 
