@@ -75,7 +75,18 @@ A recommendation is member submitted. Either manually entered, or via a submitte
 
 When a member submits something that already exists, the site shows the matching item and offers to add their recommendation to it instead of creating a duplicate.
 
-Some recommendations may be time-bound in their interest, for example for an upcoming event.
+### Time-bound items
+
+Some items are only of interest for a time:
+
+- **one-off events**: a concert, a festival, a talk;
+- **seasonal things**: a ski-season pop-up bar, a summer terrace, a Christmas market.
+
+A time-bound item has a start date and time, and optionally an end date and time.
+
+Once it has passed, it is archived: it drops out of feeds and default search, but stays on the site marked "past", with its recommendations and comments.
+
+Something that repeats (a yearly festival, a seasonal bar) stays the same item and gets its next dates; its recommendations carry over.
 
 ## Interests and privacy
 
