@@ -1,9 +1,9 @@
 # Rename to match the Worker you connect in the Cloudflare dashboard.
 # The first build fails until they match: no fix-up PR is opened for you.
-name = "CHANGE-ME"
+name = "recommended"
 main = "src/index.js"
 # Update to today's date when starting a new project.
-compatibility_date = "2026-11-01"
+compatibility_date = "2026-11-29"
 
 # workers.dev URL for production; Preview URLs for non-production branches.
 # Turn workers_dev off once a custom domain is set up (see below).
