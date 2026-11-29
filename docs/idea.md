@@ -2,7 +2,7 @@
 
 ## Overall
 
-Community driven website that allows members to share recommendations. Recommendations exist in categories (Album, Restaurant, TV Series, …). Each category has attributes (length, address, artist). Members can score and/or comment on recommendations.
+Community driven website that allows members to share recommendations. Recommendations exist in categories (Album, Restaurant, TV Series, …). Each category has attributes (length, address, artist). Members recommend items and can comment on them.
 
 ## What makes it different
 
@@ -48,7 +48,14 @@ The site separates the thing being recommended from the people recommending it:
 - An **item** is the thing itself (an album, a restaurant, a TV series). It belongs to one category and holds that category's attributes. Each item exists once on the site.
 - A **recommendation** is a member's endorsement of an item, with their own note on why. Many members can recommend the same item; each member recommends an item at most once.
 
-Scores and comments belong to the item, gathered from all members.
+There are no scores or ratings. Recommending is the only signal: a member either recommends an item (for example by starring it) or does not. There is no negative rating.
+
+Comments belong to the item and are a flat list, with no replies.
+
+Visitors can view items as:
+
+- **Most recommended**: the items with the most recommendations;
+- **Trending**: items gaining recommendations recently.
 
 A recommendation is member submitted. Either manually entered, or via a submitted URL which the site attempts to scan to propose what is being recommended.
 
