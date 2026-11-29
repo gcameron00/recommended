@@ -1,56 +1,59 @@
-# template-worker
+# Recommended
 
-Starting point for a Cloudflare Worker with static files, deployed by
-**Workers Builds** (Cloudflare's GitHub integration) with **Worker Previews**
-for every non-production branch. There is no GitHub Actions deploy.
+A community website for sharing recommendations: albums, restaurants, TV
+series and more, from people you know and trust. No scores, no ads, no
+negative reviews: you either recommend something or you don't.
+
+The full concept is in **[docs/idea.md](docs/idea.md)**.
+
+## Where we're heading
+
+- **Items and recommendations.** Each thing (a restaurant, a TV series)
+  exists once on the site. Members recommend it, with a note on why. See
+  [Recommendations](docs/idea.md#recommendations).
+- **Categories with their own attributes.** A restaurant has a location; an
+  event has dates. Members propose new categories and administrators approve
+  them. See [Categories](docs/idea.md#categories).
+- **Trusted people.** Members follow each other and can filter the site to
+  the people they follow. See [Community](docs/idea.md#community).
+- **Easy submission.** Paste a link and the site proposes what it is; the
+  member checks it before saving. See [URL scanning](docs/idea.md#url-scanning).
+- **Privacy first.** Interests come from what members say and do, not what
+  they view; visitors are not tracked. See
+  [Interests and privacy](docs/idea.md#interests-and-privacy).
+- **Moderation** per category or region, with an audit log. See
+  [Moderation](docs/idea.md#moderation).
+- **AI-agent friendly.** An MCP server so members' assistants can search and
+  contribute. See [MCP access](docs/idea.md#mcp-access).
+
+What the site will never do is listed under
+[Non-goals](docs/idea.md#non-goals).
+
+## Status
+
+Concept stage. The site currently shows a holding page.
+
+The [first version](docs/idea.md#first-version) will launch invite-only with
+two categories, **Restaurant** and **TV Series**. Interest matching, MCP
+access and member-proposed categories follow later.
 
 ## Layout
 
 ```
+docs/idea.md       the concept: what the site is and the decisions made so far
 public/            static files, served directly by Workers Assets
-  index.html
-  assets/css/styles.css
-  assets/js/main.js
-  assets/favicon.svg
 src/index.js       Worker entry point (runs for paths that aren't files, e.g. /api/*)
 test/              node:test tests (no dependencies)
 wrangler.toml      Worker config: production at the top, Previews in [previews]
-.claude/           SessionStart hook: offers the rename in a new repo
 .github/workflows/ci.yml   runs npm test on PRs and pushes to main
 ```
 
-## New project checklist
+## Deployment
 
-1. **Create the repo** from this template.
-2. **Rename before connecting.** Set `name` in `wrangler.toml` to the Worker
-   name you'll use in the dashboard (it defaults to the repo name), and
-   `name` in `package.json`. If you connect first, the build fails with a
-   Worker name error and Cloudflare does not open a fix-up PR: fix the name
-   and push again. Opening a Claude Code session on the new repo does this
-   for you: a SessionStart hook (`.claude/hooks/session-start.sh`) spots the
-   placeholders and Claude offers the rename.
-3. **Connect the Worker** in the Cloudflare dashboard: Workers & Pages →
-   Create → Import a repository → pick the new repo.
-   - Production branch: `main`
-   - Build command: empty
-   - Deploy command: `npm run deploy`
-   - **Builds for non-production branches: on**, Preview command:
-     `npm run preview`. This is its own field (Settings → Build → Previews
-     Base). Previews created before you change it keep their old command.
-4. **Check you're on Worker Previews.** Open Settings → Build. If it shows a
-   **Set up Worker Previews** banner, the Worker is on the old preview model:
-   branch builds are plain version uploads and the PR comment has no Preview
-   URL. Select **Set up** and switch (it can't be undone); the next push to a
-   branch builds a real Preview.
-5. **Push and check.** `main` deploys to production; any other branch gets a
-   Preview URL, posted as a comment on its pull request. `/api/health` should
-   return `"environment":"production"` on production and `"preview"` on a
-   Preview URL, and the home page shows it.
-6. **Protect Previews if needed.** Preview URLs are public by default. Turn
-   on Access in Worker → Settings → Domains & Routes → Preview URLs. That
-   Access app has its own AUD tag (see Access below).
-7. **Tidy up.** Set `compatibility_date` in `wrangler.toml` to today, update
-   the LICENSE year if needed, and replace this README with the project's own.
+Deployed by **Cloudflare Workers Builds**, with no GitHub Actions deploy.
+`main` deploys to production with `npm run deploy`; every other branch gets a
+Preview URL with `npm run preview`. `/api/health` reports
+`"environment":"production"` or `"preview"`.
 
 ## Previews
 

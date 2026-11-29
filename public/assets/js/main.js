@@ -1,5 +1,10 @@
-// Shows which environment served the page (production or preview).
+// On a Preview (or anything not production), show which environment served
+// the page. Production shows nothing.
 fetch("/api/health")
   .then((r) => r.json())
-  .then((d) => { document.getElementById("env").textContent = d.environment; })
-  .catch(() => { document.getElementById("env").textContent = "unavailable"; });
+  .then((d) => {
+    if (d.environment === "production") return;
+    document.getElementById("env").textContent = d.environment;
+    document.getElementById("env-line").hidden = false;
+  })
+  .catch(() => {});
