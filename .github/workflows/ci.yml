@@ -1,0 +1,21 @@
+name: CI
+
+# Deploys are done by Workers Builds (Cloudflare's Git integration):
+# `main` runs `npm run deploy`, other branches `npm run preview`.
+# This workflow only checks the code.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Tests use node:test and need no dependencies. Add `npm ci` (with a
+      # committed lockfile) once the project has runtime or test dependencies.
+      - run: npm test

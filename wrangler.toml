@@ -1,0 +1,65 @@
+# Rename to match the Worker you connect in the Cloudflare dashboard.
+# The first build fails until they match: no fix-up PR is opened for you.
+name = "CHANGE-ME"
+main = "src/index.js"
+# Update to today's date when starting a new project.
+compatibility_date = "2026-11-01"
+
+# workers.dev URL for production; Preview URLs for non-production branches.
+# Turn workers_dev off once a custom domain is set up (see below).
+workers_dev = true
+preview_urls = true
+
+# Custom domain (production only; Previews never use routes).
+# routes = [
+#   { pattern = "example.gcameron.com", custom_domain = true }
+# ]
+
+# Files in ./public are served directly. The Worker only runs for paths that
+# don't match a file (e.g. /api/*). Set run_worker_first = true if every
+# request must reach the Worker first (e.g. to check Access on all paths).
+[assets]
+directory = "public"
+binding = "ASSETS"
+
+[vars]
+ENVIRONMENT = "production"
+
+# Cloudflare Access: uncomment if the Worker verifies the Access JWT. Neither
+# value is secret. Zero Trust > Access > Applications > your app > Overview.
+#   ACCESS_TEAM_DOMAIN: "<team>.cloudflareaccess.com"
+#   ACCESS_AUD: the Application Audience (AUD) tag; comma-separate several.
+# ACCESS_TEAM_DOMAIN = "grahamcameron.cloudflareaccess.com"
+# ACCESS_AUD = ""
+
+# D1: uncomment, then `npx wrangler d1 create <name>` and paste the id. Add
+# migrations to `npm run deploy` (see README) so they run before each deploy.
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "CHANGE-ME"
+# database_id = ""
+# migrations_dir = "migrations"
+
+# ---------------------------------------------------------------------------
+# Worker Previews (non-production branches, built by Workers Builds with
+# `npm run preview`). This block is required for Previews, even if empty.
+# Previews do NOT inherit anything above: repeat every var and binding here,
+# pointing at preview resources, never production data.
+# ---------------------------------------------------------------------------
+[previews]
+
+[previews.vars]
+ENVIRONMENT = "preview"
+
+# Access for Preview URLs is a separate Access application with its own AUD
+# (Worker > Settings > Domains & Routes > Preview URLs > Enable Cloudflare
+# Access). You may list both AUD tags, comma-separated, in either block.
+# ACCESS_TEAM_DOMAIN = "grahamcameron.cloudflareaccess.com"
+# ACCESS_AUD = ""
+
+# Separate preview database. If you use migrations, the preview script also
+# needs a wrangler.preview-migrations.toml pointing at this database (see README).
+# [[previews.d1_databases]]
+# binding = "DB"
+# database_name = "CHANGE-ME-preview"
+# database_id = ""

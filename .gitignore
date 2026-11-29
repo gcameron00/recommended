@@ -1,0 +1,25 @@
+# macOS
+.DS_Store
+
+# Windows
+Thumbs.db
+
+# Node / build output
+node_modules/
+dist/
+build/
+*.log
+
+# Wrangler local state and secrets
+.wrangler/
+.dev.vars
+.dev.vars.*
+.env
+.env.*
+
+# Editor settings
+.vscode/
+.idea/
+
+# Claude Code personal settings
+.claude/settings.local.json
