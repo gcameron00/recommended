@@ -161,3 +161,32 @@ Commenting, flagging, following and profile changes stay on the website.
 Moderators and administrators can do all of their work through MCP: reviewing flags, editing, merging and hiding content, approving categories. These actions go into the same audit log as actions on the website.
 
 Content added through an assistant is labelled as such ("added via assistant"), and assistants are rate-limited in how much they can submit.
+
+## Other features
+
+- **Save for later**: bookmark an item you want to try, without recommending it.
+- **Personal lists**: a member's own shareable lists, for example "My Laax restaurants".
+- **Notifications**: when someone you follow recommends something, or someone comments on an item you recommended.
+
+## Non-goals
+
+Things the site will never do:
+
+- show ads or offer paid placement;
+- offer business accounts, or let a business respond as the business;
+- carry negative reviews or ratings: it is a recommendation site, not a complaints site;
+- rate people: only things are recommended, never individuals.
+
+## First version
+
+Launch categories: **Restaurant** and **TV Series**. Together they cover a place with a location and a simple non-place category.
+
+Included: invite-only membership with email login, items and recommendations, flat comments, following, most recommended and trending views, search by category and attribute, URL scanning for the launch categories (Google Maps and restaurant sites; IMDb and streaming services), images, flagging and moderation, and the audit log.
+
+Later:
+
+- interest matching (the first version uses most recommended, trending and people you follow);
+- MCP access;
+- member-proposed categories (administrators create categories at first);
+- further categories, such as Album and Event;
+- regional editions.
