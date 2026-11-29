@@ -4,6 +4,21 @@
 
 Community driven website that allows members to share recommendations. Recommendations exist in categories (Album, Restaurant, TV Series, …). Each category has attributes (length, address, artist). Members can score and/or comment on recommendations.
 
+## What makes it different
+
+- **Many categories in one place**: albums, restaurants, TV series and more, rather than one site per category.
+- **Trusted people**: recommendations come from people you know or choose to trust. Members can filter the site to only the people they follow, but this is optional, not forced.
+- **No ads or paid placement**: nothing can be promoted for money, and businesses cannot buy visibility.
+- **AI-agent friendly**: full MCP access, so members' assistants can search and contribute (see MCP access).
+
+## Community
+
+The site is open to everyone. It is expected to start with friends and invitees and grow from there.
+
+Members can follow other members. Recommendations from people a member follows carry more weight in what that member sees.
+
+Later (not in the first version): regional editions, for example a Laax subdomain, focused on local restaurants and events.
+
 ## People
 
 - **Visitors** are users of the site who are either not a member or not logged in.
