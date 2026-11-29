@@ -63,6 +63,20 @@ When a member submits something that already exists, the site shows the matching
 
 Some recommendations may be time-bound in their interest, for example for an upcoming event.
 
+## Interests and privacy
+
+The site learns a member's interests from what they state, plus their own activity: what they recommend and who they follow. It does not track what they merely view.
+
+Members can:
+
+- see and edit what the site thinks they are interested in;
+- turn personalisation off and use the general feed;
+- export their data and delete their account, in line with Swiss data protection law and GDPR.
+
+Visitors (not logged in) see the general feed (most recommended and trending) with no tracking and no cookies beyond what the site needs to work.
+
+Recommendations are public and named: anyone can see who recommended what. This is what makes "trusted people" work.
+
 ## Usage
 
 When a visitor or member comes to the site it will display a mixture of top recommendations and recommendations that align with the member’s registered or perceived interests.
