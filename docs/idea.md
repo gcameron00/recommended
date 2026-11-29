@@ -149,4 +149,15 @@ In general a member is told when their content is hidden or removed, or when the
 
 ## MCP access
 
-The site is accessible as an MCP server. Give members, moderators and administrators the ability to interact with the site content.
+The site is accessible as an MCP server, so members' AI assistants can use it. It is for logged-in members, moderators and administrators only; each acts with exactly their own permissions, no more.
+
+Members can, through MCP:
+
+- search and read items, recommendations and comments;
+- recommend existing items and submit new ones (including from a URL).
+
+Commenting, flagging, following and profile changes stay on the website.
+
+Moderators and administrators can do all of their work through MCP: reviewing flags, editing, merging and hiding content, approving categories. These actions go into the same audit log as actions on the website.
+
+Content added through an assistant is labelled as such ("added via assistant"), and assistants are rate-limited in how much they can submit.
