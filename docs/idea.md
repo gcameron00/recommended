@@ -13,7 +13,16 @@ Community driven website that allows members to share recommendations. Recommend
 
 ## Recommendations
 
+The site separates the thing being recommended from the people recommending it:
+
+- An **item** is the thing itself (an album, a restaurant, a TV series). It belongs to one category and holds that category's attributes. Each item exists once on the site.
+- A **recommendation** is a member's endorsement of an item, with their own note on why. Many members can recommend the same item; each member recommends an item at most once.
+
+Scores and comments belong to the item, gathered from all members.
+
 A recommendation is member submitted. Either manually entered, or via a submitted URL which the site attempts to scan to propose what is being recommended.
+
+When a member submits something that already exists, the site shows the matching item and offers to add their recommendation to it instead of creating a duplicate.
 
 Some recommendations may be time-bound in their interest, for example for an upcoming event.
 
