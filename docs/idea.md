@@ -83,7 +83,29 @@ When a visitor or member comes to the site it will display a mixture of top reco
 
 Visitors may search by categories and attributes.
 
-Members may flag a recommendation for moderation, selecting from a list of reasons.
+Members may flag an item, recommendation or comment for moderation, selecting from a list of reasons (see Moderation).
+
+## Moderation
+
+Moderators are assigned a category, a region (once regional editions exist, e.g. Laax), or both, and look after the content within it.
+
+Flag reasons:
+
+- spam or self-promotion;
+- wrong details or a duplicate;
+- offensive or inappropriate;
+- expired or closed (restaurant closed, event over, link dead).
+
+Moderators can:
+
+- edit items, move them to another category, and merge duplicates;
+- hide content pending review, or remove it;
+- warn a member, or suspend them for a time;
+- dismiss a flag, but only with a written justification.
+
+Every moderator action is recorded in an audit log, visible to administrators.
+
+In general a member is told when their content is hidden or removed, or when they are warned or suspended, with the reason. There may be edge cases where they are not (to be decided).
 
 ## MCP access
 
