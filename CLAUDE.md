@@ -1,5 +1,21 @@
 # Notes for Claude
 
+## How we work
+
+- Every change goes through a pull request from a branch. A human reviews it
+  in the branch's Preview, then approves and merges it. Do not approve or
+  merge a PR yourself unless the human explicitly asks you to.
+- Keep documentation up to date in the same PR as the change:
+  `docs/idea.md` (what the site does), `docs/plan.md` (progress, phases,
+  decisions), `README.md` (setup and status). Tick off plan steps as they
+  are finished.
+- Previews must replicate production: every binding (D1, R2, KV, vars,
+  secrets) has its own preview resource, migrations run on both, and preview
+  data is seeded, never copied from production. See `docs/plan.md`,
+  "Previews replicate production".
+
+## Repo notes
+
 - New repo from this template? If `wrangler.toml` still has
   `name = "CHANGE-ME"` (or `package.json` has `"name": "change-me"`), first
   offer to rename both to the repo name and set `compatibility_date` to today;
