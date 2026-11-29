@@ -73,6 +73,21 @@ Visitors can view items as:
 
 A recommendation is member submitted. Either manually entered, or via a submitted URL which the site attempts to scan to propose what is being recommended.
 
+### URL scanning
+
+The scan reads the page's built-in metadata first, then uses AI to fill gaps and suggest the category. It pre-fills the submission form; the member always checks and corrects it before it is saved.
+
+Sources to handle well, eventually:
+
+- Apple Music and Spotify (title, artist, year, cover, length);
+- Google Maps and restaurant websites (name, address, location, website);
+- TV and film (IMDb, streaming services);
+- event pages (ticket sites, venue pages: date, time, place).
+
+The first version may support only some of these, matching the categories it launches with.
+
+Items can have an image (cover art, a restaurant photo), taken from the scanned page where allowed, or uploaded by the member.
+
 When a member submits something that already exists, the site shows the matching item and offers to add their recommendation to it instead of creating a duplicate.
 
 ### Time-bound items
