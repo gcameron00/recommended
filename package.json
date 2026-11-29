@@ -1,7 +1,7 @@
 {
   "name": "recommended",
   "private": true,
-  "description": "",
+  "description": "Community website for sharing recommendations",
   "license": "MIT",
   "type": "module",
   "scripts": {
