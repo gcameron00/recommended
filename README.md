@@ -4,7 +4,8 @@ A community website for sharing recommendations: albums, restaurants, TV
 series and more, from people you know and trust. No scores, no ads, no
 negative reviews: you either recommend something or you don't.
 
-The full concept is in **[docs/idea.md](docs/idea.md)**.
+The full concept is in **[docs/idea.md](docs/idea.md)**; how and in what
+order we're building it is in **[docs/plan.md](docs/plan.md)**.
 
 ## Where we're heading
 
@@ -35,12 +36,21 @@ Concept stage. The site currently shows a holding page.
 
 The [first version](docs/idea.md#first-version) will launch invite-only with
 two categories, **Restaurant** and **TV Series**. Interest matching, MCP
-access and member-proposed categories follow later.
+access and member-proposed categories follow later. Progress is tracked in
+the [plan's phases](docs/plan.md#phases).
+
+## How we work
+
+Every change is a pull request. A human reviews it in the branch's Preview,
+then approves and merges it. Docs are updated in the same PR as the change,
+and Previews replicate production with their own data. Details in
+[docs/plan.md](docs/plan.md#how-we-work).
 
 ## Layout
 
 ```
 docs/idea.md       the concept: what the site is and the decisions made so far
+docs/plan.md       how we build it: working practices, phases, open decisions
 public/            static files, served directly by Workers Assets
 src/index.js       Worker entry point (runs for paths that aren't files, e.g. /api/*)
 test/              node:test tests (no dependencies)

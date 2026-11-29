@@ -1,0 +1,177 @@
+# Plan
+
+How we get from the holding page to the [first version](idea.md#first-version)
+described in [idea.md](idea.md), and what comes after.
+
+`idea.md` says **what** the site is. This file says **how and in what order**
+we build it. Both are kept up to date as work happens (see
+[How we work](#how-we-work)).
+
+## How we work
+
+- **Every change is a pull request.** Agents (and people) work on a branch and
+  open a PR. Nothing is pushed straight to `main`.
+- **Review happens in the Preview.** Every branch gets a Preview URL from
+  Workers Builds. A human checks the change there, not just the diff.
+- **A human approves and merges.** Agents do not approve or merge PRs unless
+  the human explicitly asks them to.
+- **Documentation stays current.** A PR that changes behaviour, setup or
+  decisions also updates the docs it affects: `idea.md` for what the site
+  does, this plan for progress and decisions, `README.md` for setup and
+  status. Ticking off a step here is part of the PR that finishes it.
+- **Tests stay green.** `npm test` runs on every PR. New behaviour comes with
+  tests.
+
+## Previews replicate production
+
+A Preview should behave like production, with its own data, so that reviewing
+in a Preview is meaningful and never touches real members' data.
+
+- **Every binding has a preview twin.** Anything added at the top of
+  `wrangler.toml` (D1 database, R2 bucket, vars, secrets) is repeated under
+  `[previews]`, pointing at a separate preview resource. Previews inherit
+  nothing.
+- **Migrations run on both.** `npm run deploy` applies D1 migrations to the
+  production database before deploying; `npm run preview` applies them to the
+  preview database before creating the Preview (see README, D1).
+- **Seed data for previews.** The preview database has a small, repeatable set
+  of fake members, categories, items and recommendations, so a reviewer has
+  something to look at. Never copy production data into it.
+- **One preview database, shared by all branches.** Keep it simple: there is
+  one preview database, not one per branch. So migrations must be additive and
+  safe to apply while another branch's Preview is using the same database.
+- **Scheduled jobs don't run in Previews.** Cron Triggers apply to production
+  only. Anything scheduled (trending, archiving past events) must also be
+  callable on demand, for example from an admin page, so it can be checked in
+  a Preview.
+- **Email in Previews.** Login emails from a Preview go only to an allowlist of
+  reviewer addresses (or are shown on screen), never to arbitrary addresses.
+- **Previews are protected.** Preview URLs are public by default. Turn on
+  Cloudflare Access for Previews before the first Preview with login or data
+  in it.
+
+## Technical shape
+
+Kept deliberately small, all on Cloudflare:
+
+| Need | Choice |
+|---|---|
+| Web app and API | This Worker; static files from `public/` |
+| Data | D1 (production and preview databases) |
+| Images | R2 (production and preview buckets) |
+| Login | Email one-time code or link; sessions in D1 |
+| Sending email | To be chosen (see [Decisions](#decisions-to-make)) |
+| URL scanning | Page metadata, then Workers AI to fill gaps |
+| Trending, archiving | Computed at query time, or a Cron Trigger plus an on-demand admin action |
+| MCP server (later) | Served by this Worker, using the same permissions as the website |
+
+Plain JavaScript, no framework unless a need appears.
+
+## Phases
+
+Each phase is one or more PRs, each reviewed in its Preview. A phase is done
+when its steps are merged and the docs reflect it.
+
+### Phase 0: Foundations
+
+- [x] Worker connected to Workers Builds, production and Previews building
+- [x] Concept written up in `idea.md`
+- [x] Holding page and project README
+- [ ] Turn on Cloudflare Access for Previews
+- [ ] Create production and preview D1 databases; wire migrations into
+      `deploy` and `preview` scripts
+- [ ] Decide how tests run against D1 (see [Decisions](#decisions-to-make))
+- [ ] First migration: members, sessions, settings
+- [ ] Preview seed data script
+
+### Phase 1: Members and login
+
+- [ ] Invites: an administrator (and later members) create invite links; who
+      invited whom is recorded
+- [ ] Email login with one-time code or link; sessions
+- [ ] Roles: member, moderator, administrator
+- [ ] Profile: display name, optional bio and photo
+- [ ] New-member posting limit, with its length set by an administrator
+- [ ] Log out, and log out everywhere
+
+### Phase 2: Categories and items
+
+- [ ] Settle attribute types and whether categories have classes (open in
+      `idea.md`)
+- [ ] Administrators create and edit categories and their attributes
+- [ ] Launch categories: **Restaurant** and **TV Series**
+- [ ] Items: name, URL, category attributes, image (stored in R2)
+- [ ] Item page
+
+### Phase 3: Recommending and browsing
+
+- [ ] Recommend an item (the star), with an optional note; one per member per
+      item
+- [ ] Submitting an item checks for an existing match and offers to recommend
+      that instead
+- [ ] Home page: most recommended and trending
+- [ ] Browse and search by category and attribute
+- [ ] Member profile page listing their recommendations
+
+### Phase 4: People and conversation
+
+- [ ] Follow members; the home page mixes in recommendations from people you
+      follow
+- [ ] Filter to only people you follow
+- [ ] Comments on items (flat list)
+- [ ] Save for later
+
+### Phase 5: URL scanning
+
+- [ ] Read page metadata (title, description, image, structured data)
+- [ ] Workers AI fills gaps and suggests the category
+- [ ] Pre-filled form that the member always confirms
+- [ ] Good results for Google Maps and restaurant sites, IMDb and streaming
+      services
+
+### Phase 6: Moderation
+
+- [ ] Flag items, recommendations and comments, with the reasons from
+      `idea.md`
+- [ ] Assign moderators to categories
+- [ ] Moderator actions: edit, move, merge, hide, remove, warn, suspend,
+      dismiss with justification
+- [ ] Audit log of all moderator actions, visible to administrators
+- [ ] Tell members about actions on their content (settle the edge cases open
+      in `idea.md`)
+
+### Phase 7: Privacy and launch
+
+- [ ] Members can see and change what the site holds about them
+- [ ] Export my data; delete my account
+- [ ] Privacy page; no cookies beyond the session
+- [ ] Custom domain; decide whether to keep `workers.dev` reachable
+- [ ] Invite the first members
+
+That completes the first version.
+
+## After the first version
+
+Roughly in this order, each re-planned here when it starts:
+
+1. Notifications and personal lists
+2. Interest matching, with members able to see, edit and turn it off
+3. More categories: Album, then Event with time-bound items (dates, archiving,
+   repeats)
+4. Member-proposed categories, approved by administrators
+5. MCP server: members search, read, recommend and submit; moderators and
+   administrators do their work; assistant content labelled and rate-limited
+6. Opening public sign-up, with more anti-spam if needed
+7. Regional editions, starting with Laax
+
+## Decisions to make
+
+| Decision | Needed by | Notes |
+|---|---|---|
+| How tests run against D1 | Phase 0 | Keep `node:test`, or add Cloudflare's Workers test pool. |
+| Email provider for login codes | Phase 1 | Must support a preview allowlist. |
+| Attribute types and category classes | Phase 2 | Open in `idea.md`. |
+| Trending formula | Phase 3 | For example, recommendations in the last 14 days. |
+| When a member is not told about a moderation action | Phase 6 | Open in `idea.md`. |
+| One recommendation per member per item | Phase 3 | Assumed in `idea.md`; confirm. |
+| Domain name | Phase 7 | |
