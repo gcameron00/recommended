@@ -77,7 +77,7 @@ when its steps are merged and the docs reflect it.
 - [x] Worker connected to Workers Builds, production and Previews building
 - [x] Concept written up in `idea.md`
 - [x] Holding page and project README
-- [ ] Turn on Cloudflare Access for Previews
+- [x] Turn on Cloudflare Access for Previews
 - [x] Create production and preview D1 databases; wire migrations into
       `deploy` and `preview` scripts
 - [x] Decide how tests run against D1 (see [Decisions](#decisions-to-make))
@@ -145,7 +145,8 @@ when its steps are merged and the docs reflect it.
 - [ ] Members can see and change what the site holds about them
 - [ ] Export my data; delete my account
 - [ ] Privacy page; no cookies beyond the session
-- [ ] Custom domain; decide whether to keep `workers.dev` reachable
+- [ ] Final custom domain (the temporary one is `recommended.gcameron.com`);
+      decide whether to keep `workers.dev` reachable
 - [ ] Invite the first members
 
 That completes the first version.
@@ -173,7 +174,7 @@ Roughly in this order, each re-planned here when it starts:
 | Trending formula | Phase 3 | For example, recommendations in the last 14 days. |
 | When a member is not told about a moderation action | Phase 6 | Open in `idea.md`. |
 | One recommendation per member per item | Phase 3 | Assumed in `idea.md`; confirm. |
-| Domain name | Phase 7 | |
+| Final domain name | Phase 7 | `recommended.gcameron.com` is temporary. |
 
 ## Decisions made
 
@@ -181,3 +182,5 @@ Roughly in this order, each re-planned here when it starts:
 |---|---|---|
 | How tests run against D1 | Phase 0 | `node:test` with Node's built-in SQLite. Tests apply the real `migrations/` files to an in-memory database through a small D1 stand-in (`test/d1.mjs`). No extra dependencies. |
 | Database location | Phase 0 | Both D1 databases in Western Europe (`weur`). |
+| Temporary domain | Phase 0 | Production runs at `https://recommended.gcameron.com` until the final domain is chosen; `workers.dev` stays on meanwhile. |
+| Preview protection | Phase 0 | Cloudflare Access is on for Preview URLs. |

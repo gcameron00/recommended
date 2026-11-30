@@ -32,8 +32,10 @@ What the site will never do is listed under
 
 ## Status
 
-Phase 0 (foundations). The site shows a holding page; the production and
-preview databases exist, with members, sessions and settings tables.
+Phase 0 (foundations). The site shows a holding page at
+<https://recommended.gcameron.com> (a temporary domain; it will move before
+launch). The production and preview databases exist, with members, sessions
+and settings tables.
 
 The [first version](docs/idea.md#first-version) will launch invite-only with
 two categories, **Restaurant** and **TV Series**. Interest matching, MCP
@@ -79,6 +81,9 @@ secret put NAME` sets one for every new Preview (existing Previews keep
 theirs; use `npx wrangler preview secret put NAME --name <branch>` for one). Routes and Cron Triggers apply to production
 only. Previews need Wrangler 4.135.0 or later, pinned in `package.json`.
 
+Preview URLs are protected by Cloudflare Access: only allowed reviewers can
+open them.
+
 ## Database
 
 D1 (SQLite), with two databases in Western Europe:
@@ -103,9 +108,10 @@ D1 (SQLite), with two databases in Western Europe:
 
 ## Optional pieces
 
-**Custom domain.** Uncomment `routes` in `wrangler.toml`, and set
-`workers_dev = false` if the workers.dev URL shouldn't stay reachable (it isn't
-covered by an Access app on the custom domain).
+**Custom domain.** Production is on `recommended.gcameron.com` for now, set in
+`routes` in `wrangler.toml` and in the dashboard (keep the two in step). When
+it moves, change both, and consider `workers_dev = false` so the workers.dev
+URL isn't reachable.
 
 **Cloudflare Access.** If the Worker verifies the `Cf-Access-Jwt-Assertion`
 token, uncomment `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` in **both** `[vars]`

@@ -6,14 +6,16 @@ main = "src/index.js"
 compatibility_date = "2026-11-29"
 
 # workers.dev URL for production; Preview URLs for non-production branches.
-# Turn workers_dev off once a custom domain is set up (see below).
+# workers_dev stays on while the domain below is temporary.
 workers_dev = true
 preview_urls = true
 
-# Custom domain (production only; Previews never use routes).
-# routes = [
-#   { pattern = "example.gcameron.com", custom_domain = true }
-# ]
+# Custom domain (production only; Previews never use routes). Temporary: the
+# site will move to its final domain before launch (docs/plan.md, Phase 7).
+# Kept here so deploys match the domain set up in the dashboard.
+routes = [
+  { pattern = "recommended.gcameron.com", custom_domain = true }
+]
 
 # Files in ./public are served directly. The Worker only runs for paths that
 # don't match a file (e.g. /api/*). Set run_worker_first = true if every
