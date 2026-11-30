@@ -1,0 +1,9 @@
+# Used only by `npm run preview` to apply migrations and seed data to the
+# PREVIEW database. Never point this at the production database.
+# The id must match [[previews.d1_databases]] in wrangler.toml.
+
+[[d1_databases]]
+binding = "PREVIEW_DB"
+database_name = "recommended-preview"
+database_id = "c4d7b867-6b5e-4bcc-ad54-1145ff6a5e5c"
+migrations_dir = "migrations"
