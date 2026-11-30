@@ -6,9 +6,10 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
-    "preview": "wrangler preview",
-    "test": "node --test \"test/*.test.mjs\""
+    "deploy": "wrangler d1 migrations apply DB --remote && wrangler deploy",
+    "preview": "wrangler d1 migrations apply PREVIEW_DB --remote --config wrangler.preview-migrations.toml && wrangler d1 execute PREVIEW_DB --remote --config wrangler.preview-migrations.toml --file seeds/preview.sql && wrangler preview",
+    "db:local": "wrangler d1 migrations apply DB --local && wrangler d1 execute DB --local --file seeds/preview.sql",
+    "test": "node --disable-warning=ExperimentalWarning --test \"test/*.test.mjs\""
   },
   "devDependencies": {
     "wrangler": "^4.149.0"

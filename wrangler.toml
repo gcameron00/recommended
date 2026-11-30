@@ -32,13 +32,13 @@ ENVIRONMENT = "production"
 # ACCESS_TEAM_DOMAIN = "grahamcameron.cloudflareaccess.com"
 # ACCESS_AUD = ""
 
-# D1: uncomment, then `npx wrangler d1 create <name>` and paste the id. Add
-# migrations to `npm run deploy` (see README) so they run before each deploy.
-# [[d1_databases]]
-# binding = "DB"
-# database_name = "CHANGE-ME"
-# database_id = ""
-# migrations_dir = "migrations"
+# Production database. `npm run deploy` applies migrations/ to it before each
+# deploy. Its preview twin is under [previews] below.
+[[d1_databases]]
+binding = "DB"
+database_name = "recommended"
+database_id = "268ffc73-0a56-432e-8345-433f5aea9907"
+migrations_dir = "migrations"
 
 # ---------------------------------------------------------------------------
 # Worker Previews (non-production branches, built by Workers Builds with
@@ -57,9 +57,11 @@ ENVIRONMENT = "preview"
 # ACCESS_TEAM_DOMAIN = "grahamcameron.cloudflareaccess.com"
 # ACCESS_AUD = ""
 
-# Separate preview database. If you use migrations, the preview script also
-# needs a wrangler.preview-migrations.toml pointing at this database (see README).
-# [[previews.d1_databases]]
-# binding = "DB"
-# database_name = "CHANGE-ME-preview"
-# database_id = ""
+# Separate preview database, shared by all Previews. `npm run preview` applies
+# migrations/ and seeds/preview.sql to it through
+# wrangler.preview-migrations.toml, which must point at this same database.
+[[previews.d1_databases]]
+binding = "DB"
+database_name = "recommended-preview"
+database_id = "c4d7b867-6b5e-4bcc-ad54-1145ff6a5e5c"
+migrations_dir = "migrations"
