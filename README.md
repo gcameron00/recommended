@@ -32,7 +32,8 @@ What the site will never do is listed under
 
 ## Status
 
-Concept stage. The site currently shows a holding page.
+Phase 0 (foundations). The site shows a holding page; the production and
+preview databases exist, with members, sessions and settings tables.
 
 The [first version](docs/idea.md#first-version) will launch invite-only with
 two categories, **Restaurant** and **TV Series**. Interest matching, MCP
@@ -51,10 +52,13 @@ and Previews replicate production with their own data. Details in
 ```
 docs/idea.md       the concept: what the site is and the decisions made so far
 docs/plan.md       how we build it: working practices, phases, open decisions
+migrations/        D1 migrations, applied to production and preview databases
 public/            static files, served directly by Workers Assets
+seeds/preview.sql  fake data loaded into the preview database on every Preview build
 src/index.js       Worker entry point (runs for paths that aren't files, e.g. /api/*)
-test/              node:test tests (no dependencies)
+test/              node:test tests (no dependencies); test/d1.mjs is a D1 stand-in
 wrangler.toml      Worker config: production at the top, Previews in [previews]
+wrangler.preview-migrations.toml   used by npm run preview to migrate the preview database
 .github/workflows/ci.yml   runs npm test on PRs and pushes to main
 ```
 
@@ -75,6 +79,28 @@ secret put NAME` sets one for every new Preview (existing Previews keep
 theirs; use `npx wrangler preview secret put NAME --name <branch>` for one). Routes and Cron Triggers apply to production
 only. Previews need Wrangler 4.135.0 or later, pinned in `package.json`.
 
+## Database
+
+D1 (SQLite), with two databases in Western Europe:
+
+| Database | Used by | Binding |
+|---|---|---|
+| `recommended` | production (`main`) | `DB` at the top of `wrangler.toml` |
+| `recommended-preview` | every Preview, shared | `DB` under `[previews]` |
+
+- **Migrations** live in `migrations/`, numbered `0001_…sql`. `npm run deploy`
+  applies them to production before deploying; `npm run preview` applies
+  them to the preview database (via `wrangler.preview-migrations.toml`,
+  which must only ever point at the preview database). Keep migrations
+  additive: all Previews share one database.
+- **Preview seed data** in `seeds/preview.sql` is loaded after migrations on
+  every Preview build. Fake data only, `example.com` addresses, `INSERT OR
+  IGNORE` so it can run again. Never copy production data into it.
+- **Checking a Preview**: `/api/health` shows `"database":"ok"` and, outside
+  production, the number of members.
+- **Tests** run the real migrations against Node's built-in SQLite
+  (`test/d1.mjs`), so `npm test` needs no database or network.
+
 ## Optional pieces
 
 **Custom domain.** Uncomment `routes` in `wrangler.toml`, and set
@@ -87,19 +113,6 @@ and `[previews.vars]`. Production and Preview are separate Access apps with
 different AUD tags; you can list both, comma-separated. Fail closed when
 either is empty. The `curl` and `albums` repos have working examples.
 
-**D1.** Uncomment the `[[d1_databases]]` and `[[previews.d1_databases]]`
-blocks, create both databases (`npx wrangler d1 create <name>` and
-`<name>-preview`), and paste the ids. To run migrations before every deploy:
-
-```json
-"deploy":  "wrangler d1 migrations apply DB --remote && wrangler deploy",
-"preview": "wrangler d1 migrations apply PREVIEW_DB --remote --config wrangler.preview-migrations.toml && wrangler preview"
-```
-
-`wrangler.preview-migrations.toml` holds a single `[[d1_databases]]` with
-`binding = "PREVIEW_DB"`, the preview database's name and id, and
-`migrations_dir = "migrations"`. Never point it at production. See `albums`.
-
 **Secrets.** Production: `npx wrangler secret put NAME`. Previews: see
 above. Local dev: a `.dev.vars` file (git-ignored).
 
@@ -107,8 +120,9 @@ above. Local dev: a `.dev.vars` file (git-ignored).
 
 ```
 npm install
-npm run dev     # http://localhost:8787
-npm test        # Node 22+, no install needed
+npm run db:local   # create a local database: migrations + preview seed
+npm run dev        # http://localhost:8787
+npm test           # Node 22.5+, no install needed
 ```
 
 ## Licence

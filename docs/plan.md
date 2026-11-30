@@ -78,11 +78,11 @@ when its steps are merged and the docs reflect it.
 - [x] Concept written up in `idea.md`
 - [x] Holding page and project README
 - [ ] Turn on Cloudflare Access for Previews
-- [ ] Create production and preview D1 databases; wire migrations into
+- [x] Create production and preview D1 databases; wire migrations into
       `deploy` and `preview` scripts
-- [ ] Decide how tests run against D1 (see [Decisions](#decisions-to-make))
-- [ ] First migration: members, sessions, settings
-- [ ] Preview seed data script
+- [x] Decide how tests run against D1 (see [Decisions](#decisions-to-make))
+- [x] First migration: members, sessions, settings
+- [x] Preview seed data script
 
 ### Phase 1: Members and login
 
@@ -168,10 +168,16 @@ Roughly in this order, each re-planned here when it starts:
 
 | Decision | Needed by | Notes |
 |---|---|---|
-| How tests run against D1 | Phase 0 | Keep `node:test`, or add Cloudflare's Workers test pool. |
 | Email provider for login codes | Phase 1 | Must support a preview allowlist. |
 | Attribute types and category classes | Phase 2 | Open in `idea.md`. |
 | Trending formula | Phase 3 | For example, recommendations in the last 14 days. |
 | When a member is not told about a moderation action | Phase 6 | Open in `idea.md`. |
 | One recommendation per member per item | Phase 3 | Assumed in `idea.md`; confirm. |
 | Domain name | Phase 7 | |
+
+## Decisions made
+
+| Decision | Made in | Outcome |
+|---|---|---|
+| How tests run against D1 | Phase 0 | `node:test` with Node's built-in SQLite. Tests apply the real `migrations/` files to an in-memory database through a small D1 stand-in (`test/d1.mjs`). No extra dependencies. |
+| Database location | Phase 0 | Both D1 databases in Western Europe (`weur`). |
