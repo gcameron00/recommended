@@ -14,7 +14,7 @@ preview_urls = true
 # site will move to its final domain before launch (docs/plan.md, Phase 7).
 # Kept here so deploys match the domain set up in the dashboard.
 routes = [
-  { pattern = "recommended.gcameron.com", custom_domain = true }
+  { pattern = "goodshout.club", custom_domain = true }
 ]
 
 # Files in ./public are served directly. The Worker only runs for paths that
