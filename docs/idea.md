@@ -46,16 +46,61 @@ A member's public profile shows a display name of their choice, an optional shor
 
 Members can propose a new category, with its attributes. An administrator approves or edits it before it goes live.
 
-Every item has a name (what it is) and can have a URL. Beyond that, each category defines its own attributes, for example:
+Every item has a name (what it is) and can have a URL. Beyond that, a category's attributes come from **attribute groups** plus attributes of its own.
 
-- a restaurant or an event needs a location;
-- an event needs a date and time.
+### Attribute groups
 
-Each attribute is set per category as required or optional, and as searchable/filterable or not.
+An attribute group is a reusable bundle of attributes, mixed into any category that needs it. A category is made of one or more groups plus its own extra attributes. For example:
+
+- **Restaurant** = Place + Business + cuisine
+- a future **Bar** or **Hotel** could reuse Place + Business without redefining them.
+
+There are no fixed classes of category: groups are combined freely.
+
+- Each category decides, for every attribute it gets from a group, whether it is **required or optional** and whether it is **searchable/filterable**. For example, address can be required for Restaurant but optional for a Walk.
+- Groups are shared. When an administrator changes a group (say, adds phone to Business), every category using it gets the change. Existing items show the new attribute blank until someone fills it in.
+- Only administrators create and change groups and their attributes.
 
 When a category's attributes change, existing items are kept. New attributes stay blank until someone fills them in; removed attributes are hidden, not deleted.
 
-**To be decided:** the full set of attribute types, and whether there should be classes of category (for example, a "place" class that always has a location, or an "event" class that always has a date and time), so similar categories share attributes.
+### Attribute types
+
+- **Text**, **long text**, **number**, **yes/no**
+- **Date**, **date and time**, **duration**
+- **Location**: an address plus a map point, so maps and "near me" can work later
+- **Pick-list**, one value or several (cuisine, genre, where to watch, price range)
+- **Link / URL** (website, streaming page)
+- **Image / photo**: later. For now every item has one main image (see below).
+- Later: **track** (for example a GPX route for a hike, walk or ride)
+
+Some attributes are **derived** by the site rather than entered: for example, area, town and country come from a Place's location. Members never type them, but they can be shown and used for browsing and filtering.
+
+### Launch groups and categories
+
+| Group | Attributes |
+|---|---|
+| **Place** | location (address + map point); area, town and country derived from it |
+| **Business** | website, phone, opening hours (free text at first) |
+| **Screen** | year (first aired or released), genres (several) |
+
+| Category | Made of |
+|---|---|
+| **Restaurant** | Place + Business + cuisine (several), dietary options (several: vegetarian, vegan, gluten-free), booking advised (yes/no) |
+| **TV Series** | Screen + seasons (number), status (ongoing or ended) |
+
+Screen is a group so that Film can reuse it later.
+
+### Pick-lists
+
+Administrators maintain the values of each pick-list (cuisines, genres, dietary options). When entering an item, a member can suggest a missing value; an administrator approves or rejects it.
+
+### Locations and maps
+
+A member types an address. The site looks it up (OpenStreetMap address search) and shows a pin on a map, which the member confirms or drags into place. Area, town and country are derived from the result. Item pages show the location on an OpenStreetMap map.
+
+### Images
+
+Every item has one main image (cover art, a restaurant photo), uploaded by a member, or taken from a scanned page once URL scanning exists. Members' profile photos use the same image storage.
 
 ## Recommendations
 
