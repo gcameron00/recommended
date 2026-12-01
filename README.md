@@ -32,11 +32,11 @@ What the site will never do is listed under
 
 ## Status
 
-Phase 0 (foundations) is complete; Phase 1 (members and login) is next. The
-site shows a holding page at <https://goodshout.club> (a temporary domain; it
-will move before launch). The production and preview databases exist, with
-members, sessions and settings tables. Email will be sent with Cloudflare
-Email Service (see the plan's [decisions](docs/plan.md#decisions-made)).
+Phase 1 (members and login) is in progress: invites, email login, roles,
+profiles and admin pages are built. Visitors still see a holding page at
+<https://goodshout.club> (a temporary domain; it will move before launch);
+members log in at `/login`. Email is sent with Cloudflare Email Service (see
+the plan's [decisions](docs/plan.md#decisions-made)).
 
 The [first version](docs/idea.md#first-version) will launch invite-only with
 two categories, **Restaurant** and **TV Series**. Interest matching, MCP
@@ -58,7 +58,10 @@ docs/plan.md       how we build it: working practices, phases, open decisions
 migrations/        D1 migrations, applied to production and preview databases
 public/            static files, served directly by Workers Assets
 seeds/preview.sql  fake data loaded into the preview database on every Preview build
-src/index.js       Worker entry point (runs for paths that aren't files, e.g. /api/*)
+src/index.js       Worker entry point and routes (runs for paths that aren't files)
+src/auth.js        sessions and one-time login codes
+src/email.js       sending email; Previews show the code when sending isn't allowed
+src/views.js       server-rendered pages
 test/              node:test tests (no dependencies); test/d1.mjs is a D1 stand-in
 wrangler.toml      Worker config: production at the top, Previews in [previews]
 wrangler.preview-migrations.toml   used by npm run preview to migrate the preview database
@@ -84,6 +87,22 @@ only. Previews need Wrangler 4.135.0 or later, pinned in `package.json`.
 
 Preview URLs are protected by Cloudflare Access: only allowed reviewers can
 open them.
+
+## Members and login
+
+- **Log in** at `/login`: a 6-digit code is emailed from
+  `noreply@goodshout.club` (Cloudflare Email Service, `EMAIL` binding).
+- **Join** from an invite link (`/join/…`) that an administrator creates at
+  `/admin/invites`. The account is created once the emailed code is entered.
+- **Profile** at `/me`; **admin** pages for invites, members and roles, and
+  settings at `/admin`.
+- **In Previews** the `EMAIL` binding may only send to
+  `review@goodshout.club` (forwarded by Email Routing to the reviewer). Log
+  in as `review@goodshout.club` to get a real email; log in as any sample
+  member (for example `admin@example.com`) and the code is shown on screen.
+- **First administrator in production** is added once, directly in the
+  database:
+  `npx wrangler d1 execute DB --remote --command "INSERT INTO members (id, email, display_name, role) VALUES (lower(hex(randomblob(16))), '<your email>', '<your name>', 'admin')"`
 
 ## Database
 

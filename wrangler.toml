@@ -26,6 +26,15 @@ binding = "ASSETS"
 
 [vars]
 ENVIRONMENT = "production"
+MAIL_FROM = "noreply@goodshout.club"
+
+# Email (Cloudflare Email Service). Production may send to anyone, but only
+# from noreply@. The preview twin under [previews] can only send to the
+# reviewer address. goodshout.club is onboarded for Email Sending, and
+# Email Routing forwards review@ to the reviewer.
+[[send_email]]
+name = "EMAIL"
+allowed_sender_addresses = ["noreply@goodshout.club"]
 
 # Cloudflare Access: uncomment if the Worker verifies the Access JWT. Neither
 # value is secret. Zero Trust > Access > Applications > your app > Overview.
@@ -52,6 +61,15 @@ migrations_dir = "migrations"
 
 [previews.vars]
 ENVIRONMENT = "preview"
+MAIL_FROM = "noreply@goodshout.club"
+
+# Previews may only email the reviewer address. Cloudflare refuses any other
+# recipient, and the site then shows the code on screen instead. Never put a
+# personal address here: this repository is public.
+[[previews.send_email]]
+name = "EMAIL"
+allowed_sender_addresses = ["noreply@goodshout.club"]
+allowed_destination_addresses = ["review@goodshout.club"]
 
 # Access for Preview URLs is a separate Access application with its own AUD
 # (Worker > Settings > Domains & Routes > Preview URLs > Enable Cloudflare

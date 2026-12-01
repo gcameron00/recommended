@@ -89,13 +89,17 @@ when its steps are merged and the docs reflect it.
 
 ### Phase 1: Members and login
 
-- [ ] Invites: an administrator (and later members) create invite links; who
-      invited whom is recorded
-- [ ] Email login with one-time code or link; sessions
-- [ ] Roles: member, moderator, administrator
-- [ ] Profile: display name, optional bio and photo
-- [ ] New-member posting limit, with its length set by an administrator
-- [ ] Log out, and log out everywhere
+- [x] Invites: an administrator creates single-use invite links (14 days);
+      who invited whom is recorded. Members creating invites comes later.
+- [x] Email login with a one-time code; sessions
+- [x] Roles: member, moderator, administrator; administrators change roles
+- [ ] Profile: display name and bio done; photo waits for image uploads
+      (Phase 2)
+- [x] New-member posting limit: length and daily posts set by an
+      administrator (enforced once posting exists, Phase 3)
+- [x] Log out, and log out everywhere
+- [ ] First administrator added to the production database (one-off, after
+      merge)
 
 ### Phase 2: Categories and items
 
@@ -187,3 +191,8 @@ Roughly in this order, each re-planned here when it starts:
 | Temporary domain | Phase 0, changed before Phase 1 | Production runs at `https://goodshout.club` until the final domain is chosen (it replaced `recommended.gcameron.com`); `workers.dev` stays on meanwhile. |
 | Preview protection | Phase 0 | Cloudflare Access is on for Preview URLs. |
 | Email provider | Before Phase 1 | Cloudflare Email Service (Workers Paid; 3,000 emails a month included). Sends from `goodshout.club`, which only this site sends from, so Cloudflare's strict DMARC policy is fine. Previews are limited to `review@goodshout.club`, forwarded by Email Routing. Trade-off: the service is in public beta and new accounts start with a low daily limit. |
+| Login method | Phase 1 | A 6-digit code by email, valid 10 minutes, 5 wrong tries, 5 codes an hour per address. No login link for now: mail scanners can open links before the member does. |
+| Sender address | Phase 1 | `noreply@goodshout.club` (no standard exists; Cloudflare uses `noreply@`). The binding may only send from it. Recommended Email Routing rules: drop mail to `noreply@`, forward `postmaster@`. |
+| Sessions | Phase 1 | Random token in a `__Host-` cookie (Secure, HttpOnly, SameSite=Lax), 30 days; only its hash is stored. Form posts must come from the site itself (Origin check). |
+| Joining | Phase 1 | A new member is created only after entering the code sent to their address, so every member has a confirmed email. |
+| First administrator | Phase 1 | Added directly to the production database once; after that, administrators invite and promote. |
