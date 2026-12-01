@@ -15,6 +15,8 @@ import {
 } from "./auth.js";
 import { sendCode } from "./email.js";
 import * as views from "./views.js";
+import { page } from "./app.js";
+import { catalogRoutes } from "./routes/catalog.js";
 
 const INVITE_DAYS = 14;
 const ROLES = ["member", "moderator", "admin"];
@@ -64,6 +66,7 @@ const ROUTES = [
   ["POST", "/admin/members/:id/role", changeRole, { auth: true, admin: true }],
   ["GET", "/admin/settings", showSettings, { auth: true, admin: true }],
   ["POST", "/admin/settings", saveSettings, { auth: true, admin: true }],
+  ...catalogRoutes,
 ];
 
 function matchRoute(method, path) {
@@ -78,10 +81,6 @@ function matchRoute(method, path) {
     }
   }
   return null;
-}
-
-function page(ctx, title, body, status = 200, headers = {}) {
-  return html(views.layout({ title, member: ctx.member, environment: ctx.env.ENVIRONMENT, body }), { status, headers });
 }
 
 // ---- Health ----------------------------------------------------------------

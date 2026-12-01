@@ -45,8 +45,9 @@ test("sessions belong to a member and go when the member is deleted", async () =
   const db = createTestDb({ seed: true });
   const addSession = "INSERT INTO sessions (token_hash, member_id, expires_at) VALUES (?, ?, '2099-01-01T00:00:00.000Z')";
   await assert.rejects(db.prepare(addSession).bind("h0", "no-such-member").run());
-  await db.prepare(addSession).bind("h1", "seed-member-2").run();
-  await db.prepare("DELETE FROM members WHERE id = 'seed-member-2'").run();
+  await db.prepare("INSERT INTO members (id, email, display_name) VALUES ('tmp', 'tmp@example.com', 'Tmp')").run();
+  await db.prepare(addSession).bind("h1", "tmp").run();
+  await db.prepare("DELETE FROM members WHERE id = 'tmp'").run();
   assert.equal(await db.prepare("SELECT count(*) AS n FROM sessions").first("n"), 0);
 });
 

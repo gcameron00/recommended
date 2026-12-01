@@ -16,3 +16,24 @@ INSERT OR IGNORE INTO members (id, email, display_name, bio, role, invited_by, c
   ('seed-member-1',  'member1@example.com',   'Sam',             'Mostly TV.',                       'member',    'seed-admin', '2026-11-03T09:00:00.000Z'),
   ('seed-member-2',  'member2@example.com',   'Robin',           NULL,                               'member',    'seed-member-1', '2026-11-20T09:00:00.000Z'),
   ('seed-reviewer',  'review@goodshout.club', 'Reviewer (admin)', 'Real inbox for testing Preview emails.', 'admin', NULL, '2026-11-01T08:00:00.000Z');
+
+-- Sample items (fictional), using the launch categories from migrations
+-- 0003/0004.
+INSERT OR IGNORE INTO items (id, category_id, name, url, created_by, created_at, updated_at) VALUES
+  ('seed-item-trattoria', 'restaurant', 'Trattoria Esempio (sample)', NULL, 'seed-member-1', '2026-11-10T12:00:00.000Z', '2026-11-10T12:00:00.000Z'),
+  ('seed-item-stuebli',   'restaurant', 'Bergstübli Muster (sample)', NULL, 'seed-admin',    '2026-11-12T12:00:00.000Z', '2026-11-12T12:00:00.000Z'),
+  ('seed-item-detective', 'tv-series',  'The Sample Detective (sample)', NULL, 'seed-member-2', '2026-11-15T12:00:00.000Z', '2026-11-15T12:00:00.000Z');
+
+INSERT OR IGNORE INTO item_values (item_id, attribute_id, value) VALUES
+  ('seed-item-trattoria', 'place.location', '{"address":"Musterstrasse 1, 4051 Basel"}'),
+  ('seed-item-trattoria', 'business.opening_hours', 'Tue–Sat, lunch and dinner'),
+  ('seed-item-trattoria', 'restaurant.cuisine', '["cuisine-italian","cuisine-pizza"]'),
+  ('seed-item-trattoria', 'restaurant.dietary', '["dietary-vegetarian"]'),
+  ('seed-item-trattoria', 'restaurant.booking', '1'),
+  ('seed-item-stuebli',   'place.location', '{"address":"Beispielweg 2, 7032 Laax"}'),
+  ('seed-item-stuebli',   'restaurant.cuisine', '["cuisine-swiss"]'),
+  ('seed-item-stuebli',   'restaurant.booking', '0'),
+  ('seed-item-detective', 'screen.year', '2024'),
+  ('seed-item-detective', 'screen.genres', '["genres-crime","genres-drama"]'),
+  ('seed-item-detective', 'tv-series.seasons', '2'),
+  ('seed-item-detective', 'tv-series.status', 'status-ongoing');

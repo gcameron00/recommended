@@ -1,0 +1,248 @@
+// Pages for categories, attribute groups, pick-lists and items.
+
+import { escape as e } from "./lib/http.js";
+import { TYPES, fieldName, displayValue, formValue } from "./catalog.js";
+import { adminNav } from "./views.js";
+
+const notice = (text, kind = "info") => (text ? `<p class="notice ${kind}">${e(text)}</p>` : "");
+const checked = (on) => (on ? " checked" : "");
+const typeOptions = (selected = "text") =>
+  Object.entries(TYPES)
+    .map(([v, label]) => `<option value="${v}"${v === selected ? " selected" : ""}>${label}</option>`)
+    .join("");
+
+function addAttributeForm(action) {
+  return `<form method="post" action="${e(action)}" class="stack box">
+  <h3>Add an attribute</h3>
+  <label>Label <input name="label" maxlength="60" required></label>
+  <label>Type <select name="type">${typeOptions()}</select></label>
+  <label class="check"><input type="checkbox" name="multiple" value="1"> Pick-list: allow several values</label>
+  <label><span class="label-text">Help text <span class="muted">(optional)</span></span><input name="help" maxlength="120"></label>
+  <button>Add attribute</button>
+</form>`;
+}
+
+function attributeRow(a, { showArchive = true } = {}) {
+  const kind = `${TYPES[a.type]}${a.type === "choice" ? (a.multiple ? ", several" : ", one") : ""}${a.derived ? ", worked out by the site" : ""}`;
+  const choices = a.type === "choice" ? ` <a href="/admin/attributes/${e(a.id)}/choices">Values</a>` : "";
+  const archive =
+    showArchive && !a.archived_at
+      ? `<form method="post" action="/admin/attributes/${e(a.id)}/archive" class="inline"><button class="link">Hide</button></form>`
+      : a.archived_at
+        ? '<span class="muted">hidden</span>'
+        : "";
+  return `<tr${a.archived_at ? ' class="archived"' : ""}><td>${e(a.label)}</td><td class="muted small">${e(kind)}</td><td>${choices} ${archive}</td></tr>`;
+}
+
+// ---- Admin -----------------------------------------------------------------
+
+export function adminCatalogPage({ categories, groups, error }) {
+  const catRows = categories
+    .map(
+      (c) =>
+        `<tr${c.archived_at ? ' class="archived"' : ""}><td><a href="/admin/categories/${e(c.id)}">${e(c.name)}</a></td><td class="muted small">${e(c.group_names ?? "—")}</td><td>${c.item_count}</td></tr>`,
+    )
+    .join("");
+  const groupRows = groups
+    .map(
+      (g) =>
+        `<tr><td><a href="/admin/groups/${e(g.id)}">${e(g.name)}</a></td><td>${g.attribute_count}</td><td class="muted small">${e(g.used_by ?? "—")}</td></tr>`,
+    )
+    .join("");
+  return `<h1>Admin</h1>${adminNav("/admin/categories")}
+${notice(error, "error")}
+<h2>Categories</h2>
+<div class="table-wrap"><table><thead><tr><th>Category</th><th>Groups</th><th>Items</th></tr></thead><tbody>${catRows}</tbody></table></div>
+<form method="post" action="/admin/categories" class="row-form">
+  <input name="name" maxlength="60" placeholder="New category, e.g. Bar" aria-label="New category name" required>
+  <button>Add category</button>
+</form>
+<h2>Attribute groups</h2>
+<p class="muted">Reusable bundles of attributes. A category is made of groups plus attributes of its own.</p>
+<div class="table-wrap"><table><thead><tr><th>Group</th><th>Attributes</th><th>Used by</th></tr></thead><tbody>${groupRows}</tbody></table></div>
+<form method="post" action="/admin/groups" class="row-form">
+  <input name="name" maxlength="60" placeholder="New group, e.g. Event" aria-label="New group name" required>
+  <button>Add group</button>
+</form>`;
+}
+
+export function adminCategoryPage({ category, groups, ownAttributes, saved, error }) {
+  const inCategory = new Set(category.groups.map((g) => g.id));
+  // The category's groups first, in their order (saving keeps the order the
+  // boxes appear in), then the others.
+  const ordered = [...category.groups, ...groups.filter((g) => !inCategory.has(g.id))];
+  const groupChecks = ordered
+    .map(
+      (g) =>
+        `<label class="check"><input type="checkbox" name="group" value="${e(g.id)}"${checked(inCategory.has(g.id))}> ${e(g.name)}</label>`,
+    )
+    .join("");
+  const settingRows = category.attributes
+    .map(
+      (a) => `<tr><td>${e(a.label)}<br><span class="muted small">${e(a.group_name ?? "Own attribute")}</span></td>
+      <td><input type="checkbox" name="required" value="${e(a.id)}" aria-label="${e(a.label)} required"${checked(a.required)}${a.derived ? " disabled" : ""}></td>
+      <td><input type="checkbox" name="searchable" value="${e(a.id)}" aria-label="${e(a.label)} searchable"${checked(a.searchable)}></td></tr>`,
+    )
+    .join("");
+  return `<h1>${e(category.name)}</h1>${adminNav("/admin/categories")}
+${saved ? notice("Saved.") : ""}${notice(error, "error")}
+<form method="post" action="/admin/categories/${e(category.id)}" class="stack">
+  <label>Name <input name="name" value="${e(category.name)}" maxlength="60" required></label>
+  <label><span class="label-text">Description <span class="muted">(optional)</span></span><input name="description" value="${e(category.description)}" maxlength="200"></label>
+  <fieldset><legend>Made of these groups</legend>${groupChecks || '<p class="muted">No groups yet.</p>'}</fieldset>
+  <h2>Attributes</h2>
+  <p class="muted">Group attributes first, then this category's own. Required and searchable apply to this category only. Changes to the groups above show here after saving.</p>
+  <div class="table-wrap"><table><thead><tr><th>Attribute</th><th>Required</th><th>Searchable</th></tr></thead><tbody>${settingRows}</tbody></table></div>
+  <button>Save</button>
+</form>
+<h2>Own attributes</h2>
+${ownAttributes.length ? `<div class="table-wrap"><table><tbody>${ownAttributes.map((a) => attributeRow(a)).join("")}</tbody></table></div>` : '<p class="muted">None yet.</p>'}
+${addAttributeForm(`/admin/categories/${category.id}/attributes`)}
+<p><a href="/admin/categories">← All categories</a> · <a href="/categories/${e(category.id)}">View items</a></p>`;
+}
+
+export function adminGroupPage({ group, saved, error }) {
+  const used = group.categories.map((c) => `<a href="/admin/categories/${e(c.id)}">${e(c.name)}</a>`).join(", ");
+  return `<h1>${e(group.name)} <span class="muted small">group</span></h1>${adminNav("/admin/categories")}
+${saved ? notice("Saved.") : ""}${notice(error, "error")}
+<p>Used by: ${used || '<span class="muted">no categories yet</span>'}. Changes here reach every category that uses this group.</p>
+<form method="post" action="/admin/groups/${e(group.id)}" class="stack">
+  <label>Name <input name="name" value="${e(group.name)}" maxlength="60" required></label>
+  <label><span class="label-text">Description <span class="muted">(optional)</span></span><input name="description" value="${e(group.description)}" maxlength="200"></label>
+  <button>Save</button>
+</form>
+<h2>Attributes</h2>
+${group.attributes.length ? `<div class="table-wrap"><table><tbody>${group.attributes.map((a) => attributeRow(a, { showArchive: !a.derived })).join("")}</tbody></table></div>` : '<p class="muted">None yet.</p>'}
+${addAttributeForm(`/admin/groups/${group.id}/attributes`)}
+<p><a href="/admin/categories">← Categories and groups</a></p>`;
+}
+
+export function adminChoicesPage({ attribute, owner, choices, error }) {
+  const rows = choices
+    .map((c) => {
+      const action = c.archived_at
+        ? `<form method="post" action="/admin/choices/${e(c.id)}/restore" class="inline"><button class="link">Restore</button></form>`
+        : `<form method="post" action="/admin/choices/${e(c.id)}/archive" class="inline"><button class="link">Hide</button></form>`;
+      return `<tr${c.archived_at ? ' class="archived"' : ""}><td>${e(c.label)}</td><td>${c.archived_at ? '<span class="muted">hidden</span>' : ""}</td><td>${action}</td></tr>`;
+    })
+    .join("");
+  return `<h1>${e(attribute.label)} <span class="muted small">values</span></h1>${adminNav("/admin/categories")}
+${notice(error, "error")}
+<p>Pick-list for ${e(owner.label)}. Hidden values stay on items that already use them, but can't be picked again.</p>
+<div class="table-wrap"><table><tbody>${rows || '<tr><td class="muted">No values yet.</td></tr>'}</tbody></table></div>
+<form method="post" action="/admin/attributes/${e(attribute.id)}/choices" class="row-form">
+  <input name="label" maxlength="60" placeholder="New value" aria-label="New value" required>
+  <button>Add value</button>
+</form>
+<p><a href="${e(owner.href)}">← ${e(owner.label)}</a></p>`;
+}
+
+// ---- Browsing and items ----------------------------------------------------
+
+export function categoriesPage({ categories, member }) {
+  const cards = categories
+    .map(
+      (c) => `<li><a href="/categories/${e(c.id)}"><strong>${e(c.name)}</strong></a>
+        <span class="muted small">${c.item_count} ${c.item_count === 1 ? "item" : "items"}</span>
+        ${c.description ? `<br><span class="muted small">${e(c.description)}</span>` : ""}</li>`,
+    )
+    .join("");
+  return `<h1>Browse</h1>
+<ul class="cards">${cards}</ul>
+${member ? '<p><a class="button" href="/items/new">Add something</a></p>' : ""}`;
+}
+
+export function categoryItemsPage({ category, items, member }) {
+  const list = items
+    .map((i) => `<li><a href="/items/${e(i.id)}">${e(i.name)}</a></li>`)
+    .join("");
+  return `<p class="muted small"><a href="/categories">Browse</a> ›</p>
+<h1>${e(category.name)}</h1>
+${category.description ? `<p class="muted">${e(category.description)}</p>` : ""}
+${member ? `<p><a class="button" href="/items/new/${e(category.id)}">Add a ${e(category.name.toLowerCase())}</a></p>` : ""}
+${list ? `<ul class="list">${list}</ul>` : '<p class="muted">Nothing here yet.</p>'}`;
+}
+
+export function chooseCategoryPage({ categories }) {
+  const links = categories.map((c) => `<li><a href="/items/new/${e(c.id)}">${e(c.name)}</a></li>`).join("");
+  return `<h1>Add something</h1><p>What kind of thing is it?</p><ul class="cards">${links}</ul>`;
+}
+
+function field(attribute, value, error, choices = []) {
+  const name = fieldName(attribute);
+  const id = `f-${attribute.id.replace(/[^a-z0-9-]/gi, "-")}`;
+  const req = attribute.required ? " required" : "";
+  const label = `<span class="label-text">${e(attribute.label)}${attribute.required ? "" : ' <span class="muted">(optional)</span>'}</span>`;
+  const help = attribute.help ? `<span class="muted small">${e(attribute.help)}</span>` : "";
+  const err = error ? `<span class="field-error">${e(error)}</span>` : "";
+  const v = value ?? "";
+
+  if (attribute.type === "choice" && attribute.multiple) {
+    const picked = new Set(v || []);
+    const boxes = choices
+      .map((c) => `<label class="check"><input type="checkbox" name="${e(name)}" value="${e(c.id)}"${checked(picked.has(c.id))}> ${e(c.label)}</label>`)
+      .join("");
+    return `<fieldset><legend>${label}</legend>${help}<div class="checks">${boxes}</div>${err}</fieldset>`;
+  }
+  let input;
+  switch (attribute.type) {
+    case "long_text":
+      input = `<textarea id="${id}" name="${e(name)}" rows="3" maxlength="2000"${req}>${e(v)}</textarea>`;
+      break;
+    case "boolean":
+      input = `<select id="${id}" name="${e(name)}"${req}><option value="">—</option><option value="1"${v === "1" ? " selected" : ""}>Yes</option><option value="0"${v === "0" ? " selected" : ""}>No</option></select>`;
+      break;
+    case "choice":
+      input = `<select id="${id}" name="${e(name)}"${req}><option value="">—</option>${choices
+        .map((c) => `<option value="${e(c.id)}"${v === c.id ? " selected" : ""}>${e(c.label)}</option>`)
+        .join("")}</select>`;
+      break;
+    default: {
+      const types = { number: "number", date: "date", datetime: "datetime-local", duration: "number", link: "url" };
+      const extra =
+        attribute.type === "number" ? ' step="any"' : attribute.type === "duration" ? ' min="0" step="1"' : ' maxlength="300"';
+      input = `<input id="${id}" type="${types[attribute.type] ?? "text"}" name="${e(name)}" value="${e(v)}"${extra}${req}${attribute.type === "location" ? ' autocomplete="street-address"' : ""}>`;
+    }
+  }
+  return `<label for="${id}">${label}${help}${input}${err}</label>`;
+}
+
+export function itemFormPage({ category, item = null, data = null, errors = {} }) {
+  const valueOf = (a) => (data ? (a.type === "choice" && a.multiple ? data.getAll(fieldName(a)) : data.get(fieldName(a))) : formValue(a, item?.values?.[a.id]));
+  const fields = category.attributes
+    .filter((a) => !a.derived)
+    .map((a) => field(a, valueOf(a), errors[fieldName(a)], category.choices[a.id]))
+    .join("");
+  const name = data ? data.get("name") : (item?.name ?? "");
+  const url = data ? data.get("url") : (item?.url ?? "");
+  const action = item ? `/items/${item.id}/edit` : `/items/new/${category.id}`;
+  return `<p class="muted small"><a href="/categories/${e(category.id)}">${e(category.name)}</a> ›</p>
+<h1>${item ? `Edit ${e(item.name)}` : `Add a ${e(category.name.toLowerCase())}`}</h1>
+${Object.keys(errors).length ? notice("Some details need fixing: see below.", "error") : ""}
+<form method="post" action="${e(action)}" class="stack">
+  <label for="f-name">Name<input id="f-name" name="name" value="${e(name)}" maxlength="120" required>${errors.name ? `<span class="field-error">${e(errors.name)}</span>` : ""}</label>
+  <label for="f-url"><span class="label-text">Link <span class="muted">(optional)</span></span><span class="muted small">The best page about it</span><input id="f-url" type="url" name="url" value="${e(url)}" maxlength="500">${errors.url ? `<span class="field-error">${e(errors.url)}</span>` : ""}</label>
+  ${fields}
+  <button>${item ? "Save" : "Add"}</button>
+</form>`;
+}
+
+export function itemPage({ item, category, canEdit }) {
+  const rows = category.attributes
+    .map((a) => {
+      const shown = displayValue(a, item.values[a.id], category.allChoices[a.id]);
+      if (shown == null) return "";
+      const value = typeof shown === "object" ? `<a href="${e(shown.href)}" rel="nofollow noopener">${e(shown.text)}</a>` : e(shown);
+      return `<dt>${e(a.label)}</dt><dd>${value}</dd>`;
+    })
+    .join("");
+  const link = item.url
+    ? `<p><a href="${e(item.url)}" rel="nofollow noopener">${e(item.url.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</a></p>`
+    : "";
+  return `<p class="muted small"><a href="/categories">Browse</a> › <a href="/categories/${e(category.id)}">${e(category.name)}</a></p>
+<h1>${e(item.name)}</h1>
+${link}
+${rows ? `<dl class="facts">${rows}</dl>` : ""}
+<p class="muted small">Added by ${e(item.created_by_name)} on ${e(item.created_at.slice(0, 10))}</p>
+${canEdit ? `<p><a class="button secondary" href="/items/${e(item.id)}/edit">Edit</a></p>` : ""}`;
+}
