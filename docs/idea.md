@@ -73,6 +73,23 @@ When a category's attributes change, existing items are kept. New attributes sta
 - **Image / photo** (to be confirmed: every item already has one main image)
 - Later: **track** (for example a GPX route for a hike, walk or ride)
 
+Some attributes are **derived** by the site rather than entered: for example, area, town and country come from a Place's location. Members never type them, but they can be shown and used for browsing and filtering.
+
+### Launch groups and categories
+
+| Group | Attributes |
+|---|---|
+| **Place** | location (address + map point); area, town and country derived from it |
+| **Business** | website, phone, opening hours (free text at first) |
+| **Screen** | year (first aired or released), genres (several) |
+
+| Category | Made of |
+|---|---|
+| **Restaurant** | Place + Business + cuisine (several), dietary options (several: vegetarian, vegan, gluten-free), booking advised (yes/no) |
+| **TV Series** | Screen + seasons (number), status (ongoing or ended) |
+
+Screen is a group so that Film can reuse it later.
+
 ## Recommendations
 
 The site separates the thing being recommended from the people recommending it:
