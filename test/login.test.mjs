@@ -11,7 +11,7 @@ test("production: a member gets a code by email and can log in with it", async (
   assert.equal(env.EMAIL.sent.length, 1);
   const msg = env.EMAIL.sent[0];
   assert.equal(msg.to, "member1@example.com");
-  assert.deepEqual(msg.from, { email: "noreply@goodshout.club", name: "Recommended" });
+  assert.deepEqual(msg.from, { email: "noreply@goodshout.club", name: "Good Shout" });
 
   const verified = await call(env, "/login/verify", { method: "POST", form: { email: "member1@example.com", code: lastCode(env) } });
   assert.equal(verified.status, 303);
@@ -144,4 +144,13 @@ test("pages that need a login redirect to it", async () => {
   const res = await call(env, "/me");
   assert.equal(res.status, 303);
   assert.equal(res.headers.get("Location"), "/login");
+});
+
+test("pages and emails carry the Good Shout brand", async () => {
+  const env = makeEnv();
+  const page = await (await call(env, "/login")).text();
+  assert.match(page, /<title>Log in · Good Shout<\/title>/);
+  await call(env, "/login", { method: "POST", form: { email: "member1@example.com" } });
+  assert.equal(env.EMAIL.sent[0].subject, "Your Good Shout login code");
+  assert.equal(env.EMAIL.sent[0].from.name, "Good Shout");
 });

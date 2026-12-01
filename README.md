@@ -1,4 +1,7 @@
-# Recommended
+# Good Shout
+
+_Working name, matching the temporary domain goodshout.club. The repository
+and the Cloudflare Worker are called `recommended`._
 
 A community website for sharing recommendations: albums, restaurants, TV
 series and more, from people you know and trust. No scores, no ads, no
