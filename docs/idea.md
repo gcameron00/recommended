@@ -70,7 +70,7 @@ When a category's attributes change, existing items are kept. New attributes sta
 - **Location**: an address plus a map point, so maps and "near me" can work later
 - **Pick-list**, one value or several (cuisine, genre, where to watch, price range)
 - **Link / URL** (website, streaming page)
-- **Image / photo** (to be confirmed: every item already has one main image)
+- **Image / photo**: later. For now every item has one main image (see below).
 - Later: **track** (for example a GPX route for a hike, walk or ride)
 
 Some attributes are **derived** by the site rather than entered: for example, area, town and country come from a Place's location. Members never type them, but they can be shown and used for browsing and filtering.
@@ -89,6 +89,18 @@ Some attributes are **derived** by the site rather than entered: for example, ar
 | **TV Series** | Screen + seasons (number), status (ongoing or ended) |
 
 Screen is a group so that Film can reuse it later.
+
+### Pick-lists
+
+Administrators maintain the values of each pick-list (cuisines, genres, dietary options). When entering an item, a member can suggest a missing value; an administrator approves or rejects it.
+
+### Locations and maps
+
+A member types an address. The site looks it up (OpenStreetMap address search) and shows a pin on a map, which the member confirms or drags into place. Area, town and country are derived from the result. Item pages show the location on an OpenStreetMap map.
+
+### Images
+
+Every item has one main image (cover art, a restaurant photo), uploaded by a member, or taken from a scanned page once URL scanning exists. Members' profile photos use the same image storage.
 
 ## Recommendations
 

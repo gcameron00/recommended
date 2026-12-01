@@ -102,12 +102,19 @@ when its steps are merged and the docs reflect it.
 
 ### Phase 2: Categories and items
 
-- [ ] Settle attribute types and whether categories have classes (open in
-      `idea.md`)
-- [ ] Administrators create and edit categories and their attributes
-- [ ] Launch categories: **Restaurant** and **TV Series**
-- [ ] Items: name, URL, category attributes, image (stored in R2)
-- [ ] Item page
+- [x] Settle attribute types and how categories share attributes:
+      attribute groups (see `idea.md`, Categories)
+- [ ] Administrators create and edit attribute groups, categories and
+      pick-list values
+- [ ] Launch groups (Place, Business, Screen) and categories (**Restaurant**,
+      **TV Series**)
+- [ ] Items: name, URL, attributes from the category's groups and its own
+- [ ] Location: address lookup, pin to confirm on a map, derived area, town
+      and country
+- [ ] Pick-list value suggestions from members, approved by administrators
+- [ ] Images in R2 (production and preview buckets): one main image per item,
+      and profile photos
+- [ ] Item page, with an OpenStreetMap map for Places
 
 ### Phase 3: Recommending and browsing
 
@@ -175,7 +182,6 @@ Roughly in this order, each re-planned here when it starts:
 
 | Decision | Needed by | Notes |
 |---|---|---|
-| Attribute types and category classes | Phase 2 | Open in `idea.md`. |
 | Trending formula | Phase 3 | For example, recommendations in the last 14 days. |
 | When a member is not told about a moderation action | Phase 6 | Open in `idea.md`. |
 | One recommendation per member per item | Phase 3 | Assumed in `idea.md`; confirm. |
@@ -196,3 +202,6 @@ Roughly in this order, each re-planned here when it starts:
 | Joining | Phase 1 | A new member is created only after entering the code sent to their address, so every member has a confirmed email. |
 | First administrator | Phase 1 | Added directly to the production database once; after that, administrators invite and promote. |
 | Brand name | After Phase 1 | **Good Shout**, matching the temporary domain: on every page, the holding page and as the email sender name. The repository, Worker and databases keep the name `recommended`. The name is set in one place (`SITE_NAME` in `src/email.js`) so it can change with the final domain. |
+| Attribute model | Phase 2 | No fixed category classes. Reusable **attribute groups** (Place, Business, Screen) mixed into categories, plus a category's own attributes. Each category sets required/optional and searchable per attribute. Group changes reach every category using it. Only administrators manage groups. Some attributes are derived by the site (area, town, country from a location). |
+| Address lookup and maps | Phase 2 | OpenStreetMap: its address search (Nominatim) and map tiles. Both are free but have usage policies (light use, identify the site, show attribution), which suit an invite-only site; switch to a paid provider if traffic grows. |
+| Images | Phase 2 | One main image per item, plus profile photos, stored in R2. A photo attribute type and galleries wait. |

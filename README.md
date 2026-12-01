@@ -35,8 +35,8 @@ What the site will never do is listed under
 
 ## Status
 
-Phase 1 (members and login) is in progress: invites, email login, roles,
-profiles and admin pages are built. Visitors still see a holding page at
+Phase 1 (members and login) is done: invites, email login, roles, profiles
+and admin pages. Phase 2 (categories and items) is next. Visitors still see a holding page at
 <https://goodshout.club> (a temporary domain; it will move before launch);
 members log in at `/login`. Email is sent with Cloudflare Email Service (see
 the plan's [decisions](docs/plan.md#decisions-made)).
