@@ -7,7 +7,9 @@
 
 import { CODE_MINUTES } from "./auth.js";
 
-export const SITE_NAME = "Recommended";
+// The brand shown on pages and in emails. Matches the temporary domain
+// goodshout.club for now (docs/plan.md, "Brand name").
+export const SITE_NAME = "Good Shout";
 
 const NOT_ALLOWED = "E_RECIPIENT_NOT_ALLOWED";
 

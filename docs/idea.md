@@ -1,5 +1,7 @@
 # Recommended
 
+_Branded **Good Shout** for now, matching the temporary domain goodshout.club._
+
 ## Overall
 
 Community driven website that allows members to share recommendations. Recommendations exist in categories (Album, Restaurant, TV Series, …). Each category has attributes (length, address, artist). Members recommend items and can comment on them.

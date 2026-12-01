@@ -195,3 +195,4 @@ Roughly in this order, each re-planned here when it starts:
 | Sessions | Phase 1 | Random token in a `__Host-` cookie (Secure, HttpOnly, SameSite=Lax), 30 days; only its hash is stored. Form posts must come from the site itself (Origin check). |
 | Joining | Phase 1 | A new member is created only after entering the code sent to their address, so every member has a confirmed email. |
 | First administrator | Phase 1 | Added directly to the production database once; after that, administrators invite and promote. |
+| Brand name | After Phase 1 | **Good Shout**, matching the temporary domain: on every page, the holding page and as the email sender name. The repository, Worker and databases keep the name `recommended`. The name is set in one place (`SITE_NAME` in `src/email.js`) so it can change with the final domain. |
