@@ -13,7 +13,7 @@ test("/api/health reports the environment, database and member count", async () 
     ok: true,
     environment: "preview",
     database: "ok",
-    members: 4,
+    members: 5,
   });
 });
 

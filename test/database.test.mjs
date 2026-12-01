@@ -53,12 +53,19 @@ test("sessions belong to a member and go when the member is deleted", async () =
 test("preview seed applies cleanly and can be run again", async () => {
   const db = createTestDb({ seed: true });
   await db.exec(readFileSync(seedFile, "utf8"));
-  assert.equal(await db.prepare("SELECT count(*) AS n FROM members").first("n"), 4);
+  assert.equal(await db.prepare("SELECT count(*) AS n FROM members").first("n"), 5);
   assert.equal(await db.prepare("SELECT invited_by FROM members WHERE id = 'seed-member-2'").first("invited_by"), "seed-member-1");
 });
 
-test("preview seed only uses example.com addresses", () => {
-  const emails = readFileSync(seedFile, "utf8").match(/[\w.+-]+@[\w.-]+/g) ?? [];
+test("preview seed only uses example.com addresses, plus the reviewer", () => {
+  const emails = readFileSync(seedFile, "utf8").match(/[\w.+-]+@[\w.-]+\.\w+/g) ?? [];
   assert.ok(emails.length > 0);
-  for (const e of emails) assert.match(e, /@example\.com$/);
+  for (const e of emails) assert.ok(/@example\.com$/.test(e) || e === "review@goodshout.club", e);
+});
+
+test("migrations add invites and login codes", async () => {
+  const db = createTestDb();
+  const { results } = await db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all();
+  const tables = results.map((r) => r.name);
+  assert.ok(tables.includes("invites") && tables.includes("login_codes"));
 });

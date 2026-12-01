@@ -88,3 +88,229 @@ a {
   text-decoration: none;
   color: var(--color-accent);
 }
+
+/* ---- App pages (login, profile, admin) ---------------------------------- */
+
+body.app main.page {
+  justify-content: flex-start;
+  max-width: 44rem;
+  padding: 1.5rem 1rem 3rem;
+}
+
+.site-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.env-banner {
+  padding: 0.35rem 1rem;
+  background: var(--color-accent);
+  color: var(--color-bg);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+body.app h1 {
+  font-size: 1.75rem;
+  margin: 0.5rem 0 1rem;
+}
+
+body.app h2 {
+  font-size: 1.15rem;
+  margin: 2rem 0 0.75rem;
+}
+
+body.app p {
+  color: var(--color-text);
+}
+
+body.app .muted,
+body.app p.muted {
+  color: var(--color-muted);
+  font-size: 0.9rem;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  margin: 1rem 0;
+}
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+input,
+textarea,
+select {
+  font: inherit;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.5rem;
+  background: var(--color-bg);
+  color: var(--color-text);
+  width: 100%;
+}
+
+select {
+  width: auto;
+}
+
+input:focus,
+textarea:focus,
+select:focus,
+button:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+button {
+  font: inherit;
+  font-weight: 600;
+  padding: 0.65rem 1.1rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: var(--color-accent);
+  color: var(--color-bg);
+  cursor: pointer;
+  align-self: flex-start;
+}
+
+button.secondary {
+  background: transparent;
+  color: var(--color-accent);
+  border: 1px solid var(--color-accent);
+}
+
+button.link {
+  background: none;
+  color: var(--color-accent);
+  padding: 0;
+  font-weight: 500;
+}
+
+form.inline {
+  display: inline;
+}
+
+.notice {
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--color-border);
+}
+
+.notice.error {
+  border-color: #dc2626;
+}
+
+.notice.preview {
+  border-color: var(--color-accent);
+}
+
+.code {
+  font-size: 1.3rem;
+  letter-spacing: 0.15em;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.4rem 1rem;
+  margin: 1.5rem 0;
+}
+
+.facts dt {
+  color: var(--color-muted);
+}
+
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.tabs {
+  display: flex;
+  gap: 1.25rem;
+  border-bottom: 1px solid var(--color-border);
+  margin-bottom: 1rem;
+}
+
+.tabs a {
+  padding: 0.5rem 0;
+}
+
+.tabs a[aria-current="page"] {
+  color: var(--color-text);
+  font-weight: 600;
+  border-bottom: 2px solid var(--color-accent);
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+th,
+td {
+  text-align: left;
+  padding: 0.5rem 0.5rem 0.5rem 0;
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: middle;
+}
+
+th {
+  color: var(--color-muted);
+  font-weight: 600;
+}
+
+input.copy {
+  font-family: ui-monospace, monospace;
+  font-size: 0.85rem;
+}
+
+footer a {
+  color: var(--color-muted);
+  text-decoration: underline;
+}
+
+.small {
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+td form.inline select {
+  padding: 0.35rem 0.4rem;
+  margin-bottom: 0.25rem;
+}

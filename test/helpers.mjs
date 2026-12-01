@@ -1,0 +1,76 @@
+// Test helpers: a fake env (database, email, assets) and request helpers.
+
+import worker from "../src/index.js";
+import { createTestDb } from "./d1.mjs";
+
+export const ORIGIN = "https://goodshout.example";
+
+// A stand-in for the send_email binding. With `allowed`, it refuses other
+// recipients the way Cloudflare does for a restricted Preview binding.
+export function fakeEmail({ allowed = null } = {}) {
+  const sent = [];
+  return {
+    sent,
+    async send(message) {
+      if (allowed && !allowed.includes(message.to)) {
+        const err = new Error("E_RECIPIENT_NOT_ALLOWED: Recipient not allowed");
+        err.code = "E_RECIPIENT_NOT_ALLOWED";
+        throw err;
+      }
+      sent.push(message);
+      return { messageId: `msg-${sent.length}` };
+    },
+  };
+}
+
+export function makeEnv({ environment = "production", seed = true, allowed = null } = {}) {
+  return {
+    ENVIRONMENT: environment,
+    MAIL_FROM: "noreply@goodshout.club",
+    DB: createTestDb({ seed }),
+    EMAIL: fakeEmail({ allowed }),
+    ASSETS: { fetch: async () => new Response("asset", { status: 200 }) },
+  };
+}
+
+export function previewEnv() {
+  return makeEnv({ environment: "preview", allowed: ["review@goodshout.club"] });
+}
+
+export async function call(env, path, { method = "GET", form, cookie, origin = ORIGIN } = {}) {
+  const headers = {};
+  if (cookie) headers.Cookie = cookie;
+  if (method === "POST" && origin) headers.Origin = origin;
+  let body;
+  if (form) {
+    body = new URLSearchParams(form);
+    headers["Content-Type"] = "application/x-www-form-urlencoded";
+  }
+  return worker.fetch(new Request(ORIGIN + path, { method, headers, body }), env);
+}
+
+export function sessionFrom(res) {
+  const match = (res.headers.get("Set-Cookie") ?? "").match(/__Host-session=([^;]*)/);
+  return match && match[1] ? `__Host-session=${match[1]}` : null;
+}
+
+export function lastCode(env) {
+  const msg = env.EMAIL.sent.at(-1);
+  return msg?.text.match(/\b(\d{6})\b/)?.[1] ?? null;
+}
+
+export function codeOnScreen(html) {
+  return html.match(/class="code">(\d{6})</)?.[1] ?? null;
+}
+
+// Logs in through the real flow and returns the session cookie.
+export async function login(env, email) {
+  const res = await call(env, "/login", { method: "POST", form: { email } });
+  const page = await res.text();
+  const code = codeOnScreen(page) ?? lastCode(env);
+  if (!code) throw new Error(`no code for ${email}`);
+  const verified = await call(env, "/login/verify", { method: "POST", form: { email, code } });
+  const cookie = sessionFrom(verified);
+  if (!cookie) throw new Error(`login failed for ${email}: ${verified.status}`);
+  return cookie;
+}

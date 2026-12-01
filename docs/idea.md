@@ -30,7 +30,7 @@ Later (not in the first version): regional editions, for example a Laax subdomai
 
 Joining is invite-only at first. An administrator can open public sign-up later.
 
-Members log in with a one-time link or code sent by email (no passwords). Other login methods may be added over time.
+Members log in with a one-time code sent by email (no passwords). Other login methods, such as a login link or passkeys, may be added over time.
 
 Anti-spam starts simple:
 
