@@ -32,10 +32,11 @@ What the site will never do is listed under
 
 ## Status
 
-Phase 0 (foundations). The site shows a holding page at
-<https://recommended.gcameron.com> (a temporary domain; it will move before
-launch). The production and preview databases exist, with members, sessions
-and settings tables.
+Phase 0 (foundations) is complete; Phase 1 (members and login) is next. The
+site shows a holding page at <https://goodshout.club> (a temporary domain; it
+will move before launch). The production and preview databases exist, with
+members, sessions and settings tables. Email will be sent with Cloudflare
+Email Service (see the plan's [decisions](docs/plan.md#decisions-made)).
 
 The [first version](docs/idea.md#first-version) will launch invite-only with
 two categories, **Restaurant** and **TV Series**. Interest matching, MCP
@@ -108,7 +109,7 @@ D1 (SQLite), with two databases in Western Europe:
 
 ## Optional pieces
 
-**Custom domain.** Production is on `recommended.gcameron.com` for now, set in
+**Custom domain.** Production is on `goodshout.club` for now, set in
 `routes` in `wrangler.toml` and in the dashboard (keep the two in step). When
 it moves, change both, and consider `workers_dev = false` so the workers.dev
 URL isn't reachable.

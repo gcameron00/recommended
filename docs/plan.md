@@ -44,8 +44,11 @@ in a Preview is meaningful and never touches real members' data.
   only. Anything scheduled (trending, archiving past events) must also be
   callable on demand, for example from an admin page, so it can be checked in
   a Preview.
-- **Email in Previews.** Login emails from a Preview go only to an allowlist of
-  reviewer addresses (or are shown on screen), never to arbitrary addresses.
+- **Email in Previews.** Previews get their own email binding, restricted by
+  Cloudflare (`allowed_destination_addresses`) to a reviewer address on the
+  site's domain, which is forwarded to the reviewer's inbox. Any other address
+  gets the login code shown on screen instead of an email. Personal addresses
+  never go in `wrangler.toml`: the repository is public.
 - **Previews are protected.** Preview URLs are public by default. Turn on
   Cloudflare Access for Previews before the first Preview with login or data
   in it.
@@ -60,7 +63,7 @@ Kept deliberately small, all on Cloudflare:
 | Data | D1 (production and preview databases) |
 | Images | R2 (production and preview buckets) |
 | Login | Email one-time code or link; sessions in D1 |
-| Sending email | To be chosen (see [Decisions](#decisions-to-make)) |
+| Sending email | Cloudflare Email Service (`send_email` binding), from the site's domain |
 | URL scanning | Page metadata, then Workers AI to fill gaps |
 | Trending, archiving | Computed at query time, or a Cron Trigger plus an on-demand admin action |
 | MCP server (later) | Served by this Worker, using the same permissions as the website |
@@ -145,7 +148,7 @@ when its steps are merged and the docs reflect it.
 - [ ] Members can see and change what the site holds about them
 - [ ] Export my data; delete my account
 - [ ] Privacy page; no cookies beyond the session
-- [ ] Final custom domain (the temporary one is `recommended.gcameron.com`);
+- [ ] Final custom domain (the temporary one is `goodshout.club`);
       decide whether to keep `workers.dev` reachable
 - [ ] Invite the first members
 
@@ -169,12 +172,11 @@ Roughly in this order, each re-planned here when it starts:
 
 | Decision | Needed by | Notes |
 |---|---|---|
-| Email provider for login codes | Phase 1 | Must support a preview allowlist. |
 | Attribute types and category classes | Phase 2 | Open in `idea.md`. |
 | Trending formula | Phase 3 | For example, recommendations in the last 14 days. |
 | When a member is not told about a moderation action | Phase 6 | Open in `idea.md`. |
 | One recommendation per member per item | Phase 3 | Assumed in `idea.md`; confirm. |
-| Final domain name | Phase 7 | `recommended.gcameron.com` is temporary. |
+| Final domain name | Phase 7 | `goodshout.club` is temporary. |
 
 ## Decisions made
 
@@ -182,5 +184,6 @@ Roughly in this order, each re-planned here when it starts:
 |---|---|---|
 | How tests run against D1 | Phase 0 | `node:test` with Node's built-in SQLite. Tests apply the real `migrations/` files to an in-memory database through a small D1 stand-in (`test/d1.mjs`). No extra dependencies. |
 | Database location | Phase 0 | Both D1 databases in Western Europe (`weur`). |
-| Temporary domain | Phase 0 | Production runs at `https://recommended.gcameron.com` until the final domain is chosen; `workers.dev` stays on meanwhile. |
+| Temporary domain | Phase 0, changed before Phase 1 | Production runs at `https://goodshout.club` until the final domain is chosen (it replaced `recommended.gcameron.com`); `workers.dev` stays on meanwhile. |
 | Preview protection | Phase 0 | Cloudflare Access is on for Preview URLs. |
+| Email provider | Before Phase 1 | Cloudflare Email Service (Workers Paid; 3,000 emails a month included). Sends from `goodshout.club`, which only this site sends from, so Cloudflare's strict DMARC policy is fine. Previews are limited to `review@goodshout.club`, forwarded by Email Routing. Trade-off: the service is in public beta and new accounts start with a low daily limit. |
