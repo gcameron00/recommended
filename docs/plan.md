@@ -98,8 +98,7 @@ when its steps are merged and the docs reflect it.
 - [x] New-member posting limit: length and daily posts set by an
       administrator (enforced once posting exists, Phase 3)
 - [x] Log out, and log out everywhere
-- [ ] First administrator added to the production database (one-off, after
-      merge)
+- [x] First administrator added to the production database (one-off)
 
 ### Phase 2: Categories and items
 
@@ -192,7 +191,7 @@ Roughly in this order, each re-planned here when it starts:
 | Preview protection | Phase 0 | Cloudflare Access is on for Preview URLs. |
 | Email provider | Before Phase 1 | Cloudflare Email Service (Workers Paid; 3,000 emails a month included). Sends from `goodshout.club`, which only this site sends from, so Cloudflare's strict DMARC policy is fine. Previews are limited to `review@goodshout.club`, forwarded by Email Routing. Trade-off: the service is in public beta and new accounts start with a low daily limit. |
 | Login method | Phase 1 | A 6-digit code by email, valid 10 minutes, 5 wrong tries, 5 codes an hour per address. No login link for now: mail scanners can open links before the member does. |
-| Sender address | Phase 1 | `noreply@goodshout.club` (no standard exists; Cloudflare uses `noreply@`). The binding may only send from it. Recommended Email Routing rules: drop mail to `noreply@`, forward `postmaster@`. |
+| Sender address | Phase 1 | `noreply@goodshout.club` (no standard exists; Cloudflare uses `noreply@`). The binding may only send from it. Email Routing forwards `review@` and `postmaster@`; a catch-all rule drops everything else, including replies to `noreply@`. |
 | Sessions | Phase 1 | Random token in a `__Host-` cookie (Secure, HttpOnly, SameSite=Lax), 30 days; only its hash is stored. Form posts must come from the site itself (Origin check). |
 | Joining | Phase 1 | A new member is created only after entering the code sent to their address, so every member has a confirmed email. |
 | First administrator | Phase 1 | Added directly to the production database once; after that, administrators invite and promote. |
