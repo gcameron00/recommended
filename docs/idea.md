@@ -46,16 +46,32 @@ A member's public profile shows a display name of their choice, an optional shor
 
 Members can propose a new category, with its attributes. An administrator approves or edits it before it goes live.
 
-Every item has a name (what it is) and can have a URL. Beyond that, each category defines its own attributes, for example:
+Every item has a name (what it is) and can have a URL. Beyond that, a category's attributes come from **attribute groups** plus attributes of its own.
 
-- a restaurant or an event needs a location;
-- an event needs a date and time.
+### Attribute groups
 
-Each attribute is set per category as required or optional, and as searchable/filterable or not.
+An attribute group is a reusable bundle of attributes, mixed into any category that needs it. A category is made of one or more groups plus its own extra attributes. For example:
+
+- **Restaurant** = Place + Business + cuisine
+- a future **Bar** or **Hotel** could reuse Place + Business without redefining them.
+
+There are no fixed classes of category: groups are combined freely.
+
+- Each category decides, for every attribute it gets from a group, whether it is **required or optional** and whether it is **searchable/filterable**. For example, address can be required for Restaurant but optional for a Walk.
+- Groups are shared. When an administrator changes a group (say, adds phone to Business), every category using it gets the change. Existing items show the new attribute blank until someone fills it in.
+- Only administrators create and change groups and their attributes.
 
 When a category's attributes change, existing items are kept. New attributes stay blank until someone fills them in; removed attributes are hidden, not deleted.
 
-**To be decided:** the full set of attribute types, and whether there should be classes of category (for example, a "place" class that always has a location, or an "event" class that always has a date and time), so similar categories share attributes.
+### Attribute types
+
+- **Text**, **long text**, **number**, **yes/no**
+- **Date**, **date and time**, **duration**
+- **Location**: an address plus a map point, so maps and "near me" can work later
+- **Pick-list**, one value or several (cuisine, genre, where to watch, price range)
+- **Link / URL** (website, streaming page)
+- **Image / photo** (to be confirmed: every item already has one main image)
+- Later: **track** (for example a GPX route for a hike, walk or ride)
 
 ## Recommendations
 
