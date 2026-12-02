@@ -125,7 +125,7 @@ when its steps are merged and the docs reflect it.
       item; edit the note or withdraw; adding an item recommends it
 - [x] New-member posting limit enforced (recommendations, including adding
       items)
-- [ ] Submitting an item checks for an existing match and offers to recommend
+- [x] Submitting an item checks for an existing match and offers to recommend
       that instead
 - [ ] Home page: most recommended and trending
 - [ ] Browse and search by category and attribute
@@ -227,3 +227,4 @@ Roughly in this order, each re-planned here when it starts:
 | Home page before launch | Phase 3 | Visitors keep the holding page; logged-in members get the real home page (most recommended, trending). Browsing categories, items and member pages stays public. |
 | Posting limit | Phase 3 | A "post" is a new recommendation (adding an item counts; editing a note doesn't), counted over the last 24 hours. Moderators and administrators are never limited. |
 | Member pages | Phase 3 | `/members/<id>` is public: display name, approved photo, bio, member since, recommendations. Never the email address or role. Suspended members' pages are hidden. |
+| Duplicate check | Phase 3 | When adding, items in the same category match on the same link (ignoring https, www, trailing slash and query), a similar name (80%+ after removing accents, punctuation, bracketed text and filler words such as "the" or "restaurant"; allows typos, word order and one name inside the other), or, for places, a location within 60 m. Up to five are shown on an "Is it already here?" page before anything is saved: recommend one instead (the note comes along), or confirm it's new. A live hint on the add form shows name and link matches while typing. An image chosen first is kept for the new item, or removed if the member recommends an existing one instead. |

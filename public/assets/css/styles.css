@@ -683,3 +683,49 @@ input[type="file"] {
 .nowrap {
   white-space: nowrap;
 }
+
+/* ---- "Is it already here?" ----------------------------------------------------- */
+
+.similar-hint {
+  border: 1px solid var(--color-accent);
+  border-radius: 0.5rem;
+  padding: 0.6rem 0.9rem;
+  font-size: 0.9rem;
+}
+
+.similar-hint[hidden] {
+  display: none;
+}
+
+.similar-hint p,
+.similar-hint ul {
+  margin: 0.2rem 0;
+}
+
+.similar-hint ul {
+  padding-left: 1.1rem;
+}
+
+.similar-list {
+  list-style: none;
+  padding: 0;
+  margin: 1rem 0 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.similar-card {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+  border: 1px solid var(--color-border);
+  border-radius: 0.5rem;
+  padding: 0.75rem 1rem;
+}
+
+.similar-card p {
+  margin: 0.2rem 0 0;
+}

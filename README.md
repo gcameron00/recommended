@@ -37,7 +37,7 @@ What the site will never do is listed under
 
 Phases 1 (members and login) and 2 (categories and items) are done. Phase 3
 (recommending and browsing) is in progress: recommending with notes and
-public member pages are built. Visitors still see a holding page at
+public member pages, and the duplicate check when adding, are built. Visitors still see a holding page at
 <https://goodshout.club> (a temporary domain; it will move before launch);
 members log in at `/login`. Email is sent with Cloudflare Email Service (see
 the plan's [decisions](docs/plan.md#decisions-made)).
@@ -119,6 +119,7 @@ open them.
 - **Recommendations**: one per member per item, with an optional note
   (`src/recommendations.js`); adding an item recommends it. New members'
   recommendations are limited per day. Member pages are at `/members/<id>`.
+  Adding something that may already exist asks first (`src/duplicates.js`).
 - **Images** (item images, profile photos) are checked, cleaned and stored
   in R2 (`IMAGES`, EU jurisdiction; `src/images.js`), checked by Workers AI
   (`AI`, Clef-flash), and served at `/images/…`. Held images wait at

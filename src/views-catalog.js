@@ -258,7 +258,8 @@ export function itemFormPage({ category, item = null, data = null, errors = {}, 
 <h1>${item ? `Edit ${e(item.name)}` : `Add a ${e(category.name.toLowerCase())}`}</h1>
 ${Object.keys(errors).length ? notice("Some details need fixing: see below.", "error") : ""}
 <form method="post" action="${e(action)}" class="stack" enctype="multipart/form-data">
-  <label for="f-name">Name<input id="f-name" name="name" value="${e(name)}" maxlength="120" required>${errors.name ? `<span class="field-error">${e(errors.name)}</span>` : ""}</label>
+  <label for="f-name">Name<input id="f-name" name="name" value="${e(name)}" maxlength="120" required${item ? "" : " data-similar-name"}>${errors.name ? `<span class="field-error">${e(errors.name)}</span>` : ""}</label>
+  ${item ? "" : `<div class="similar-hint" data-similar data-category="${e(category.id)}" role="status" hidden></div>`}
   <label for="f-url"><span class="label-text">Link <span class="muted">(optional)</span></span><span class="muted small">The best page about it</span><input id="f-url" type="url" name="url" value="${e(url)}" maxlength="500">${errors.url ? `<span class="field-error">${e(errors.url)}</span>` : ""}</label>
   ${fields}
   ${imageField({ current: image, viewer, alt: item?.name ?? "", error: errors.image })}
@@ -272,7 +273,8 @@ ${Object.keys(errors).length ? notice("Some details need fixing: see below.", "e
   }
   ${errors.limit ? `<p class="notice error">${e(errors.limit)}</p>` : ""}
   <button>${item ? "Save" : "Add"}</button>
-</form>`;
+</form>
+${item ? "" : '<script defer src="/assets/js/similar.js"></script>'}`;
 }
 
 export function itemPage({ item, category, canEdit, image = null, viewer = null, recommendations = [], photos = {}, recError = null }) {
@@ -348,6 +350,44 @@ ${mine ? `<form method="post" action="/items/${e(item.id)}/withdraw"><button cla
 ${list ? `<ul class="rec-list">${list}</ul>` : ""}
 ${action}
 </section>`;
+}
+
+// "Is it one of these?": shown when adding something that may already be
+// on the site. Each match can be recommended instead (carrying the note);
+// or the member confirms theirs is new, which re-sends their form.
+export function similarPage({ category, similar, data, note, imageId }) {
+  const reasonText = { "same link": "Same link", "same name": "Same name", "similar name": "Similar name", "same place": "Same place" };
+  const cards = similar
+    .map(
+      (s) => `<li class="similar-card">
+  <div>
+    <a href="/items/${e(s.id)}" target="_blank" rel="noopener"><strong>${e(s.name)}</strong></a> ${stars(s.rec_count)}
+    <p class="muted small">${s.reasons.map((r) => e(reasonText[r] ?? r)).join(" · ")}${s.town ? ` · ${e(s.town)}` : s.address ? ` · ${e(s.address)}` : ""}</p>
+  </div>
+  <form method="post" action="/items/${e(s.id)}/recommend">
+    <input type="hidden" name="note" value="${e(note ?? "")}">
+    ${imageId ? `<input type="hidden" name="discard_image" value="${e(imageId)}">` : ""}
+    <button>★ Recommend this instead</button>
+  </form>
+</li>`,
+    )
+    .join("");
+  const hidden = [];
+  for (const [key, value] of data) {
+    if (typeof value !== "string" || ["confirm_new", "uploaded_image", "image"].includes(key)) continue;
+    hidden.push(`<input type="hidden" name="${e(key)}" value="${e(value)}">`);
+  }
+  if (imageId) hidden.push(`<input type="hidden" name="uploaded_image" value="${e(imageId)}">`);
+  return `<p class="muted small"><a href="/categories/${e(category.id)}">${e(category.name)}</a> ›</p>
+<h1>Is it already here?</h1>
+<p>Before adding <strong>${e(data.get("name"))}</strong>, check it isn't one of these. Recommending an existing one keeps everyone's recommendations in one place.</p>
+<ul class="similar-list">${cards}</ul>
+<form method="post" action="/items/new/${e(category.id)}" class="stack">
+  ${hidden.join("\n  ")}
+  <input type="hidden" name="confirm_new" value="1">
+  <button class="secondary">It's none of these: add mine</button>
+</form>
+${note ? '<p class="muted small">Your note comes with you either way.</p>' : ""}`;
 }
 
 export function memberPage({ member, photo, recommendations, viewer }) {
