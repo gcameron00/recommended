@@ -604,3 +604,82 @@ input[type="file"] {
     flex-direction: column;
   }
 }
+
+/* ---- Recommendations and member pages ---------------------------------------- */
+
+.stars {
+  color: var(--color-accent);
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.recs {
+  margin-top: 2rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.rec-list {
+  list-style: none;
+  padding: 0;
+  margin: 1rem 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.rec {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+}
+
+.rec .note,
+.bio {
+  margin: 0.25rem 0 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.avatar {
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid var(--color-border);
+}
+
+.avatar-initial {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-border);
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.member-head {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  margin-top: 0.5rem;
+}
+
+.member-head h1 {
+  margin: 0 0 0.25rem;
+}
+
+.member-head figure.profile-photo {
+  margin: 0;
+}
+
+.member-head figure.profile-photo img {
+  width: 5rem;
+  height: 5rem;
+  border-radius: 50%;
+}
+
+.nowrap {
+  white-space: nowrap;
+}

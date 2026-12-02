@@ -149,7 +149,10 @@ export async function loadItem(db, id) {
 
 export async function listItems(db, categoryId, limit = 100) {
   const { results } = await db
-    .prepare("SELECT * FROM items WHERE category_id = ? ORDER BY created_at DESC LIMIT ?")
+    .prepare(
+      `SELECT i.*, (SELECT count(*) FROM recommendations r WHERE r.item_id = i.id) AS rec_count
+         FROM items i WHERE i.category_id = ? ORDER BY i.created_at DESC LIMIT ?`,
+    )
     .bind(categoryId, limit)
     .all();
   return results;

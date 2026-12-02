@@ -35,10 +35,9 @@ What the site will never do is listed under
 
 ## Status
 
-Phase 1 (members and login) is done. Phase 2 (categories and items) is in
-progress: categories built from attribute groups, Restaurant and TV Series,
-adding and editing items, browsing, locations with maps, and images (with
-an automatic check and a review queue) are built. Visitors still see a holding page at
+Phases 1 (members and login) and 2 (categories and items) are done. Phase 3
+(recommending and browsing) is in progress: recommending with notes and
+public member pages are built. Visitors still see a holding page at
 <https://goodshout.club> (a temporary domain; it will move before launch);
 members log in at `/login`. Email is sent with Cloudflare Email Service (see
 the plan's [decisions](docs/plan.md#decisions-made)).
@@ -117,6 +116,9 @@ open them.
 - The launch groups, categories and pick-list values come from
   `migrations/0004_launch_categories.sql`; Previews also get three sample
   items from `seeds/preview.sql`.
+- **Recommendations**: one per member per item, with an optional note
+  (`src/recommendations.js`); adding an item recommends it. New members'
+  recommendations are limited per day. Member pages are at `/members/<id>`.
 - **Images** (item images, profile photos) are checked, cleaned and stored
   in R2 (`IMAGES`, EU jurisdiction; `src/images.js`), checked by Workers AI
   (`AI`, Clef-flash), and served at `/images/…`. Held images wait at

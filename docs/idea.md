@@ -125,7 +125,7 @@ Visitors can view items as:
 - **Most recommended**: the items with the most recommendations;
 - **Trending**: items gaining recommendations recently.
 
-A recommendation is member submitted. Either manually entered, or via a submitted URL which the site attempts to scan to propose what is being recommended.
+A recommendation is member submitted. Either manually entered, or via a submitted URL which the site attempts to scan to propose what is being recommended. Adding an item counts as recommending it. A member can edit their note at any time, or withdraw their recommendation.
 
 ### URL scanning
 
@@ -173,7 +173,7 @@ Recommendations are public and named: anyone can see who recommended what. This 
 
 ## Usage
 
-When a visitor comes to the site it displays the most recommended and trending items. For a logged-in member it mixes these with recommendations from people they follow and items that match their interests (see Interests and privacy).
+When a visitor comes to the site it displays the most recommended and trending items (until launch, visitors see a holding page instead). For a logged-in member it mixes these with recommendations from people they follow and items that match their interests (see Interests and privacy).
 
 Visitors may search by categories and attributes.
 

@@ -4,6 +4,8 @@ import { escape as e } from "./lib/http.js";
 import { TYPES, fieldName, displayValue, formValue, locationPoint } from "./catalog.js";
 import { adminNav } from "./views.js";
 import { imageField, figure } from "./views-images.js";
+import { imageUrl } from "./images.js";
+import { NOTE_MAX } from "./recommendations.js";
 
 const notice = (text, kind = "info") => (text ? `<p class="notice ${kind}">${e(text)}</p>` : "");
 const checked = (on) => (on ? " checked" : "");
@@ -155,7 +157,7 @@ ${member ? '<p><a class="button" href="/items/new">Add something</a></p>' : ""}`
 
 export function categoryItemsPage({ category, items, member }) {
   const list = items
-    .map((i) => `<li><a href="/items/${e(i.id)}">${e(i.name)}</a></li>`)
+    .map((i) => `<li><a href="/items/${e(i.id)}">${e(i.name)}</a> ${stars(i.rec_count)}</li>`)
     .join("");
   return `<p class="muted small"><a href="/categories">Browse</a> ›</p>
 <h1>${e(category.name)}</h1>
@@ -260,11 +262,20 @@ ${Object.keys(errors).length ? notice("Some details need fixing: see below.", "e
   <label for="f-url"><span class="label-text">Link <span class="muted">(optional)</span></span><span class="muted small">The best page about it</span><input id="f-url" type="url" name="url" value="${e(url)}" maxlength="500">${errors.url ? `<span class="field-error">${e(errors.url)}</span>` : ""}</label>
   ${fields}
   ${imageField({ current: image, viewer, alt: item?.name ?? "", error: errors.image })}
+  ${
+    item
+      ? ""
+      : `<label for="f-note"><span class="label-text">Why do you recommend it? <span class="muted">(optional)</span></span>
+    <span class="muted small">Adding it counts as your recommendation. Other members see your note.</span>
+    <textarea id="f-note" name="note" rows="3" maxlength="${NOTE_MAX}">${e(data?.get("note") ?? "")}</textarea>
+    ${errors.note ? `<span class="field-error">${e(errors.note)}</span>` : ""}</label>`
+  }
+  ${errors.limit ? `<p class="notice error">${e(errors.limit)}</p>` : ""}
   <button>${item ? "Save" : "Add"}</button>
 </form>`;
 }
 
-export function itemPage({ item, category, canEdit, image = null, viewer = null }) {
+export function itemPage({ item, category, canEdit, image = null, viewer = null, recommendations = [], photos = {}, recError = null }) {
   const rows = category.attributes
     .map((a) => {
       const shown = displayValue(a, item.values[a.id], category.allChoices[a.id]);
@@ -292,6 +303,69 @@ ${figure(image, viewer, { alt: item.name })}
 ${link}
 ${rows ? `<dl class="facts">${rows}</dl>` : ""}
 ${maps}
-<p class="muted small">Added by ${e(item.created_by_name)} on ${e(item.created_at.slice(0, 10))}</p>
-${canEdit ? `<p><a class="button secondary" href="/items/${e(item.id)}/edit">Edit</a></p>` : ""}`;
+<p class="muted small">Added by <a href="/members/${e(item.created_by)}">${e(item.created_by_name)}</a> on ${e(item.created_at.slice(0, 10))}</p>
+${canEdit ? `<p><a class="button secondary" href="/items/${e(item.id)}/edit">Edit</a></p>` : ""}
+${recommendationsSection({ item, recommendations, photos, viewer, recError })}`;
+}
+
+// "★ 3", or nothing for 0.
+function stars(n) {
+  return n ? `<span class="stars" title="${n} ${n === 1 ? "recommendation" : "recommendations"}">★ ${n}</span>` : "";
+}
+
+function avatar(photo, name) {
+  return photo
+    ? `<img class="avatar" src="${e(imageUrl(photo))}" alt="" loading="lazy">`
+    : `<span class="avatar avatar-initial" aria-hidden="true">${e((name.trim()[0] ?? "?").toUpperCase())}</span>`;
+}
+
+function recommendationsSection({ item, recommendations, photos, viewer, recError }) {
+  const n = recommendations.length;
+  const mine = viewer && recommendations.find((r) => r.member_id === viewer.id);
+  const list = recommendations
+    .map(
+      (r) => `<li class="rec">
+  ${avatar(photos[r.photo_id], r.display_name)}
+  <div><a href="/members/${e(r.member_id)}"><strong>${e(r.display_name)}</strong></a> <span class="muted small nowrap">${e(r.created_at.slice(0, 10))}</span>
+  ${r.note ? `<p class="note">${e(r.note)}</p>` : ""}</div>
+</li>`,
+    )
+    .join("");
+  let action;
+  if (!viewer) {
+    action = `<p><a href="/login">Log in</a> to recommend it.</p>`;
+  } else {
+    action = `<form method="post" action="/items/${e(item.id)}/recommend" class="stack">
+  <label for="rec-note"><span class="label-text">${mine ? "Your note" : "Recommend it"} <span class="muted">(note optional)</span></span>
+    <textarea id="rec-note" name="note" rows="3" maxlength="${NOTE_MAX}" placeholder="Why do you recommend it?">${e(mine?.note ?? "")}</textarea></label>
+  ${recError ? `<p class="notice error">${e(recError)}</p>` : ""}
+  <button>${mine ? "Save note" : "★ Recommend"}</button>
+</form>
+${mine ? `<form method="post" action="/items/${e(item.id)}/withdraw"><button class="link">Withdraw your recommendation</button></form>` : ""}`;
+  }
+  return `<section id="recommendations" class="recs">
+<h2>${n ? `★ Recommended by ${n} ${n === 1 ? "member" : "members"}` : "Not recommended yet"}</h2>
+${list ? `<ul class="rec-list">${list}</ul>` : ""}
+${action}
+</section>`;
+}
+
+export function memberPage({ member, photo, recommendations, viewer }) {
+  const list = recommendations
+    .map(
+      (r) => `<li class="rec">
+  <div><a href="/items/${e(r.item_id)}"><strong>${e(r.item_name)}</strong></a> <span class="muted small">${e(r.category_name)} · <span class="nowrap">${e(r.created_at.slice(0, 10))}</span></span> ${stars(r.count)}
+  ${r.note ? `<p class="note">${e(r.note)}</p>` : ""}</div>
+</li>`,
+    )
+    .join("");
+  return `<div class="member-head">
+  ${figure(photo, viewer, { alt: `Photo of ${member.display_name}`, className: "profile-photo" })}
+  <div><h1>${e(member.display_name)}</h1>
+  <p class="muted small">Member since ${e(member.created_at.slice(0, 10))}</p></div>
+</div>
+${member.bio ? `<p class="bio">${e(member.bio)}</p>` : ""}
+${viewer?.id === member.id ? '<p class="muted small">This is how other people see you. <a href="/me">Edit your profile</a></p>' : ""}
+<h2>${recommendations.length ? `Recommends ${recommendations.length} ${recommendations.length === 1 ? "thing" : "things"}` : "No recommendations yet"}</h2>
+${list ? `<ul class="rec-list">${list}</ul>` : ""}`;
 }

@@ -81,7 +81,7 @@ test("a member adds a restaurant, and its values are stored", async () => {
   const page = await (await call(env, `/items/${id}`, { cookie })).text();
   assert.match(page, /<dd>Swiss, French<\/dd>/);
   assert.match(page, /href="https:\/\/chez-test.example\/"/);
-  assert.match(page, /Added by Sam/);
+  assert.match(page, /Added by <a href="\/members\/seed-member-1">Sam<\/a>/);
   assert.match(page, />Edit</);
 });
 

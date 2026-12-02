@@ -95,7 +95,7 @@ when its steps are merged and the docs reflect it.
 - [x] Roles: member, moderator, administrator; administrators change roles
 - [x] Profile: display name, bio and photo
 - [x] New-member posting limit: length and daily posts set by an
-      administrator (enforced once posting exists, Phase 3)
+      administrator (enforced from Phase 3)
 - [x] Log out, and log out everywhere
 - [x] First administrator added to the production database (one-off)
 
@@ -121,13 +121,15 @@ when its steps are merged and the docs reflect it.
 
 ### Phase 3: Recommending and browsing
 
-- [ ] Recommend an item (the star), with an optional note; one per member per
-      item
+- [x] Recommend an item (the star), with an optional note; one per member per
+      item; edit the note or withdraw; adding an item recommends it
+- [x] New-member posting limit enforced (recommendations, including adding
+      items)
 - [ ] Submitting an item checks for an existing match and offers to recommend
       that instead
 - [ ] Home page: most recommended and trending
 - [ ] Browse and search by category and attribute
-- [ ] Member profile page listing their recommendations
+- [x] Member profile page listing their recommendations
 
 ### Phase 4: People and conversation
 
@@ -185,9 +187,7 @@ Roughly in this order, each re-planned here when it starts:
 
 | Decision | Needed by | Notes |
 |---|---|---|
-| Trending formula | Phase 3 | For example, recommendations in the last 14 days. |
 | When a member is not told about a moderation action | Phase 6 | Open in `idea.md`. |
-| One recommendation per member per item | Phase 3 | Assumed in `idea.md`; confirm. |
 | Final domain name | Phase 7 | `goodshout.club` is temporary. |
 
 ## Decisions made
@@ -222,3 +222,8 @@ Roughly in this order, each re-planned here when it starts:
 | Review queue | Phase 2 | `/review/images` for moderators and administrators: approve, or reject (deletes the file and takes it off the item or profile). Part of the wider moderation in Phase 6. |
 | Serving images | Phase 2 | From the site at `/images/<id>.<ext>`; the stores stay private. Approved images are cached for a year (a new upload gets a new id) by browsers and by Cloudflare, so Cloudflare's CSAM Scanning Tool can check them if it's turned on (not yet: the owner is reviewing its terms). |
 | Image copyright | Phase 2 | Members are asked to use their own photos or official promotional images. |
+| Recommendations | Phase 3 | One per member per item. Adding an item recommends it (with an optional note). The note can be edited any time; withdrawing deletes the recommendation and it leaves the counts. |
+| Trending | Phase 3 | Recommendations from the last 28 days, each weighted by how recent it is: weight = (28 − age in days) / 28, so today's counts 1, one from three weeks ago 0.25, and older ones nothing. |
+| Home page before launch | Phase 3 | Visitors keep the holding page; logged-in members get the real home page (most recommended, trending). Browsing categories, items and member pages stays public. |
+| Posting limit | Phase 3 | A "post" is a new recommendation (adding an item counts; editing a note doesn't), counted over the last 24 hours. Moderators and administrators are never limited. |
+| Member pages | Phase 3 | `/members/<id>` is public: display name, approved photo, bio, member since, recommendations. Never the email address or role. Suspended members' pages are hidden. |
