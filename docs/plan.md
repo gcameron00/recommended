@@ -112,7 +112,7 @@ when its steps are merged and the docs reflect it.
       administrator) edits it
 - [x] Location: address lookup, pin to confirm on a map, derived area, town
       and country
-- [ ] Pick-list value suggestions from members, approved by administrators
+- [x] Pick-list value suggestions from members, approved by administrators
 - [x] Images in R2 (production and preview stores, both in the EU): one main
       image per item, and profile photos, with file checks, metadata removal,
       an AI check, and a review queue for moderators
@@ -127,8 +127,9 @@ when its steps are merged and the docs reflect it.
       items)
 - [x] Submitting an item checks for an existing match and offers to recommend
       that instead
-- [ ] Home page: most recommended and trending
-- [ ] Browse and search by category and attribute
+- [x] Home page: most recommended and trending (members; visitors keep the
+      holding page until launch)
+- [x] Browse and search by category and attribute
 - [x] Member profile page listing their recommendations
 
 ### Phase 4: People and conversation
@@ -228,3 +229,6 @@ Roughly in this order, each re-planned here when it starts:
 | Posting limit | Phase 3 | A "post" is a new recommendation (adding an item counts; editing a note doesn't), counted over the last 24 hours. Moderators and administrators are never limited. |
 | Member pages | Phase 3 | `/members/<id>` is public: display name, approved photo, bio, member since, recommendations. Never the email address or role. Suspended members' pages are hidden. |
 | Duplicate check | Phase 3 | When adding, items in the same category match on the same link (ignoring https, www, trailing slash and query), a similar name (80%+ after removing accents, punctuation, bracketed text and filler words such as "the" or "restaurant"; allows typos, word order and one name inside the other), or, for places, a location within 60 m. Up to five are shown on an "Is it already here?" page before anything is saved: recommend one instead (the note comes along), or confirm it's new. A live hint on the add form shows name and link matches while typing. An image chosen first is kept for the new item, or removed if the member recommends an existing one instead. |
+| Search and filters | Phase 3 | Search matches every word in an item's name. A category page filters on its searchable attributes: pick-lists and yes/no by value, text (such as the derived town) by the values items have, numbers by from/to. Any chosen value within one attribute; all chosen attributes together. Sort by most recommended (default), trending, newest or name. Filters live in the page address, so a filtered list can be shared. |
+| Home page routing | Phase 3 | `run_worker_first = ["/"]` in `wrangler.toml` sends `/` to the Worker, which shows members the home page and passes visitors to the holding page (`public/index.html`). |
+| Pick-list suggestions | Phase 3 | Under each pick-list on the item form: "Missing? Suggest it". A value that already exists is simply picked. A new one waits at Admin → Suggestions; approving adds it to the list and to the item it was suggested for. One pending suggestion per value. |

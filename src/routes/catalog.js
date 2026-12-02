@@ -9,6 +9,9 @@ import * as geo from "../geo.js";
 import * as images from "../images.js";
 import * as recs from "../recommendations.js";
 import * as dup from "../duplicates.js";
+import * as lists from "../browse.js";
+import { categoryPage } from "../views-browse.js";
+import * as sugg from "../suggestions.js";
 
 const ADMIN = { auth: true, admin: true };
 
@@ -38,6 +41,9 @@ export const catalogRoutes = [
   ["POST", "/admin/groups/:id/attributes", addGroupAttribute, ADMIN],
   ["POST", "/admin/attributes/:id/archive", archiveAttribute, ADMIN],
   ["GET", "/admin/attributes/:id/choices", adminChoices, ADMIN],
+  ["GET", "/admin/suggestions", adminSuggestions, ADMIN],
+  ["POST", "/admin/suggestions/:id/approve", (ctx) => decideSuggestion(ctx, true), ADMIN],
+  ["POST", "/admin/suggestions/:id/reject", (ctx) => decideSuggestion(ctx, false), ADMIN],
   ["POST", "/admin/attributes/:id/choices", addChoice, ADMIN],
   ["POST", "/admin/choices/:id/archive", (ctx) => setChoiceArchived(ctx, true), ADMIN],
   ["POST", "/admin/choices/:id/restore", (ctx) => setChoiceArchived(ctx, false), ADMIN],
@@ -99,8 +105,13 @@ async function browse(ctx) {
 async function browseCategory(ctx) {
   const category = await catalog.loadCategory(ctx.env.DB, ctx.params.id);
   if (!category || category.archived_at) return notFound(ctx, "category");
-  const items = await catalog.listItems(ctx.env.DB, category.id);
-  return page(ctx, category.name, v.categoryItemsPage({ category, items, member: ctx.member }));
+  const params = ctx.url.searchParams;
+  const filters = await lists.filtersFor(ctx.env, category);
+  const chosen = lists.chosenFilters(filters, params);
+  const q = String(params.get("q") ?? "").trim().slice(0, 100);
+  const sort = lists.SORTS[params.get("sort")] ? params.get("sort") : "recommended";
+  const items = await lists.search(ctx.env, { categoryId: category.id, q, filters, chosen, sort });
+  return page(ctx, category.name, categoryPage({ category, items, member: ctx.member, filters, chosen, q, sort }));
 }
 
 // ---- Items -----------------------------------------------------------------
@@ -149,10 +160,12 @@ async function createItem(ctx) {
     }
   }
 
+  const suggested = sugg.applySuggestions(category, data, checked.values);
   const id = await catalog.saveItem(env.DB, { ...checked, categoryId: category.id, memberId: ctx.member.id });
+  await sugg.record(env, ctx.member, id, suggested);
   if (upload) await env.DB.prepare("UPDATE items SET image_id = ? WHERE id = ?").bind(upload.image.id, id).run();
   await recs.recommend(env, ctx.member, id, note.note);
-  return redirect(`/items/${id}`);
+  return redirect(`/items/${id}${suggested.length ? "?suggested=1" : ""}`);
 }
 
 // The add or edit form, with the item's current image. Status 400 when
@@ -190,6 +203,7 @@ async function itemPageFor(ctx, item, { recError = null, status = 200 } = {}) {
   const recommendations = await recs.forItem(ctx.env, item.id);
   const photos = await photosFor(ctx.env, recommendations);
   const body = v.itemPage({
+    suggested: ctx.url.searchParams.has("suggested"),
     item,
     category,
     canEdit: canEdit(ctx.member, item),
@@ -258,13 +272,15 @@ async function updateItem(ctx) {
   const upload = await uploadFrom(ctx, data);
   if (upload?.error) return formPage(ctx, category, { item, data, errors: { image: upload.error } });
   await catalog.fillDerived(ctx.env, category, checked.values, item.values);
+  const suggested = sugg.applySuggestions(category, data, checked.values);
   await catalog.saveItem(ctx.env.DB, { ...checked, id: item.id, categoryId: category.id });
+  await sugg.record(ctx.env, ctx.member, item.id, suggested);
   // A new image replaces the old one; "remove" takes it off.
   if (upload || data.get("remove_image") === "1") {
     await ctx.env.DB.prepare("UPDATE items SET image_id = ? WHERE id = ?").bind(upload?.image.id ?? null, item.id).run();
     await images.remove(ctx.env, item.image_id);
   }
-  return redirect(`/items/${item.id}`);
+  return redirect(`/items/${item.id}${suggested.length ? "?suggested=1" : ""}`);
 }
 
 // ---- Admin: categories and groups -----------------------------------------------
@@ -415,6 +431,19 @@ async function archiveAttribute(ctx) {
   if (!a) return notFound(ctx, "attribute");
   if (!a.derived) await db.prepare("UPDATE attributes SET archived_at = ? WHERE id = ? AND archived_at IS NULL").bind(nowIso(), a.id).run();
   return redirect(ownerLink(a));
+}
+
+// ---- Admin: suggested pick-list values ------------------------------------------
+
+async function adminSuggestions(ctx) {
+  const done = ctx.url.searchParams.get("done");
+  return page(ctx, "Suggestions", v.adminSuggestionsPage({ suggestions: await sugg.pendingList(ctx.env), done }));
+}
+
+async function decideSuggestion(ctx, approve) {
+  const ok = await sugg.decide(ctx.env, ctx.params.id, approve);
+  if (!ok) return notFound(ctx, "suggestion");
+  return redirect(`/admin/suggestions?done=${approve ? "approved" : "rejected"}`);
 }
 
 // ---- Admin: pick-list values -----------------------------------------------

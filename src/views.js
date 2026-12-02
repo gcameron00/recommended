@@ -10,6 +10,7 @@ export function layout({ title, member = null, environment, body, head = "" }) {
   const nav = member
     ? `<nav class="nav">
         <a href="/categories">Browse</a>
+        <a href="/search" aria-label="Search">Search</a>
         <a href="/items/new">Add</a>
         <a href="/me" title="${e(member.display_name)}">Profile</a>
         ${member.role !== "member" ? '<a href="/review/images">Review</a>' : ""}
@@ -126,7 +127,7 @@ ${photo ? '<form method="post" action="/me/photo/remove"><button class="link">Re
 export function adminNav(current) {
   const link = (href, label) =>
     `<a href="${href}"${current === href ? ' aria-current="page"' : ""}>${label}</a>`;
-  return `<nav class="tabs">${link("/admin/invites", "Invites")}${link("/admin/members", "Members")}${link("/admin/categories", "Categories")}${link("/admin/settings", "Settings")}</nav>`;
+  return `<nav class="tabs">${link("/admin/invites", "Invites")}${link("/admin/members", "Members")}${link("/admin/categories", "Categories")}${link("/admin/suggestions", "Suggestions")}${link("/admin/settings", "Settings")}</nav>`;
 }
 
 export function invitesPage({ invites, newLink, origin }) {

@@ -6,6 +6,7 @@ import { adminNav } from "./views.js";
 import { imageField, figure } from "./views-images.js";
 import { imageUrl } from "./images.js";
 import { NOTE_MAX } from "./recommendations.js";
+import { fieldFor as suggestField } from "./suggestions.js";
 
 const notice = (text, kind = "info") => (text ? `<p class="notice ${kind}">${e(text)}</p>` : "");
 const checked = (on) => (on ? " checked" : "");
@@ -248,7 +249,7 @@ export function itemFormPage({ category, item = null, data = null, errors = {}, 
     .map((a) =>
       a.type === "location"
         ? locationField(a, valueOf(a), pointOf(a), errors[fieldName(a)])
-        : field(a, valueOf(a), errors[fieldName(a)], category.choices[a.id]),
+        : field(a, valueOf(a), errors[fieldName(a)], category.choices[a.id]) + (a.type === "choice" ? suggestInput(a, data) : ""),
     )
     .join("");
   const name = data ? data.get("name") : (item?.name ?? "");
@@ -277,7 +278,7 @@ ${Object.keys(errors).length ? notice("Some details need fixing: see below.", "e
 ${item ? "" : '<script defer src="/assets/js/similar.js"></script>'}`;
 }
 
-export function itemPage({ item, category, canEdit, image = null, viewer = null, recommendations = [], photos = {}, recError = null }) {
+export function itemPage({ suggested = false, item, category, canEdit, image = null, viewer = null, recommendations = [], photos = {}, recError = null }) {
   const rows = category.attributes
     .map((a) => {
       const shown = displayValue(a, item.values[a.id], category.allChoices[a.id]);
@@ -301,6 +302,7 @@ export function itemPage({ item, category, canEdit, image = null, viewer = null,
     : "";
   return `<p class="muted small"><a href="/categories">Browse</a> › <a href="/categories/${e(category.id)}">${e(category.name)}</a></p>
 <h1>${e(item.name)}</h1>
+${suggested ? '<p class="notice">Thanks: your suggested value has gone to an administrator. Once approved, it\'s added here.</p>' : ""}
 ${figure(image, viewer, { alt: item.name })}
 ${link}
 ${rows ? `<dl class="facts">${rows}</dl>` : ""}
@@ -350,6 +352,29 @@ ${mine ? `<form method="post" action="/items/${e(item.id)}/withdraw"><button cla
 ${list ? `<ul class="rec-list">${list}</ul>` : ""}
 ${action}
 </section>`;
+}
+
+// Below a pick-list: "Missing one? Suggest it". A value that already
+// exists is just picked; a new one goes to an administrator.
+function suggestInput(attribute, data) {
+  const name = suggestField(attribute);
+  return `<label class="suggest"><span class="muted small">Missing from ${e(attribute.label.toLowerCase())}? Suggest it:</span>
+  <input name="${e(name)}" value="${e(data?.get(name) ?? "")}" maxlength="60" placeholder="e.g. a missing ${e(attribute.label.toLowerCase())}"></label>`;
+}
+
+export function adminSuggestionsPage({ suggestions, done }) {
+  const rows = suggestions
+    .map(
+      (s) => `<tr><td><strong>${e(s.label)}</strong><br><span class="muted small">${e(s.owner_name)} › ${e(s.attribute_label)}</span></td>
+  <td>${s.item_name ? `<a href="/items/${e(s.suggested_item_id)}">${e(s.item_name)}</a>` : "—"}<br><span class="muted small">by ${e(s.suggested_by_name ?? "—")}, ${e(s.created_at.slice(0, 10))}</span></td>
+  <td><form method="post" action="/admin/suggestions/${e(s.id)}/approve" class="inline"><button class="link">Approve</button></form>
+      · <form method="post" action="/admin/suggestions/${e(s.id)}/reject" class="inline"><button class="link">Reject</button></form></td></tr>`,
+    )
+    .join("");
+  return `<h1>Admin</h1>${adminNav("/admin/suggestions")}
+${done ? `<p class="notice">Suggestion ${e(done)}.</p>` : ""}
+<p class="muted">Pick-list values members have suggested. Approving adds the value to the list and to the item it was suggested for. To use a different spelling, reject it and add the value yourself under Categories.</p>
+${rows ? `<div class="table-wrap"><table><thead><tr><th>Value</th><th>For</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : "<p>No suggestions waiting.</p>"}`;
 }
 
 // "Is it one of these?": shown when adding something that may already be

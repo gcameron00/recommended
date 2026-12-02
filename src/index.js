@@ -19,6 +19,7 @@ import { page } from "./app.js";
 import { catalogRoutes } from "./routes/catalog.js";
 import { imageRoutes } from "./routes/images.js";
 import { memberRoutes } from "./routes/members.js";
+import { homeRoutes } from "./routes/home.js";
 import { loadImage } from "./images.js";
 
 const INVITE_DAYS = 14;
@@ -79,6 +80,7 @@ const ROUTES = [
   ...catalogRoutes,
   ...imageRoutes,
   ...memberRoutes,
+  ...homeRoutes,
 ];
 
 function matchRoute(method, path) {
