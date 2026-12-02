@@ -37,8 +37,8 @@ What the site will never do is listed under
 
 Phase 1 (members and login) is done. Phase 2 (categories and items) is in
 progress: categories built from attribute groups, Restaurant and TV Series,
-adding and editing items, and browsing are built; location lookup and images
-come next. Visitors still see a holding page at
+adding and editing items, browsing, and locations with maps are built;
+images come next. Visitors still see a holding page at
 <https://goodshout.club> (a temporary domain; it will move before launch);
 members log in at `/login`. Email is sent with Cloudflare Email Service (see
 the plan's [decisions](docs/plan.md#decisions-made)).
@@ -115,6 +115,11 @@ open them.
 - The launch groups, categories and pick-list values come from
   `migrations/0004_launch_categories.sql`; Previews also get three sample
   items from `seeds/preview.sql`.
+- **Locations** are looked up through the site (`/api/geocode`, which asks
+  OpenStreetMap's Nominatim, `src/geo.js`) and shown with Leaflet
+  (`public/assets/vendor/leaflet-1.9.4/`, `public/assets/js/map.js`).
+  Tests use a fake lookup (`test/helpers.mjs`), so they never reach
+  OpenStreetMap.
 - **In Previews** the `EMAIL` binding may only send to
   `review@goodshout.club` (forwarded by Email Routing to the reviewer). Log
   in as `review@goodshout.club` to get a real email; log in as any sample

@@ -5,7 +5,7 @@ import { SITE_NAME } from "./email.js";
 
 const ROLE_LABELS = { member: "Member", moderator: "Moderator", admin: "Administrator" };
 
-export function layout({ title, member = null, environment, body }) {
+export function layout({ title, member = null, environment, body, head = "" }) {
   const nav = member
     ? `<nav class="nav">
         <a href="/categories">Browse</a>
@@ -28,6 +28,7 @@ export function layout({ title, member = null, environment, body }) {
 <title>${e(title)} · ${SITE_NAME}</title>
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/assets/css/styles.css">
+${head}
 </head>
 <body class="app">
 ${banner}

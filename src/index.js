@@ -38,7 +38,9 @@ export default {
     const member = await currentMember(request, env);
     const ctx = { request, env, url, member, params: route.params };
 
-    if (route.auth && !member) return redirect("/login");
+    if (route.auth && !member) {
+      return route.api ? Response.json({ error: "Log in first." }, { status: 401 }) : redirect("/login");
+    }
     if (route.admin && member.role !== "admin") {
       return page(ctx, "Not allowed", views.messagePage({ heading: "Not allowed", text: "Only administrators can see this page." }), 403);
     }

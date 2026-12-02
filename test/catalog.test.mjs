@@ -72,7 +72,8 @@ test("a member adds a restaurant, and its values are stored", async () => {
   const { res, id } = await addRestaurant(env, cookie);
   assert.equal(res.status, 303);
   assert.ok(id);
-  assert.equal(await value(env, id, "place.location"), '{"address":"Teststrasse 5, 4051 Basel"}');
+  assert.equal(await value(env, id, "place.location"), '{"address":"Teststrasse 5, 4051 Basel","lat":47.5546,"lon":7.5886}');
+  assert.equal(await value(env, id, "place.town"), "Basel");
   assert.equal(await value(env, id, "restaurant.cuisine"), '["cuisine-swiss","cuisine-french"]', "kept in list order");
   assert.equal(await value(env, id, "restaurant.booking"), "1");
   assert.equal(await value(env, id, "restaurant.dietary"), null);
@@ -110,7 +111,7 @@ test("derived attributes can't be set from the form", async () => {
   const env = makeEnv();
   const cookie = await login(env, "member1@example.com");
   const { id } = await addRestaurant(env, cookie, [...RESTAURANT, ["a:place.town", "Hacked"]]);
-  assert.equal(await value(env, id, "place.town"), null);
+  assert.equal(await value(env, id, "place.town"), "Basel", "from the lookup, not the form");
 });
 
 test("visitors can't add or edit items", async () => {
