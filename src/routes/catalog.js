@@ -8,12 +8,14 @@ import * as v from "../views-catalog.js";
 import * as geo from "../geo.js";
 import * as images from "../images.js";
 import * as recs from "../recommendations.js";
+import * as dup from "../duplicates.js";
 
 const ADMIN = { auth: true, admin: true };
 
 export const catalogRoutes = [
   // Browsing and items
   ["GET", "/api/geocode", geocode, { auth: true, api: true }],
+  ["GET", "/api/similar", similarApi, { auth: true, api: true }],
   ["GET", "/categories", browse],
   ["GET", "/categories/:id", browseCategory],
   ["GET", "/items/new", chooseCategory, { auth: true }],
@@ -63,6 +65,30 @@ async function geocode(ctx) {
   }
 }
 
+// Items that may already be what the member is adding (name and link only;
+// the location is checked when the form is sent). Members only.
+async function similarApi(ctx) {
+  const q = ctx.url.searchParams;
+  const category = await ctx.env.DB.prepare("SELECT id FROM categories WHERE id = ?").bind(q.get("category") ?? "").first();
+  const name = String(q.get("name") ?? "").trim();
+  if (!category || name.length < 3) return Response.json({ results: [] });
+  const similar = await dup.findSimilar(ctx.env, category.id, { name, url: q.get("url") || null });
+  return Response.json({ results: similar.map((s) => ({ id: s.id, name: s.name, reasons: s.reasons, rec_count: s.rec_count })) });
+}
+
+// An image this member uploaded that isn't on any item or profile yet, or
+// null. Used to carry an image across the "is it one of these?" step.
+async function ownUnusedImage(env, member, imageId) {
+  if (!imageId || typeof imageId !== "string") return null;
+  return env.DB.prepare(
+    `SELECT * FROM images WHERE id = ? AND uploaded_by = ? AND status IN ('approved', 'pending')
+        AND NOT EXISTS (SELECT 1 FROM items WHERE image_id = images.id)
+        AND NOT EXISTS (SELECT 1 FROM members WHERE photo_id = images.id)`,
+  )
+    .bind(imageId, member.id)
+    .first();
+}
+
 // ---- Browsing --------------------------------------------------------------
 
 async function browse(ctx) {
@@ -104,9 +130,25 @@ async function createItem(ctx) {
   }
   const limit = await recs.postingLimitMessage(env, ctx.member);
   if (limit) return formPage(ctx, category, { data, errors: { limit } });
-  const upload = await uploadFrom(ctx, data);
+  // An image chosen before the "is it one of these?" page comes back as
+  // uploaded_image; otherwise a file may have been chosen now.
+  const carried = await ownUnusedImage(env, ctx.member, data.get("uploaded_image"));
+  const upload = carried ? { image: carried } : await uploadFrom(ctx, data);
   if (upload?.error) return formPage(ctx, category, { data, errors: { image: upload.error } });
   await catalog.fillDerived(env, category, checked.values);
+
+  // Is it already on the site? Ask before adding a duplicate, unless the
+  // member has already said theirs is new.
+  if (data.get("confirm_new") !== "1") {
+    const location = category.attributes.find((a) => a.type === "location");
+    const point = location ? catalog.locationPoint(checked.values[location.id]) : null;
+    const similar = await dup.findSimilar(env, category.id, { name: checked.name, url: checked.url, point });
+    if (similar.length) {
+      const body = v.similarPage({ category, similar, data, note: note.note, imageId: upload?.image.id ?? null });
+      return page(ctx, "Is it already here?", body);
+    }
+  }
+
   const id = await catalog.saveItem(env.DB, { ...checked, categoryId: category.id, memberId: ctx.member.id });
   if (upload) await env.DB.prepare("UPDATE items SET image_id = ? WHERE id = ?").bind(upload.image.id, id).run();
   await recs.recommend(env, ctx.member, id, note.note);
@@ -178,6 +220,10 @@ async function recommendItem(ctx) {
   const data = await ctx.request.formData();
   const result = await recs.recommend(ctx.env, ctx.member, item.id, data.get("note"));
   if (result.error) return itemPageFor(ctx, item, { recError: result.error, status: 400 });
+  // Coming from "is it one of these?": the image chosen for the new item
+  // isn't needed any more.
+  const unused = await ownUnusedImage(ctx.env, ctx.member, data.get("discard_image"));
+  if (unused) await images.remove(ctx.env, unused.id);
   return redirect(`/items/${item.id}#recommendations`);
 }
 

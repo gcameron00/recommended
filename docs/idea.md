@@ -142,7 +142,7 @@ The first version may support only some of these, matching the categories it lau
 
 Items can have an image (cover art, a restaurant photo), taken from the scanned page where allowed, or uploaded by the member.
 
-When a member submits something that already exists, the site shows the matching item and offers to add their recommendation to it instead of creating a duplicate.
+When a member submits something that may already exist (the same link, a similar name, or for places the same spot), the site shows the likely matches and offers to add their recommendation to one of them instead of creating a duplicate. The member can still add theirs if it's different.
 
 ### Time-bound items
 
