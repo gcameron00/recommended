@@ -2,6 +2,7 @@
 
 import { escape as e } from "./lib/http.js";
 import { SITE_NAME } from "./email.js";
+import { figure, ACCEPT, IMAGE_HELP } from "./views-images.js";
 
 const ROLE_LABELS = { member: "Member", moderator: "Moderator", admin: "Administrator" };
 
@@ -11,6 +12,7 @@ export function layout({ title, member = null, environment, body, head = "" }) {
         <a href="/categories">Browse</a>
         <a href="/items/new">Add</a>
         <a href="/me" title="${e(member.display_name)}">Profile</a>
+        ${member.role !== "member" ? '<a href="/review/images">Review</a>' : ""}
         ${member.role === "admin" ? '<a href="/admin">Admin</a>' : ""}
         <form method="post" action="/logout" class="inline"><button class="link">Log out</button></form>
       </nav>`
@@ -28,6 +30,7 @@ export function layout({ title, member = null, environment, body, head = "" }) {
 <title>${e(title)} · ${SITE_NAME}</title>
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/assets/css/styles.css">
+${member ? '<script defer src="/assets/js/image-upload.js"></script>' : ""}
 ${head}
 </head>
 <body class="app">
@@ -89,7 +92,7 @@ ${notice(error, "error")}
 </form>`;
 }
 
-export function profilePage({ member, saved, error }) {
+export function profilePage({ member, saved, error, photo = null, photoMessage = null, photoError = null }) {
   return `<h1>Your profile</h1>
 ${saved ? notice("Saved.") : ""}${notice(error, "error")}
 <form method="post" action="/me" class="stack">
@@ -103,7 +106,17 @@ ${saved ? notice("Saved.") : ""}${notice(error, "error")}
   <dt>Role</dt><dd>${e(ROLE_LABELS[member.role])}</dd>
   <dt>Member since</dt><dd>${e(member.created_at.slice(0, 10))}</dd>
 </dl>
-<p class="muted">A profile photo comes later, with image uploads.</p>
+<h2>Photo</h2>
+${notice(photoMessage)}${notice(photoError, "error")}
+${figure(photo, member, { alt: `Photo of ${member.display_name}`, className: "profile-photo" })}
+<form method="post" action="/me/photo" enctype="multipart/form-data" class="stack" data-image-field>
+  <label><span class="label-text">${photo ? "Change your photo" : "Add a photo"} <span class="muted">(optional)</span></span>
+    <span class="muted small">${e(IMAGE_HELP)} Hidden details such as where it was taken are removed.</span>
+    <input type="file" name="photo" accept="${ACCEPT}" required data-image-input></label>
+  <img class="thumb" alt="" data-image-preview hidden>
+  <button>Upload</button>
+</form>
+${photo ? '<form method="post" action="/me/photo/remove"><button class="link">Remove your photo</button></form>' : ""}
 <h2>Sessions</h2>
 <p>Logged in on another device you no longer use? Log out everywhere, including here.</p>
 <form method="post" action="/logout/all"><button class="secondary">Log out everywhere</button></form>`;

@@ -17,6 +17,8 @@ import { sendCode } from "./email.js";
 import * as views from "./views.js";
 import { page } from "./app.js";
 import { catalogRoutes } from "./routes/catalog.js";
+import { imageRoutes } from "./routes/images.js";
+import { loadImage } from "./images.js";
 
 const INVITE_DAYS = 14;
 const ROLES = ["member", "moderator", "admin"];
@@ -35,7 +37,9 @@ export default {
     if (method === "POST" && !isSameOrigin(request)) {
       return html("Forbidden", { status: 403 });
     }
-    const member = await currentMember(request, env);
+    // Routes marked noSession look up the member themselves, only if needed
+    // (serving a cached public image shouldn't touch the database).
+    const member = route.noSession ? null : await currentMember(request, env);
     const ctx = { request, env, url, member, params: route.params };
 
     if (route.auth && !member) {
@@ -43,6 +47,9 @@ export default {
     }
     if (route.admin && member.role !== "admin") {
       return page(ctx, "Not allowed", views.messagePage({ heading: "Not allowed", text: "Only administrators can see this page." }), 403);
+    }
+    if (route.staff && member.role !== "admin" && member.role !== "moderator") {
+      return page(ctx, "Not allowed", views.messagePage({ heading: "Not allowed", text: "Only moderators and administrators can see this page." }), 403);
     }
     return route.handler(ctx);
   },
@@ -69,6 +76,7 @@ const ROUTES = [
   ["GET", "/admin/settings", showSettings, { auth: true, admin: true }],
   ["POST", "/admin/settings", saveSettings, { auth: true, admin: true }],
   ...catalogRoutes,
+  ...imageRoutes,
 ];
 
 function matchRoute(method, path) {
@@ -244,10 +252,22 @@ function cleanName(value) {
   return name.length >= 1 && name.length <= 50 ? name : null;
 }
 
-function showProfile(ctx) {
+async function showProfile(ctx) {
   const welcome = ctx.url.searchParams.has("welcome");
+  const q = ctx.url.searchParams;
+  const photoMessages = {
+    approved: "Photo updated.",
+    pending: "Photo uploaded. It will appear once a moderator has approved it.",
+    removed: "Photo removed.",
+  };
+  const photo = await loadImage(ctx.env, ctx.member.photo_id);
   const body = (welcome ? `<p class="notice">Welcome, ${escape(ctx.member.display_name)}. You're in.</p>` : "") +
-    views.profilePage({ member: ctx.member, saved: ctx.url.searchParams.has("saved") });
+    views.profilePage({
+      member: ctx.member,
+      saved: q.has("saved"),
+      photo,
+      photoMessage: photoMessages[q.get("photo")] ?? null,
+    });
   return page(ctx, "Your profile", body);
 }
 

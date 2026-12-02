@@ -126,7 +126,7 @@ test("maps are only loaded on pages with a location, and tiles are allowed by th
   const env = makeEnv();
   const tv = await call(env, "/items/seed-item-detective");
   assert.doesNotMatch(await tv.text(), /leaflet/);
-  assert.match(tv.headers.get("Content-Security-Policy"), /img-src 'self' data: https:\/\/tile.openstreetmap.org/);
+  assert.match(tv.headers.get("Content-Security-Policy"), /img-src 'self' data: blob: https:\/\/tile.openstreetmap.org/);
 });
 
 test("lookups use the Workers cache when there is one, and survive cache errors", async () => {

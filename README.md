@@ -37,8 +37,8 @@ What the site will never do is listed under
 
 Phase 1 (members and login) is done. Phase 2 (categories and items) is in
 progress: categories built from attribute groups, Restaurant and TV Series,
-adding and editing items, browsing, and locations with maps are built;
-images come next. Visitors still see a holding page at
+adding and editing items, browsing, locations with maps, and images (with
+an automatic check and a review queue) are built. Visitors still see a holding page at
 <https://goodshout.club> (a temporary domain; it will move before launch);
 members log in at `/login`. Email is sent with Cloudflare Email Service (see
 the plan's [decisions](docs/plan.md#decisions-made)).
@@ -68,6 +68,8 @@ src/auth.js        sessions and one-time login codes
 src/email.js       sending email; Previews show the code when sending isn't allowed
 src/app.js         page rendering shared by route modules
 src/catalog.js     categories, attribute groups, items: loading, checking, saving
+src/geo.js         address lookup (OpenStreetMap Nominatim)
+src/images.js      image uploads: checks, metadata removal, AI check, review
 src/routes/        route modules (catalog.js: browsing, items, catalogue admin)
 src/views.js       server-rendered pages (layout, login, profile, admin)
 src/views-catalog.js  pages for categories, items and catalogue admin
@@ -115,6 +117,10 @@ open them.
 - The launch groups, categories and pick-list values come from
   `migrations/0004_launch_categories.sql`; Previews also get three sample
   items from `seeds/preview.sql`.
+- **Images** (item images, profile photos) are checked, cleaned and stored
+  in R2 (`IMAGES`, EU jurisdiction; `src/images.js`), checked by Workers AI
+  (`AI`, Clef-flash), and served at `/images/…`. Held images wait at
+  `/review/images` for moderators. Tests use a fake store and a fake AI.
 - **Locations** are looked up through the site (`/api/geocode`, which asks
   OpenStreetMap's Nominatim, `src/geo.js`) and shown with Leaflet
   (`public/assets/vendor/leaflet-1.9.4/`, `public/assets/js/map.js`).

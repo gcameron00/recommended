@@ -93,8 +93,7 @@ when its steps are merged and the docs reflect it.
       who invited whom is recorded. Members creating invites comes later.
 - [x] Email login with a one-time code; sessions
 - [x] Roles: member, moderator, administrator; administrators change roles
-- [ ] Profile: display name and bio done; photo waits for image uploads
-      (Phase 2)
+- [x] Profile: display name, bio and photo
 - [x] New-member posting limit: length and daily posts set by an
       administrator (enforced once posting exists, Phase 3)
 - [x] Log out, and log out everywhere
@@ -114,8 +113,9 @@ when its steps are merged and the docs reflect it.
 - [x] Location: address lookup, pin to confirm on a map, derived area, town
       and country
 - [ ] Pick-list value suggestions from members, approved by administrators
-- [ ] Images in R2 (production and preview buckets): one main image per item,
-      and profile photos
+- [x] Images in R2 (production and preview stores, both in the EU): one main
+      image per item, and profile photos, with file checks, metadata removal,
+      an AI check, and a review queue for moderators
 - [x] Item page and browsing by category
 - [x] OpenStreetMap map on item pages for Places
 
@@ -215,3 +215,10 @@ Roughly in this order, each re-planned here when it starts:
 | Area | Phase 2 | "Area" is the region (canton or state, e.g. Graubünden), which suits browsing and regional editions. |
 | Map library | Phase 2 | Leaflet 1.9.4, served from `public/assets/vendor/` (checked against the npm package's integrity hash), so the CSP stays `script-src 'self'`. Only pages for categories with a location load it. Tiles come from `tile.openstreetmap.org` (allowed in `img-src`), with the referrer OpenStreetMap's tile policy asks for. |
 | Agent environment | Phase 2 | Cloud sessions for this repository use a personal environment, `recommended`, allowing `cdnjs.cloudflare.com`, `goodshout.club` and package registries. The shared Default environment is unchanged. |
+| Image stores | Phase 2 | R2 `recommended-images` and `recommended-images-preview`, both in the **EU jurisdiction** (members' photos stay in the EU). Created in the dashboard: the Cloudflare connector can't choose a location. |
+| Image checks | Phase 2 | JPEG, PNG or WebP only, recognised from the file's bytes (no SVG); up to 4 MB; hidden metadata (EXIF including GPS, XMP, text) removed on the server; the browser also shrinks photos to 1600 px. |
+| Automatic image check | Phase 2 | Workers AI **Clef-flash** asks four yes/no questions (sexual, violence, hate, private information). Any answer at 90% or more: rejected at upload, nothing stored. 40% or more: held for a moderator. If the check is unavailable the image is held, never lost or waved through. Cost: about $0.00005 an image, within the free daily allowance (about 2,000 images a day). Cloudflare keeps none of the images (zero data retention). |
+| New members' images | Phase 2 | Held for a moderator during the new-member period (set by administrators). Moderators and administrators are never held. Held images are visible only to the uploader and moderators. |
+| Review queue | Phase 2 | `/review/images` for moderators and administrators: approve, or reject (deletes the file and takes it off the item or profile). Part of the wider moderation in Phase 6. |
+| Serving images | Phase 2 | From the site at `/images/<id>.<ext>`; the stores stay private. Approved images are cached for a year (a new upload gets a new id) by browsers and by Cloudflare, so Cloudflare's CSAM Scanning Tool can check them if it's turned on (not yet: the owner is reviewing its terms). |
+| Image copyright | Phase 2 | Members are asked to use their own photos or official promotional images. |

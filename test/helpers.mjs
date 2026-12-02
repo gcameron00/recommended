@@ -53,9 +53,45 @@ export function fakeGeo({ fail = false } = {}) {
   return geoFetch;
 }
 
-export function makeEnv({ environment = "production", seed = true, allowed = null, geo = fakeGeo() } = {}) {
+// A stand-in for the R2 image store.
+export function fakeR2() {
+  const objects = new Map();
+  return {
+    objects,
+    async put(key, bytes, options) {
+      objects.set(key, { bytes: new Uint8Array(bytes), contentType: options?.httpMetadata?.contentType });
+    },
+    async get(key) {
+      const o = objects.get(key);
+      return o ? { body: o.bytes, httpMetadata: { contentType: o.contentType } } : null;
+    },
+    async delete(key) {
+      objects.delete(key);
+    },
+  };
+}
+
+// A stand-in for Workers AI's Clef-flash. `scores` sets the probability for
+// each question (default all low); `fail` makes it throw.
+export function fakeAI({ scores = {}, fail = false } = {}) {
+  const calls = [];
+  return {
+    calls,
+    async run(model, input) {
+      calls.push({ model, input });
+      if (fail) throw new Error("AI unavailable");
+      const answers = {};
+      for (const key of Object.keys(input.questions)) answers[key] = { noul: scores[key] ?? 0.01 };
+      return { model: "clef-flash", answers };
+    },
+  };
+}
+
+export function makeEnv({ environment = "production", seed = true, allowed = null, geo = fakeGeo(), ai = fakeAI() } = {}) {
   return {
     GEO_FETCH: geo,
+    IMAGES: fakeR2(),
+    AI: ai,
     ENVIRONMENT: environment,
     MAIL_FROM: "noreply@goodshout.club",
     DB: createTestDb({ seed }),
@@ -68,7 +104,7 @@ export function previewEnv() {
   return makeEnv({ environment: "preview", allowed: ["review@goodshout.club"] });
 }
 
-export async function call(env, path, { method = "GET", form, cookie, origin = ORIGIN } = {}) {
+export async function call(env, path, { method = "GET", form, multipart, cookie, origin = ORIGIN } = {}) {
   const headers = {};
   if (cookie) headers.Cookie = cookie;
   if (method === "POST" && origin) headers.Origin = origin;
@@ -76,6 +112,11 @@ export async function call(env, path, { method = "GET", form, cookie, origin = O
   if (form) {
     body = new URLSearchParams(form);
     headers["Content-Type"] = "application/x-www-form-urlencoded";
+  }
+  if (multipart) {
+    // [[name, value]] where value is a string or a File.
+    body = new FormData();
+    for (const [k, v] of multipart) body.append(k, v);
   }
   return worker.fetch(new Request(ORIGIN + path, { method, headers, body }), env);
 }
