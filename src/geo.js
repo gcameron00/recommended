@@ -14,21 +14,28 @@ const LANGUAGES = "en,de,fr,it";
 const fetcher = (env) => env.GEO_FETCH ?? fetch;
 
 async function nominatim(env, path, params) {
-  const url = `${NOMINATIM}${path}?${new URLSearchParams({ format: "jsonv2", addressdetails: "1", "accept-language": LANGUAGES, ...params })}`;
+  const query = new URLSearchParams({ format: "jsonv2", addressdetails: "1", "accept-language": LANGUAGES, ...params });
+  const url = `${NOMINATIM}${path}?${query}`;
+  // Cached under the site's own domain (Cloudflare's cache is per zone).
+  // The cache is a nicety: any error with it is ignored.
   const cache = typeof caches !== "undefined" ? caches.default : null;
-  const cacheKey = new Request(url);
-  const cached = cache && (await cache.match(cacheKey));
-  if (cached) return cached.json();
+  const cacheKey = new Request(`https://goodshout.club/__geo-cache${path}?${query}`);
+  try {
+    const cached = cache && (await cache.match(cacheKey));
+    if (cached) return await cached.json();
+  } catch {}
 
   const res = await fetcher(env)(url, { headers: { "User-Agent": USER_AGENT, Referer: "https://goodshout.club/" } });
   if (!res.ok) throw new Error(`Nominatim ${res.status}`);
   const body = await res.json();
-  if (cache) {
-    await cache.put(
-      cacheKey,
-      new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json", "Cache-Control": `max-age=${CACHE_SECONDS}` } }),
-    );
-  }
+  try {
+    if (cache) {
+      await cache.put(
+        cacheKey,
+        new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json", "Cache-Control": `max-age=${CACHE_SECONDS}` } }),
+      );
+    }
+  } catch {}
   return body;
 }
 

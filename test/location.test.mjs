@@ -128,3 +128,29 @@ test("maps are only loaded on pages with a location, and tiles are allowed by th
   assert.doesNotMatch(await tv.text(), /leaflet/);
   assert.match(tv.headers.get("Content-Security-Policy"), /img-src 'self' data: https:\/\/tile.openstreetmap.org/);
 });
+
+test("lookups use the Workers cache when there is one, and survive cache errors", async () => {
+  const store = new Map();
+  globalThis.caches = {
+    default: {
+      match: async (req) => store.get(req.url)?.clone(),
+      put: async (req, res) => {
+        assert.match(req.url, /^https:\/\/goodshout.club\/__geo-cache\/search\?/);
+        store.set(req.url, res);
+      },
+    },
+  };
+  try {
+    const env = makeEnv();
+    const cookie = await login(env, "member1@example.com");
+    await call(env, "/api/geocode?q=Teststrasse%205,%204051%20Basel", { cookie });
+    await call(env, "/api/geocode?q=Teststrasse%205,%204051%20Basel", { cookie });
+    assert.equal(env.GEO_FETCH.calls.length, 1, "second lookup served from cache");
+
+    globalThis.caches = { default: { match: async () => { throw new Error("cache down"); }, put: async () => { throw new Error("cache down"); } } };
+    const res = await call(env, "/api/geocode?q=Teststrasse%205,%204051%20Basel", { cookie });
+    assert.equal((await res.json()).results.length, 1);
+  } finally {
+    delete globalThis.caches;
+  }
+});
