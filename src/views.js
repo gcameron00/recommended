@@ -101,6 +101,7 @@ ${saved ? notice("Saved.") : ""}${notice(error, "error")}
     <textarea name="bio" maxlength="300" rows="3">${e(member.bio)}</textarea></label>
   <button>Save</button>
 </form>
+<p class="muted small"><a href="/members/${e(member.id)}">See your public page</a>: your name, photo, about you and recommendations. Never your email.</p>
 <dl class="facts">
   <dt>Email</dt><dd>${e(member.email)} <span class="muted">(private)</span></dd>
   <dt>Role</dt><dd>${e(ROLE_LABELS[member.role])}</dd>

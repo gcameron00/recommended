@@ -7,6 +7,7 @@ import * as catalog from "../catalog.js";
 import * as v from "../views-catalog.js";
 import * as geo from "../geo.js";
 import * as images from "../images.js";
+import * as recs from "../recommendations.js";
 
 const ADMIN = { auth: true, admin: true };
 
@@ -19,6 +20,8 @@ export const catalogRoutes = [
   ["GET", "/items/new/:category", newItemForm, { auth: true }],
   ["POST", "/items/new/:category", createItem, { auth: true }],
   ["GET", "/items/:id", showItem],
+  ["POST", "/items/:id/recommend", recommendItem, { auth: true }],
+  ["POST", "/items/:id/withdraw", withdrawItem, { auth: true }],
   ["GET", "/items/:id/edit", editItemForm, { auth: true }],
   ["POST", "/items/:id/edit", updateItem, { auth: true }],
   // Admin
@@ -93,14 +96,20 @@ async function createItem(ctx) {
   if (!category || category.archived_at) return notFound(ctx, "category");
   const data = await ctx.request.formData();
   const checked = catalog.checkItemForm(category, data);
+  // Adding an item recommends it, so the note and the posting limit apply.
+  const note = recs.cleanNote(data.get("note"));
+  if (note.error) checked.errors.note = note.error;
   if (Object.keys(checked.errors).length) {
     return formPage(ctx, category, { data, errors: checked.errors });
   }
+  const limit = await recs.postingLimitMessage(env, ctx.member);
+  if (limit) return formPage(ctx, category, { data, errors: { limit } });
   const upload = await uploadFrom(ctx, data);
   if (upload?.error) return formPage(ctx, category, { data, errors: { image: upload.error } });
   await catalog.fillDerived(env, category, checked.values);
   const id = await catalog.saveItem(env.DB, { ...checked, categoryId: category.id, memberId: ctx.member.id });
   if (upload) await env.DB.prepare("UPDATE items SET image_id = ? WHERE id = ?").bind(upload.image.id, id).run();
+  await recs.recommend(env, ctx.member, id, note.note);
   return redirect(`/items/${id}`);
 }
 
@@ -129,9 +138,54 @@ async function showItem(ctx) {
   const item = await catalog.loadItem(ctx.env.DB, ctx.params.id);
   if (!item) return notFound(ctx, "item");
   const category = await catalog.loadCategory(ctx.env.DB, item.category_id);
+  return itemPageFor(ctx, item);
+}
+
+// The item page, optionally with an error for the recommend form.
+async function itemPageFor(ctx, item, { recError = null, status = 200 } = {}) {
+  const category = await catalog.loadCategory(ctx.env.DB, item.category_id);
   const image = await images.loadImage(ctx.env, item.image_id);
-  const body = v.itemPage({ item, category, canEdit: canEdit(ctx.member, item), image, viewer: ctx.member });
-  return page(ctx, item.name, body, 200, {}, mapHead(category));
+  const recommendations = await recs.forItem(ctx.env, item.id);
+  const photos = await photosFor(ctx.env, recommendations);
+  const body = v.itemPage({
+    item,
+    category,
+    canEdit: canEdit(ctx.member, item),
+    image,
+    viewer: ctx.member,
+    recommendations,
+    photos,
+    recError,
+  });
+  return page(ctx, item.name, body, status, {}, mapHead(category));
+}
+
+// Approved profile photos of the members in a list, by image id.
+async function photosFor(env, rows) {
+  const ids = [...new Set(rows.map((r) => r.photo_id).filter(Boolean))];
+  if (!ids.length) return {};
+  const { results } = await env.DB.prepare(
+    `SELECT * FROM images WHERE status = 'approved' AND id IN (${ids.map(() => "?").join(", ")})`,
+  )
+    .bind(...ids)
+    .all();
+  return Object.fromEntries(results.map((img) => [img.id, img]));
+}
+
+async function recommendItem(ctx) {
+  const item = await catalog.loadItem(ctx.env.DB, ctx.params.id);
+  if (!item) return notFound(ctx, "item");
+  const data = await ctx.request.formData();
+  const result = await recs.recommend(ctx.env, ctx.member, item.id, data.get("note"));
+  if (result.error) return itemPageFor(ctx, item, { recError: result.error, status: 400 });
+  return redirect(`/items/${item.id}#recommendations`);
+}
+
+async function withdrawItem(ctx) {
+  const item = await catalog.loadItem(ctx.env.DB, ctx.params.id);
+  if (!item) return notFound(ctx, "item");
+  await recs.withdraw(ctx.env, ctx.member, item.id);
+  return redirect(`/items/${item.id}#recommendations`);
 }
 
 async function loadEditable(ctx) {

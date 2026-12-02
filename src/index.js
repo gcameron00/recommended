@@ -18,6 +18,7 @@ import * as views from "./views.js";
 import { page } from "./app.js";
 import { catalogRoutes } from "./routes/catalog.js";
 import { imageRoutes } from "./routes/images.js";
+import { memberRoutes } from "./routes/members.js";
 import { loadImage } from "./images.js";
 
 const INVITE_DAYS = 14;
@@ -77,6 +78,7 @@ const ROUTES = [
   ["POST", "/admin/settings", saveSettings, { auth: true, admin: true }],
   ...catalogRoutes,
   ...imageRoutes,
+  ...memberRoutes,
 ];
 
 function matchRoute(method, path) {

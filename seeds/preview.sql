@@ -37,3 +37,16 @@ INSERT OR IGNORE INTO item_values (item_id, attribute_id, value) VALUES
   ('seed-item-detective', 'screen.genres', '["genres-crime","genres-drama"]'),
   ('seed-item-detective', 'tv-series.seasons', '2'),
   ('seed-item-detective', 'tv-series.status', 'status-ongoing');
+
+-- Sample recommendations (migration 0006). Every item is recommended by the
+-- member who added it; some by others too, with notes.
+INSERT INTO recommendations (item_id, member_id, note, created_at, updated_at) VALUES
+  ('seed-item-trattoria', 'seed-member-1',  'Proper wood-fired pizza and a friendly owner.', '2026-11-10T12:00:00.000Z', '2026-11-10T12:00:00.000Z'),
+  ('seed-item-trattoria', 'seed-admin',     'Book ahead on Fridays.',                        '2026-11-25T19:00:00.000Z', '2026-11-25T19:00:00.000Z'),
+  ('seed-item-trattoria', 'seed-moderator', NULL,                                            '2026-11-28T13:00:00.000Z', '2026-11-28T13:00:00.000Z'),
+  ('seed-item-stuebli',   'seed-admin',     'Rösti after a day on the slopes.',              '2026-11-12T12:00:00.000Z', '2026-11-12T12:00:00.000Z'),
+  ('seed-item-detective', 'seed-member-2',  'Slow start, brilliant second season.',          '2026-11-15T12:00:00.000Z', '2026-11-15T12:00:00.000Z'),
+  ('seed-item-detective', 'seed-member-1',  NULL,                                            '2026-11-30T20:00:00.000Z', '2026-11-30T20:00:00.000Z')
+-- Migration 0006 may already have added the creators' recommendations
+-- without a note: fill the note in, keep anything a reviewer changed.
+ON CONFLICT (item_id, member_id) DO UPDATE SET note = COALESCE(recommendations.note, excluded.note);
