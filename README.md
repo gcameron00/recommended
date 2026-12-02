@@ -35,8 +35,10 @@ What the site will never do is listed under
 
 ## Status
 
-Phase 1 (members and login) is done: invites, email login, roles, profiles
-and admin pages. Phase 2 (categories and items) is next. Visitors still see a holding page at
+Phase 1 (members and login) is done. Phase 2 (categories and items) is in
+progress: categories built from attribute groups, Restaurant and TV Series,
+adding and editing items, and browsing are built; location lookup and images
+come next. Visitors still see a holding page at
 <https://goodshout.club> (a temporary domain; it will move before launch);
 members log in at `/login`. Email is sent with Cloudflare Email Service (see
 the plan's [decisions](docs/plan.md#decisions-made)).
@@ -64,7 +66,11 @@ seeds/preview.sql  fake data loaded into the preview database on every Preview b
 src/index.js       Worker entry point and routes (runs for paths that aren't files)
 src/auth.js        sessions and one-time login codes
 src/email.js       sending email; Previews show the code when sending isn't allowed
-src/views.js       server-rendered pages
+src/app.js         page rendering shared by route modules
+src/catalog.js     categories, attribute groups, items: loading, checking, saving
+src/routes/        route modules (catalog.js: browsing, items, catalogue admin)
+src/views.js       server-rendered pages (layout, login, profile, admin)
+src/views-catalog.js  pages for categories, items and catalogue admin
 test/              node:test tests (no dependencies); test/d1.mjs is a D1 stand-in
 wrangler.toml      Worker config: production at the top, Previews in [previews]
 wrangler.preview-migrations.toml   used by npm run preview to migrate the preview database
@@ -97,8 +103,18 @@ open them.
   `noreply@goodshout.club` (Cloudflare Email Service, `EMAIL` binding).
 - **Join** from an invite link (`/join/…`) that an administrator creates at
   `/admin/invites`. The account is created once the emailed code is entered.
-- **Profile** at `/me`; **admin** pages for invites, members and roles, and
-  settings at `/admin`.
+- **Profile** at `/me`; **admin** pages for invites, members and roles,
+  categories and settings at `/admin`.
+
+## Categories and items
+
+- **Browse** at `/categories` (anyone); **add** at `/items/new` (members).
+- A category is made of **attribute groups** (Place, Business, Screen) plus
+  attributes of its own; administrators manage both, and pick-list values, at
+  `/admin/categories`. See `docs/idea.md`, Categories.
+- The launch groups, categories and pick-list values come from
+  `migrations/0004_launch_categories.sql`; Previews also get three sample
+  items from `seeds/preview.sql`.
 - **In Previews** the `EMAIL` binding may only send to
   `review@goodshout.club` (forwarded by Email Routing to the reviewer). Log
   in as `review@goodshout.club` to get a real email; log in as any sample

@@ -104,17 +104,20 @@ when its steps are merged and the docs reflect it.
 
 - [x] Settle attribute types and how categories share attributes:
       attribute groups (see `idea.md`, Categories)
-- [ ] Administrators create and edit attribute groups, categories and
+- [x] Administrators create and edit attribute groups, categories and
       pick-list values
-- [ ] Launch groups (Place, Business, Screen) and categories (**Restaurant**,
+- [x] Launch groups (Place, Business, Screen) and categories (**Restaurant**,
       **TV Series**)
-- [ ] Items: name, URL, attributes from the category's groups and its own
+- [x] Items: name, URL, attributes from the category's groups and its own;
+      members add them, and the member who added one (or a moderator or
+      administrator) edits it
 - [ ] Location: address lookup, pin to confirm on a map, derived area, town
-      and country
+      and country (for now the address is stored as typed)
 - [ ] Pick-list value suggestions from members, approved by administrators
 - [ ] Images in R2 (production and preview buckets): one main image per item,
       and profile photos
-- [ ] Item page, with an OpenStreetMap map for Places
+- [x] Item page and browsing by category
+- [ ] OpenStreetMap map on item pages for Places (with the location step)
 
 ### Phase 3: Recommending and browsing
 
@@ -205,3 +208,6 @@ Roughly in this order, each re-planned here when it starts:
 | Attribute model | Phase 2 | No fixed category classes. Reusable **attribute groups** (Place, Business, Screen) mixed into categories, plus a category's own attributes. Each category sets required/optional and searchable per attribute. Group changes reach every category using it. Only administrators manage groups. Some attributes are derived by the site (area, town, country from a location). |
 | Address lookup and maps | Phase 2 | OpenStreetMap: its address search (Nominatim) and map tiles. Both are free but have usage policies (light use, identify the site, show attribution), which suit an invite-only site; switch to a paid provider if traffic grows. |
 | Images | Phase 2 | One main image per item, plus profile photos, stored in R2. A photo attribute type and galleries wait. |
+| Item values | Phase 2 | One row per item per attribute, stored as text (several choices as a JSON list of value ids, a location as JSON). Attributes and pick-list values are hidden, never deleted, so existing items keep their values. Derived attributes can't be set from forms. |
+| Who edits items | Phase 2 | Any member adds items. The member who added one, moderators and administrators can edit it. Per-category moderators come with moderation (Phase 6). |
+| Launch reference data | Phase 2 | The launch groups, categories and pick-list values are created by a migration (`0004`), so production and Previews start identical. After that, administrators change them from `/admin/categories`. |

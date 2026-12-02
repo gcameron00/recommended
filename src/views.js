@@ -8,11 +8,13 @@ const ROLE_LABELS = { member: "Member", moderator: "Moderator", admin: "Administ
 export function layout({ title, member = null, environment, body }) {
   const nav = member
     ? `<nav class="nav">
+        <a href="/categories">Browse</a>
+        <a href="/items/new">Add</a>
         <a href="/me" title="${e(member.display_name)}">Profile</a>
         ${member.role === "admin" ? '<a href="/admin">Admin</a>' : ""}
         <form method="post" action="/logout" class="inline"><button class="link">Log out</button></form>
       </nav>`
-    : `<nav class="nav"><a href="/login">Log in</a></nav>`;
+    : `<nav class="nav"><a href="/categories">Browse</a><a href="/login">Log in</a></nav>`;
   const banner =
     environment && environment !== "production"
       ? `<div class="env-banner">${e(environment)}: test data only</div>`
@@ -30,7 +32,7 @@ export function layout({ title, member = null, environment, body }) {
 <body class="app">
 ${banner}
 <header class="site-header">
-  <a class="brand" href="/"><img src="/assets/favicon.svg" alt="" width="24" height="24"> ${SITE_NAME}</a>
+  <a class="brand" href="/" aria-label="${SITE_NAME} home"><img src="/assets/favicon.svg" alt="" width="24" height="24"> <span class="brand-name">${SITE_NAME}</span></a>
   ${nav}
 </header>
 <main class="page">
@@ -91,7 +93,7 @@ export function profilePage({ member, saved, error }) {
 ${saved ? notice("Saved.") : ""}${notice(error, "error")}
 <form method="post" action="/me" class="stack">
   <label>Display name <input name="display_name" value="${e(member.display_name)}" maxlength="50" required></label>
-  <label>About you <span class="muted">(optional)</span>
+  <label><span class="label-text">About you <span class="muted">(optional)</span></span>
     <textarea name="bio" maxlength="300" rows="3">${e(member.bio)}</textarea></label>
   <button>Save</button>
 </form>
@@ -109,7 +111,7 @@ ${saved ? notice("Saved.") : ""}${notice(error, "error")}
 export function adminNav(current) {
   const link = (href, label) =>
     `<a href="${href}"${current === href ? ' aria-current="page"' : ""}>${label}</a>`;
-  return `<nav class="tabs">${link("/admin/invites", "Invites")}${link("/admin/members", "Members")}${link("/admin/settings", "Settings")}</nav>`;
+  return `<nav class="tabs">${link("/admin/invites", "Invites")}${link("/admin/members", "Members")}${link("/admin/categories", "Categories")}${link("/admin/settings", "Settings")}</nav>`;
 }
 
 export function invitesPage({ invites, newLink, origin }) {
@@ -136,7 +138,7 @@ ${
     : ""
 }
 <form method="post" action="/admin/invites" class="stack">
-  <label>Who is it for? <span class="muted">(a note for you, optional)</span><input name="note" maxlength="100"></label>
+  <label><span class="label-text">Who is it for? <span class="muted">(a note for you, optional)</span></span><input name="note" maxlength="100"></label>
   <button>Create invite link</button>
 </form>
 <p class="muted">Each link works once and expires after 14 days.</p>

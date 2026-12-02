@@ -1,0 +1,313 @@
+// Routes for categories, attribute groups, pick-lists (admin) and items.
+
+import { redirect, form, nowIso } from "../lib/http.js";
+import { newId } from "../lib/crypto.js";
+import { page, notFound, forbidden } from "../app.js";
+import * as catalog from "../catalog.js";
+import * as v from "../views-catalog.js";
+
+const ADMIN = { auth: true, admin: true };
+
+export const catalogRoutes = [
+  // Browsing and items
+  ["GET", "/categories", browse],
+  ["GET", "/categories/:id", browseCategory],
+  ["GET", "/items/new", chooseCategory, { auth: true }],
+  ["GET", "/items/new/:category", newItemForm, { auth: true }],
+  ["POST", "/items/new/:category", createItem, { auth: true }],
+  ["GET", "/items/:id", showItem],
+  ["GET", "/items/:id/edit", editItemForm, { auth: true }],
+  ["POST", "/items/:id/edit", updateItem, { auth: true }],
+  // Admin
+  ["GET", "/admin/categories", adminCatalog, ADMIN],
+  ["POST", "/admin/categories", createCategory, ADMIN],
+  ["GET", "/admin/categories/:id", adminCategory, ADMIN],
+  ["POST", "/admin/categories/:id", saveCategory, ADMIN],
+  ["POST", "/admin/categories/:id/attributes", addCategoryAttribute, ADMIN],
+  ["POST", "/admin/groups", createGroup, ADMIN],
+  ["GET", "/admin/groups/:id", adminGroup, ADMIN],
+  ["POST", "/admin/groups/:id", saveGroup, ADMIN],
+  ["POST", "/admin/groups/:id/attributes", addGroupAttribute, ADMIN],
+  ["POST", "/admin/attributes/:id/archive", archiveAttribute, ADMIN],
+  ["GET", "/admin/attributes/:id/choices", adminChoices, ADMIN],
+  ["POST", "/admin/attributes/:id/choices", addChoice, ADMIN],
+  ["POST", "/admin/choices/:id/archive", (ctx) => setChoiceArchived(ctx, true), ADMIN],
+  ["POST", "/admin/choices/:id/restore", (ctx) => setChoiceArchived(ctx, false), ADMIN],
+];
+
+const cleanText = (value, max) => {
+  const text = String(value ?? "").replace(/\s+/g, " ").trim();
+  return text && text.length <= max ? text : null;
+};
+
+// ---- Browsing --------------------------------------------------------------
+
+async function browse(ctx) {
+  const categories = await catalog.listCategories(ctx.env.DB);
+  return page(ctx, "Browse", v.categoriesPage({ categories, member: ctx.member }));
+}
+
+async function browseCategory(ctx) {
+  const category = await catalog.loadCategory(ctx.env.DB, ctx.params.id);
+  if (!category || category.archived_at) return notFound(ctx, "category");
+  const items = await catalog.listItems(ctx.env.DB, category.id);
+  return page(ctx, category.name, v.categoryItemsPage({ category, items, member: ctx.member }));
+}
+
+// ---- Items -----------------------------------------------------------------
+
+async function chooseCategory(ctx) {
+  const categories = await catalog.listCategories(ctx.env.DB);
+  return page(ctx, "Add something", v.chooseCategoryPage({ categories }));
+}
+
+async function newItemForm(ctx) {
+  const category = await catalog.loadCategory(ctx.env.DB, ctx.params.category);
+  if (!category || category.archived_at) return notFound(ctx, "category");
+  return page(ctx, `Add a ${category.name.toLowerCase()}`, v.itemFormPage({ category }));
+}
+
+async function createItem(ctx) {
+  const { env } = ctx;
+  const category = await catalog.loadCategory(env.DB, ctx.params.category);
+  if (!category || category.archived_at) return notFound(ctx, "category");
+  const data = await ctx.request.formData();
+  const checked = catalog.checkItemForm(category, data);
+  if (Object.keys(checked.errors).length) {
+    return page(ctx, `Add a ${category.name.toLowerCase()}`, v.itemFormPage({ category, data, errors: checked.errors }), 400);
+  }
+  const id = await catalog.saveItem(env.DB, { ...checked, categoryId: category.id, memberId: ctx.member.id });
+  return redirect(`/items/${id}`);
+}
+
+// The member who added an item can edit it, as can moderators and
+// administrators. (Per-category moderators arrive with moderation.)
+const canEdit = (member, item) => !!member && (member.id === item.created_by || member.role !== "member");
+
+async function showItem(ctx) {
+  const item = await catalog.loadItem(ctx.env.DB, ctx.params.id);
+  if (!item) return notFound(ctx, "item");
+  const category = await catalog.loadCategory(ctx.env.DB, item.category_id);
+  return page(ctx, item.name, v.itemPage({ item, category, canEdit: canEdit(ctx.member, item) }));
+}
+
+async function loadEditable(ctx) {
+  const item = await catalog.loadItem(ctx.env.DB, ctx.params.id);
+  if (!item) return { response: notFound(ctx, "item") };
+  if (!canEdit(ctx.member, item)) return { response: forbidden(ctx, "Only the member who added this, or a moderator, can edit it.") };
+  return { item, category: await catalog.loadCategory(ctx.env.DB, item.category_id) };
+}
+
+async function editItemForm(ctx) {
+  const { item, category, response } = await loadEditable(ctx);
+  if (response) return response;
+  return page(ctx, `Edit ${item.name}`, v.itemFormPage({ category, item }));
+}
+
+async function updateItem(ctx) {
+  const { item, category, response } = await loadEditable(ctx);
+  if (response) return response;
+  const data = await ctx.request.formData();
+  const checked = catalog.checkItemForm(category, data);
+  if (Object.keys(checked.errors).length) {
+    return page(ctx, `Edit ${item.name}`, v.itemFormPage({ category, item, data, errors: checked.errors }), 400);
+  }
+  await catalog.saveItem(ctx.env.DB, { ...checked, id: item.id, categoryId: category.id });
+  return redirect(`/items/${item.id}`);
+}
+
+// ---- Admin: categories and groups -----------------------------------------------
+
+async function adminCatalog(ctx, error = null, status = 200) {
+  const db = ctx.env.DB;
+  const body = v.adminCatalogPage({
+    categories: await catalog.listCategories(db, { includeArchived: true }),
+    groups: await catalog.listGroups(db),
+    error,
+  });
+  return page(ctx, "Categories", body, status);
+}
+
+async function createCategory(ctx) {
+  const name = cleanText((await form(ctx.request)).name, 60);
+  if (!name) return adminCatalog(ctx, "Give the category a name of up to 60 characters.", 400);
+  const db = ctx.env.DB;
+  const id = await catalog.uniqueId(db, "categories", catalog.slugify(name));
+  const position = (await db.prepare("SELECT COALESCE(max(position), 0) + 1 AS p FROM categories").first("p")) ?? 1;
+  await db.prepare("INSERT INTO categories (id, name, position) VALUES (?, ?, ?)").bind(id, name, position).run();
+  return redirect(`/admin/categories/${id}`);
+}
+
+async function createGroup(ctx) {
+  const name = cleanText((await form(ctx.request)).name, 60);
+  if (!name) return adminCatalog(ctx, "Give the group a name of up to 60 characters.", 400);
+  const id = await catalog.uniqueId(ctx.env.DB, "attribute_groups", catalog.slugify(name));
+  await ctx.env.DB.prepare("INSERT INTO attribute_groups (id, name) VALUES (?, ?)").bind(id, name).run();
+  return redirect(`/admin/groups/${id}`);
+}
+
+async function ownAttributes(db, categoryId) {
+  const { results } = await db
+    .prepare("SELECT * FROM attributes WHERE category_id = ? ORDER BY archived_at IS NOT NULL, position, label")
+    .bind(categoryId)
+    .all();
+  return results;
+}
+
+async function adminCategory(ctx, { error = null, status = 200 } = {}) {
+  const db = ctx.env.DB;
+  const category = await catalog.loadCategory(db, ctx.params.id);
+  if (!category) return notFound(ctx, "category");
+  const body = v.adminCategoryPage({
+    category,
+    groups: await catalog.listGroups(db),
+    ownAttributes: await ownAttributes(db, category.id),
+    saved: ctx.url.searchParams.has("saved"),
+    error,
+  });
+  return page(ctx, category.name, body, status);
+}
+
+async function saveCategory(ctx) {
+  const db = ctx.env.DB;
+  const category = await catalog.loadCategory(db, ctx.params.id);
+  if (!category) return notFound(ctx, "category");
+  const data = await ctx.request.formData();
+  const name = cleanText(data.get("name"), 60);
+  if (!name) return adminCategory(ctx, { error: "Give the category a name of up to 60 characters.", status: 400 });
+  const description = cleanText(data.get("description"), 200);
+
+  const { results: allGroups } = await db.prepare("SELECT id FROM attribute_groups").all();
+  const known = new Set(allGroups.map((g) => g.id));
+  const groups = data.getAll("group").filter((id) => known.has(id));
+  const required = new Set(data.getAll("required"));
+  const searchable = new Set(data.getAll("searchable"));
+
+  const statements = [
+    db.prepare("UPDATE categories SET name = ?, description = ? WHERE id = ?").bind(name, description, category.id),
+    db.prepare("DELETE FROM category_groups WHERE category_id = ?").bind(category.id),
+    ...groups.map((g, i) =>
+      db.prepare("INSERT INTO category_groups (category_id, group_id, position) VALUES (?, ?, ?)").bind(category.id, g, i + 1),
+    ),
+  ];
+  // Settings for the attributes shown on the form (the category's groups
+  // before this save, plus its own).
+  for (const a of category.attributes) {
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO category_attribute_settings (category_id, attribute_id, required, searchable) VALUES (?, ?, ?, ?)
+           ON CONFLICT (category_id, attribute_id) DO UPDATE SET required = excluded.required, searchable = excluded.searchable`,
+        )
+        .bind(category.id, a.id, required.has(a.id) && !a.derived ? 1 : 0, searchable.has(a.id) ? 1 : 0),
+    );
+  }
+  await db.batch(statements);
+  return redirect(`/admin/categories/${category.id}?saved=1`);
+}
+
+async function adminGroup(ctx, { error = null, status = 200 } = {}) {
+  const group = await catalog.loadGroup(ctx.env.DB, ctx.params.id);
+  if (!group) return notFound(ctx, "group");
+  return page(ctx, group.name, v.adminGroupPage({ group, saved: ctx.url.searchParams.has("saved"), error }), status);
+}
+
+async function saveGroup(ctx) {
+  const db = ctx.env.DB;
+  const group = await db.prepare("SELECT id FROM attribute_groups WHERE id = ?").bind(ctx.params.id).first();
+  if (!group) return notFound(ctx, "group");
+  const data = await form(ctx.request);
+  const name = cleanText(data.name, 60);
+  if (!name) return adminGroup(ctx, { error: "Give the group a name of up to 60 characters.", status: 400 });
+  await db.prepare("UPDATE attribute_groups SET name = ?, description = ? WHERE id = ?").bind(name, cleanText(data.description, 200), group.id).run();
+  return redirect(`/admin/groups/${group.id}?saved=1`);
+}
+
+// Adds an attribute to a group or a category. Returns an error message, or
+// null when added.
+async function addAttribute(db, { groupId = null, categoryId = null }, data) {
+  const label = cleanText(data.label, 60);
+  if (!label) return "Give the attribute a label of up to 60 characters.";
+  if (!catalog.TYPES[data.type]) return "Choose a type.";
+  const owner = groupId ?? categoryId;
+  const id = await catalog.uniqueId(db, "attributes", `${owner}.${catalog.slugify(label)}`);
+  const column = groupId ? "group_id" : "category_id";
+  const position =
+    (await db.prepare(`SELECT COALESCE(max(position), 0) + 1 AS p FROM attributes WHERE ${column} = ?`).bind(owner).first("p")) ?? 1;
+  await db
+    .prepare(`INSERT INTO attributes (id, ${column}, label, type, multiple, help, position) VALUES (?, ?, ?, ?, ?, ?, ?)`)
+    .bind(id, owner, label, data.type, data.type === "choice" && data.multiple === "1" ? 1 : 0, cleanText(data.help, 120), position)
+    .run();
+  return null;
+}
+
+async function addCategoryAttribute(ctx) {
+  const exists = await ctx.env.DB.prepare("SELECT 1 FROM categories WHERE id = ?").bind(ctx.params.id).first();
+  if (!exists) return notFound(ctx, "category");
+  const error = await addAttribute(ctx.env.DB, { categoryId: ctx.params.id }, await form(ctx.request));
+  return error ? adminCategory(ctx, { error, status: 400 }) : redirect(`/admin/categories/${ctx.params.id}`);
+}
+
+async function addGroupAttribute(ctx) {
+  const exists = await ctx.env.DB.prepare("SELECT 1 FROM attribute_groups WHERE id = ?").bind(ctx.params.id).first();
+  if (!exists) return notFound(ctx, "group");
+  const error = await addAttribute(ctx.env.DB, { groupId: ctx.params.id }, await form(ctx.request));
+  return error ? adminGroup(ctx, { error, status: 400 }) : redirect(`/admin/groups/${ctx.params.id}`);
+}
+
+const ownerLink = (a) => (a.group_id ? `/admin/groups/${a.group_id}` : `/admin/categories/${a.category_id}`);
+
+// Hides an attribute. Its values stay in the database, so it can come back.
+async function archiveAttribute(ctx) {
+  const db = ctx.env.DB;
+  const a = await db.prepare("SELECT * FROM attributes WHERE id = ?").bind(ctx.params.id).first();
+  if (!a) return notFound(ctx, "attribute");
+  if (!a.derived) await db.prepare("UPDATE attributes SET archived_at = ? WHERE id = ? AND archived_at IS NULL").bind(nowIso(), a.id).run();
+  return redirect(ownerLink(a));
+}
+
+// ---- Admin: pick-list values -----------------------------------------------
+
+async function adminChoices(ctx, { error = null, status = 200 } = {}) {
+  const db = ctx.env.DB;
+  const attribute = await db.prepare("SELECT * FROM attributes WHERE id = ? AND type = 'choice'").bind(ctx.params.id).first();
+  if (!attribute) return notFound(ctx, "pick-list");
+  const ownerName = attribute.group_id
+    ? await db.prepare("SELECT name FROM attribute_groups WHERE id = ?").bind(attribute.group_id).first("name")
+    : await db.prepare("SELECT name FROM categories WHERE id = ?").bind(attribute.category_id).first("name");
+  const { results: choices } = await db
+    .prepare("SELECT * FROM choice_values WHERE attribute_id = ? AND status = 'approved' ORDER BY archived_at IS NOT NULL, position, label")
+    .bind(attribute.id)
+    .all();
+  const owner = { label: `${ownerName} › ${attribute.label}`, href: ownerLink(attribute) };
+  return page(ctx, `${attribute.label} values`, v.adminChoicesPage({ attribute, owner, choices, error }), status);
+}
+
+async function addChoice(ctx) {
+  const db = ctx.env.DB;
+  const attribute = await db.prepare("SELECT * FROM attributes WHERE id = ? AND type = 'choice'").bind(ctx.params.id).first();
+  if (!attribute) return notFound(ctx, "pick-list");
+  const label = cleanText((await form(ctx.request)).label, 60);
+  if (!label) return adminChoices(ctx, { error: "Give the value a name of up to 60 characters.", status: 400 });
+  const existing = await db.prepare("SELECT * FROM choice_values WHERE attribute_id = ? AND label = ? COLLATE NOCASE").bind(attribute.id, label).first();
+  if (existing) {
+    // Re-adding a hidden or suggested value brings it back.
+    await db.prepare("UPDATE choice_values SET archived_at = NULL, status = 'approved' WHERE id = ?").bind(existing.id).run();
+  } else {
+    const position =
+      (await db.prepare("SELECT COALESCE(max(position), 0) + 1 AS p FROM choice_values WHERE attribute_id = ?").bind(attribute.id).first("p")) ?? 1;
+    await db
+      .prepare("INSERT INTO choice_values (id, attribute_id, label, position) VALUES (?, ?, ?, ?)")
+      .bind(newId(), attribute.id, label, position)
+      .run();
+  }
+  return redirect(`/admin/attributes/${attribute.id}/choices`);
+}
+
+async function setChoiceArchived(ctx, archived) {
+  const db = ctx.env.DB;
+  const choice = await db.prepare("SELECT * FROM choice_values WHERE id = ?").bind(ctx.params.id).first();
+  if (!choice) return notFound(ctx, "value");
+  await db.prepare("UPDATE choice_values SET archived_at = ? WHERE id = ?").bind(archived ? nowIso() : null, choice.id).run();
+  return redirect(`/admin/attributes/${choice.attribute_id}/choices`);
+}
