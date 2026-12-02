@@ -6,6 +6,7 @@ import { page, notFound, forbidden } from "../app.js";
 import * as catalog from "../catalog.js";
 import * as v from "../views-catalog.js";
 import * as geo from "../geo.js";
+import * as images from "../images.js";
 
 const ADMIN = { auth: true, admin: true };
 
@@ -83,7 +84,7 @@ async function chooseCategory(ctx) {
 async function newItemForm(ctx) {
   const category = await catalog.loadCategory(ctx.env.DB, ctx.params.category);
   if (!category || category.archived_at) return notFound(ctx, "category");
-  return page(ctx, `Add a ${category.name.toLowerCase()}`, v.itemFormPage({ category }), 200, {}, mapHead(category));
+  return formPage(ctx, category, {});
 }
 
 async function createItem(ctx) {
@@ -93,11 +94,31 @@ async function createItem(ctx) {
   const data = await ctx.request.formData();
   const checked = catalog.checkItemForm(category, data);
   if (Object.keys(checked.errors).length) {
-    return page(ctx, `Add a ${category.name.toLowerCase()}`, v.itemFormPage({ category, data, errors: checked.errors }), 400, {}, mapHead(category));
+    return formPage(ctx, category, { data, errors: checked.errors });
   }
+  const upload = await uploadFrom(ctx, data);
+  if (upload?.error) return formPage(ctx, category, { data, errors: { image: upload.error } });
   await catalog.fillDerived(env, category, checked.values);
   const id = await catalog.saveItem(env.DB, { ...checked, categoryId: category.id, memberId: ctx.member.id });
+  if (upload) await env.DB.prepare("UPDATE items SET image_id = ? WHERE id = ?").bind(upload.image.id, id).run();
   return redirect(`/items/${id}`);
+}
+
+// The add or edit form, with the item's current image. Status 400 when
+// there are errors to show.
+async function formPage(ctx, category, { item = null, data = null, errors = {} }) {
+  const image = await images.loadImage(ctx.env, item?.image_id);
+  const title = item ? `Edit ${item.name}` : `Add a ${category.name.toLowerCase()}`;
+  const body = v.itemFormPage({ category, item, data, errors, image, viewer: ctx.member });
+  return page(ctx, title, body, Object.keys(errors).length ? 400 : 200, {}, mapHead(category));
+}
+
+// The uploaded image in the form, checked and stored: null if none was
+// chosen, else { image } or { error }.
+async function uploadFrom(ctx, data) {
+  const file = data.get("image");
+  if (!file || typeof file === "string" || !file.size) return null;
+  return images.upload(ctx.env, ctx.member, file);
 }
 
 // The member who added an item can edit it, as can moderators and
@@ -108,7 +129,9 @@ async function showItem(ctx) {
   const item = await catalog.loadItem(ctx.env.DB, ctx.params.id);
   if (!item) return notFound(ctx, "item");
   const category = await catalog.loadCategory(ctx.env.DB, item.category_id);
-  return page(ctx, item.name, v.itemPage({ item, category, canEdit: canEdit(ctx.member, item) }), 200, {}, mapHead(category));
+  const image = await images.loadImage(ctx.env, item.image_id);
+  const body = v.itemPage({ item, category, canEdit: canEdit(ctx.member, item), image, viewer: ctx.member });
+  return page(ctx, item.name, body, 200, {}, mapHead(category));
 }
 
 async function loadEditable(ctx) {
@@ -121,7 +144,7 @@ async function loadEditable(ctx) {
 async function editItemForm(ctx) {
   const { item, category, response } = await loadEditable(ctx);
   if (response) return response;
-  return page(ctx, `Edit ${item.name}`, v.itemFormPage({ category, item }), 200, {}, mapHead(category));
+  return formPage(ctx, category, { item });
 }
 
 async function updateItem(ctx) {
@@ -130,10 +153,17 @@ async function updateItem(ctx) {
   const data = await ctx.request.formData();
   const checked = catalog.checkItemForm(category, data);
   if (Object.keys(checked.errors).length) {
-    return page(ctx, `Edit ${item.name}`, v.itemFormPage({ category, item, data, errors: checked.errors }), 400, {}, mapHead(category));
+    return formPage(ctx, category, { item, data, errors: checked.errors });
   }
+  const upload = await uploadFrom(ctx, data);
+  if (upload?.error) return formPage(ctx, category, { item, data, errors: { image: upload.error } });
   await catalog.fillDerived(ctx.env, category, checked.values, item.values);
   await catalog.saveItem(ctx.env.DB, { ...checked, id: item.id, categoryId: category.id });
+  // A new image replaces the old one; "remove" takes it off.
+  if (upload || data.get("remove_image") === "1") {
+    await ctx.env.DB.prepare("UPDATE items SET image_id = ? WHERE id = ?").bind(upload?.image.id ?? null, item.id).run();
+    await images.remove(ctx.env, item.image_id);
+  }
   return redirect(`/items/${item.id}`);
 }
 

@@ -100,7 +100,14 @@ A member types an address and selects "Find on map". The site looks it up (OpenS
 
 ### Images
 
-Every item has one main image (cover art, a restaurant photo), uploaded by a member, or taken from a scanned page once URL scanning exists. Members' profile photos use the same image storage.
+Every item has one main image (cover art, a restaurant photo), uploaded by a member, or taken from a scanned page once URL scanning exists. Members can also add a profile photo. Members are asked to use their own photos, or official promotional images.
+
+To keep unsuitable images off the site:
+
+- only real JPEG, PNG and WebP images are accepted, up to 4 MB, and hidden details such as where a photo was taken are removed;
+- an automatic check rejects clearly unsuitable images (sexual, violent, hateful, or showing private information) and holds doubtful ones for a moderator;
+- images from new members wait for a moderator's approval;
+- moderators approve or reject waiting images; rejecting removes the image.
 
 ## Recommendations
 

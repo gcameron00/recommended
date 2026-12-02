@@ -51,6 +51,17 @@ database_name = "recommended"
 database_id = "268ffc73-0a56-432e-8345-433f5aea9907"
 migrations_dir = "migrations"
 
+# Uploaded images (item images, profile photos), kept in the EU. Its preview
+# twin is under [previews].
+[[r2_buckets]]
+binding = "IMAGES"
+bucket_name = "recommended-images"
+jurisdiction = "eu"
+
+# Workers AI, for the automatic image check (Clef-flash).
+[ai]
+binding = "AI"
+
 # ---------------------------------------------------------------------------
 # Worker Previews (non-production branches, built by Workers Builds with
 # `npm run preview`). This block is required for Previews, even if empty.
@@ -85,3 +96,12 @@ binding = "DB"
 database_name = "recommended-preview"
 database_id = "c4d7b867-6b5e-4bcc-ad54-1145ff6a5e5c"
 migrations_dir = "migrations"
+
+# Preview image store, kept in the EU. Never point this at production.
+[[previews.r2_buckets]]
+binding = "IMAGES"
+bucket_name = "recommended-images-preview"
+jurisdiction = "eu"
+
+[previews.ai]
+binding = "AI"

@@ -3,6 +3,7 @@
 import { escape as e } from "./lib/http.js";
 import { TYPES, fieldName, displayValue, formValue, locationPoint } from "./catalog.js";
 import { adminNav } from "./views.js";
+import { imageField, figure } from "./views-images.js";
 
 const notice = (text, kind = "info") => (text ? `<p class="notice ${kind}">${e(text)}</p>` : "");
 const checked = (on) => (on ? " checked" : "");
@@ -236,7 +237,7 @@ function field(attribute, value, error, choices = []) {
   return `<label for="${id}">${label}${help}${input}${err}</label>`;
 }
 
-export function itemFormPage({ category, item = null, data = null, errors = {} }) {
+export function itemFormPage({ category, item = null, data = null, errors = {}, image = null, viewer = null }) {
   const valueOf = (a) => (data ? (a.type === "choice" && a.multiple ? data.getAll(fieldName(a)) : data.get(fieldName(a))) : formValue(a, item?.values?.[a.id]));
   const pointOf = (a) =>
     data ? { lat: data.get(`${fieldName(a)}:lat`) ?? "", lon: data.get(`${fieldName(a)}:lon`) ?? "" } : locationPoint(item?.values?.[a.id]);
@@ -254,15 +255,16 @@ export function itemFormPage({ category, item = null, data = null, errors = {} }
   return `<p class="muted small"><a href="/categories/${e(category.id)}">${e(category.name)}</a> ›</p>
 <h1>${item ? `Edit ${e(item.name)}` : `Add a ${e(category.name.toLowerCase())}`}</h1>
 ${Object.keys(errors).length ? notice("Some details need fixing: see below.", "error") : ""}
-<form method="post" action="${e(action)}" class="stack">
+<form method="post" action="${e(action)}" class="stack" enctype="multipart/form-data">
   <label for="f-name">Name<input id="f-name" name="name" value="${e(name)}" maxlength="120" required>${errors.name ? `<span class="field-error">${e(errors.name)}</span>` : ""}</label>
   <label for="f-url"><span class="label-text">Link <span class="muted">(optional)</span></span><span class="muted small">The best page about it</span><input id="f-url" type="url" name="url" value="${e(url)}" maxlength="500">${errors.url ? `<span class="field-error">${e(errors.url)}</span>` : ""}</label>
   ${fields}
+  ${imageField({ current: image, viewer, alt: item?.name ?? "", error: errors.image })}
   <button>${item ? "Save" : "Add"}</button>
 </form>`;
 }
 
-export function itemPage({ item, category, canEdit }) {
+export function itemPage({ item, category, canEdit, image = null, viewer = null }) {
   const rows = category.attributes
     .map((a) => {
       const shown = displayValue(a, item.values[a.id], category.allChoices[a.id]);
@@ -286,6 +288,7 @@ export function itemPage({ item, category, canEdit }) {
     : "";
   return `<p class="muted small"><a href="/categories">Browse</a> › <a href="/categories/${e(category.id)}">${e(category.name)}</a></p>
 <h1>${e(item.name)}</h1>
+${figure(image, viewer, { alt: item.name })}
 ${link}
 ${rows ? `<dl class="facts">${rows}</dl>` : ""}
 ${maps}
