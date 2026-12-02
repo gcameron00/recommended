@@ -1,7 +1,7 @@
 // Pages for categories, attribute groups, pick-lists and items.
 
 import { escape as e } from "./lib/http.js";
-import { TYPES, fieldName, displayValue, formValue } from "./catalog.js";
+import { TYPES, fieldName, displayValue, formValue, locationPoint } from "./catalog.js";
 import { adminNav } from "./views.js";
 
 const notice = (text, kind = "info") => (text ? `<p class="notice ${kind}">${e(text)}</p>` : "");
@@ -168,6 +168,35 @@ export function chooseCategoryPage({ categories }) {
   return `<h1>Add something</h1><p>What kind of thing is it?</p><ul class="cards">${links}</ul>`;
 }
 
+// Added to <head> on pages with a map. The map script is deferred and
+// does nothing on pages without map elements.
+export const MAP_HEAD = `<link rel="stylesheet" href="/assets/vendor/leaflet-1.9.4/leaflet.css">
+<script defer src="/assets/vendor/leaflet-1.9.4/leaflet.js"></script>
+<script defer src="/assets/js/map.js"></script>`;
+
+// The location field: the address, plus (with JavaScript) a "Find on map"
+// button, a list of matches and a map with a draggable pin. The point goes in
+// hidden lat/lon fields. Without JavaScript the address alone is sent, and
+// the site looks it up when the item is saved.
+function locationField(attribute, value, point, error) {
+  const name = fieldName(attribute);
+  const id = `f-${attribute.id.replace(/[^a-z0-9-]/gi, "-")}`;
+  const req = attribute.required ? " required" : "";
+  return `<div class="location-field" data-location>
+  <label for="${id}"><span class="label-text">${e(attribute.label)}${attribute.required ? "" : ' <span class="muted">(optional)</span>'}</span>
+    <span class="muted small">The address. Use "Find on map" to check it and place the pin.</span>
+    <input id="${id}" name="${e(name)}" value="${e(value)}" maxlength="300" autocomplete="street-address"${req} data-address>
+    ${error ? `<span class="field-error">${e(error)}</span>` : ""}</label>
+  <input type="hidden" name="${e(name)}:lat" value="${e(point?.lat ?? "")}" data-lat>
+  <input type="hidden" name="${e(name)}:lon" value="${e(point?.lon ?? "")}" data-lon>
+  <button type="button" class="secondary" data-find hidden>Find on map</button>
+  <p class="muted small" data-status role="status"></p>
+  <ul class="place-results" data-results hidden></ul>
+  <div class="map" data-map hidden></div>
+  <p class="muted small" data-pin-help hidden>Drag the pin to the exact spot if it's not quite right.</p>
+</div>`;
+}
+
 function field(attribute, value, error, choices = []) {
   const name = fieldName(attribute);
   const id = `f-${attribute.id.replace(/[^a-z0-9-]/gi, "-")}`;
@@ -209,9 +238,15 @@ function field(attribute, value, error, choices = []) {
 
 export function itemFormPage({ category, item = null, data = null, errors = {} }) {
   const valueOf = (a) => (data ? (a.type === "choice" && a.multiple ? data.getAll(fieldName(a)) : data.get(fieldName(a))) : formValue(a, item?.values?.[a.id]));
+  const pointOf = (a) =>
+    data ? { lat: data.get(`${fieldName(a)}:lat`) ?? "", lon: data.get(`${fieldName(a)}:lon`) ?? "" } : locationPoint(item?.values?.[a.id]);
   const fields = category.attributes
     .filter((a) => !a.derived)
-    .map((a) => field(a, valueOf(a), errors[fieldName(a)], category.choices[a.id]))
+    .map((a) =>
+      a.type === "location"
+        ? locationField(a, valueOf(a), pointOf(a), errors[fieldName(a)])
+        : field(a, valueOf(a), errors[fieldName(a)], category.choices[a.id]),
+    )
     .join("");
   const name = data ? data.get("name") : (item?.name ?? "");
   const url = data ? data.get("url") : (item?.url ?? "");
@@ -236,6 +271,16 @@ export function itemPage({ item, category, canEdit }) {
       return `<dt>${e(a.label)}</dt><dd>${value}</dd>`;
     })
     .join("");
+  const maps = category.attributes
+    .filter((a) => a.type === "location")
+    .map((a) => {
+      const point = locationPoint(item.values[a.id]);
+      if (!point) return "";
+      const osm = `https://www.openstreetmap.org/?mlat=${point.lat}&mlon=${point.lon}#map=17/${point.lat}/${point.lon}`;
+      return `<div class="map" data-map data-lat="${e(point.lat)}" data-lon="${e(point.lon)}" role="img" aria-label="Map showing ${e(item.name)}"></div>
+<p class="muted small"><a href="${e(osm)}" rel="noopener">Open in OpenStreetMap</a></p>`;
+    })
+    .join("");
   const link = item.url
     ? `<p><a href="${e(item.url)}" rel="nofollow noopener">${e(item.url.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</a></p>`
     : "";
@@ -243,6 +288,7 @@ export function itemPage({ item, category, canEdit }) {
 <h1>${e(item.name)}</h1>
 ${link}
 ${rows ? `<dl class="facts">${rows}</dl>` : ""}
+${maps}
 <p class="muted small">Added by ${e(item.created_by_name)} on ${e(item.created_at.slice(0, 10))}</p>
 ${canEdit ? `<p><a class="button secondary" href="/items/${e(item.id)}/edit">Edit</a></p>` : ""}`;
 }

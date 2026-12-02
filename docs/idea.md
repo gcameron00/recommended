@@ -96,7 +96,7 @@ Administrators maintain the values of each pick-list (cuisines, genres, dietary 
 
 ### Locations and maps
 
-A member types an address. The site looks it up (OpenStreetMap address search) and shows a pin on a map, which the member confirms or drags into place. Area, town and country are derived from the result. Item pages show the location on an OpenStreetMap map.
+A member types an address and selects "Find on map". The site looks it up (OpenStreetMap address search) and shows a pin on a map, which the member confirms or drags into place. Area (the region, such as a canton), town and country are derived from the result. If the member doesn't use the map, the site looks the address up when the item is saved. Item pages show the location on an OpenStreetMap map.
 
 ### Images
 

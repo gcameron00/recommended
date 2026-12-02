@@ -111,13 +111,13 @@ when its steps are merged and the docs reflect it.
 - [x] Items: name, URL, attributes from the category's groups and its own;
       members add them, and the member who added one (or a moderator or
       administrator) edits it
-- [ ] Location: address lookup, pin to confirm on a map, derived area, town
-      and country (for now the address is stored as typed)
+- [x] Location: address lookup, pin to confirm on a map, derived area, town
+      and country
 - [ ] Pick-list value suggestions from members, approved by administrators
 - [ ] Images in R2 (production and preview buckets): one main image per item,
       and profile photos
 - [x] Item page and browsing by category
-- [ ] OpenStreetMap map on item pages for Places (with the location step)
+- [x] OpenStreetMap map on item pages for Places
 
 ### Phase 3: Recommending and browsing
 
@@ -211,3 +211,7 @@ Roughly in this order, each re-planned here when it starts:
 | Item values | Phase 2 | One row per item per attribute, stored as text (several choices as a JSON list of value ids, a location as JSON). Attributes and pick-list values are hidden, never deleted, so existing items keep their values. Derived attributes can't be set from forms. |
 | Who edits items | Phase 2 | Any member adds items. The member who added one, moderators and administrators can edit it. Per-category moderators come with moderation (Phase 6). |
 | Launch reference data | Phase 2 | The launch groups, categories and pick-list values are created by a migration (`0004`), so production and Previews start identical. After that, administrators change them from `/admin/categories`. |
+| How addresses are looked up | Phase 2 | The browser asks the site (`/api/geocode`, members only); the site asks Nominatim with a `GoodShout/1.0` User-Agent and caches answers for 30 days. Visitors' details never reach OpenStreetMap. On save, the site looks up the pin (or, without one, the address) and fills area, town and country. A failed lookup never blocks saving: the address is kept as typed. An unchanged location isn't looked up again. |
+| Area | Phase 2 | "Area" is the region (canton or state, e.g. Graubünden), which suits browsing and regional editions. |
+| Map library | Phase 2 | Leaflet 1.9.4, served from `public/assets/vendor/` (checked against the npm package's integrity hash), so the CSP stays `script-src 'self'`. Only pages for categories with a location load it. Tiles come from `tile.openstreetmap.org` (allowed in `img-src`), with the referrer OpenStreetMap's tile policy asks for. |
+| Agent environment | Phase 2 | Cloud sessions for this repository use a personal environment, `recommended`, allowing `cdnjs.cloudflare.com`, `goodshout.club` and package registries. The shared Default environment is unchanged. |

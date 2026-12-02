@@ -5,11 +5,13 @@ import { newId } from "../lib/crypto.js";
 import { page, notFound, forbidden } from "../app.js";
 import * as catalog from "../catalog.js";
 import * as v from "../views-catalog.js";
+import * as geo from "../geo.js";
 
 const ADMIN = { auth: true, admin: true };
 
 export const catalogRoutes = [
   // Browsing and items
+  ["GET", "/api/geocode", geocode, { auth: true, api: true }],
   ["GET", "/categories", browse],
   ["GET", "/categories/:id", browseCategory],
   ["GET", "/items/new", chooseCategory, { auth: true }],
@@ -35,10 +37,27 @@ export const catalogRoutes = [
   ["POST", "/admin/choices/:id/restore", (ctx) => setChoiceArchived(ctx, false), ADMIN],
 ];
 
+// Map files, only for categories with a location.
+const mapHead = (category) => (category.attributes.some((a) => a.type === "location") ? v.MAP_HEAD : "");
+
 const cleanText = (value, max) => {
   const text = String(value ?? "").replace(/\s+/g, " ").trim();
   return text && text.length <= max ? text : null;
 };
+
+// ---- Address lookup ----------------------------------------------------------
+
+// Places matching an address, for the map on the item form. Members only.
+async function geocode(ctx) {
+  const q = String(ctx.url.searchParams.get("q") ?? "").trim();
+  if (q.length < 3 || q.length > 300) return Response.json({ results: [] });
+  try {
+    return Response.json({ results: await geo.search(ctx.env, q) });
+  } catch (err) {
+    console.error("Address search failed", err);
+    return Response.json({ results: [], error: "The address search isn't answering. Try again shortly." }, { status: 502 });
+  }
+}
 
 // ---- Browsing --------------------------------------------------------------
 
@@ -64,7 +83,7 @@ async function chooseCategory(ctx) {
 async function newItemForm(ctx) {
   const category = await catalog.loadCategory(ctx.env.DB, ctx.params.category);
   if (!category || category.archived_at) return notFound(ctx, "category");
-  return page(ctx, `Add a ${category.name.toLowerCase()}`, v.itemFormPage({ category }));
+  return page(ctx, `Add a ${category.name.toLowerCase()}`, v.itemFormPage({ category }), 200, {}, mapHead(category));
 }
 
 async function createItem(ctx) {
@@ -74,8 +93,9 @@ async function createItem(ctx) {
   const data = await ctx.request.formData();
   const checked = catalog.checkItemForm(category, data);
   if (Object.keys(checked.errors).length) {
-    return page(ctx, `Add a ${category.name.toLowerCase()}`, v.itemFormPage({ category, data, errors: checked.errors }), 400);
+    return page(ctx, `Add a ${category.name.toLowerCase()}`, v.itemFormPage({ category, data, errors: checked.errors }), 400, {}, mapHead(category));
   }
+  await catalog.fillDerived(env, category, checked.values);
   const id = await catalog.saveItem(env.DB, { ...checked, categoryId: category.id, memberId: ctx.member.id });
   return redirect(`/items/${id}`);
 }
@@ -88,7 +108,7 @@ async function showItem(ctx) {
   const item = await catalog.loadItem(ctx.env.DB, ctx.params.id);
   if (!item) return notFound(ctx, "item");
   const category = await catalog.loadCategory(ctx.env.DB, item.category_id);
-  return page(ctx, item.name, v.itemPage({ item, category, canEdit: canEdit(ctx.member, item) }));
+  return page(ctx, item.name, v.itemPage({ item, category, canEdit: canEdit(ctx.member, item) }), 200, {}, mapHead(category));
 }
 
 async function loadEditable(ctx) {
@@ -101,7 +121,7 @@ async function loadEditable(ctx) {
 async function editItemForm(ctx) {
   const { item, category, response } = await loadEditable(ctx);
   if (response) return response;
-  return page(ctx, `Edit ${item.name}`, v.itemFormPage({ category, item }));
+  return page(ctx, `Edit ${item.name}`, v.itemFormPage({ category, item }), 200, {}, mapHead(category));
 }
 
 async function updateItem(ctx) {
@@ -110,8 +130,9 @@ async function updateItem(ctx) {
   const data = await ctx.request.formData();
   const checked = catalog.checkItemForm(category, data);
   if (Object.keys(checked.errors).length) {
-    return page(ctx, `Edit ${item.name}`, v.itemFormPage({ category, item, data, errors: checked.errors }), 400);
+    return page(ctx, `Edit ${item.name}`, v.itemFormPage({ category, item, data, errors: checked.errors }), 400, {}, mapHead(category));
   }
+  await catalog.fillDerived(ctx.env, category, checked.values, item.values);
   await catalog.saveItem(ctx.env.DB, { ...checked, id: item.id, categoryId: category.id });
   return redirect(`/items/${item.id}`);
 }

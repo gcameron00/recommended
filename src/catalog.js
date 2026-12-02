@@ -3,6 +3,7 @@
 
 import { nowIso } from "./lib/http.js";
 import { newId } from "./lib/crypto.js";
+import * as geo from "./geo.js";
 
 export const TYPES = {
   text: "Text",
@@ -171,7 +172,7 @@ function cleanLink(value) {
 
 // Turns one attribute's submitted form values into the stored text, or an
 // error message. Returns { value } (null when left empty) or { error }.
-export function checkValue(attribute, raw, choices = []) {
+export function checkValue(attribute, raw, choices = [], point = null) {
   const all = raw.map((v) => String(v).trim()).filter((v) => v !== "");
   const v = all[0] ?? "";
   if (attribute.type === "choice") {
@@ -203,8 +204,17 @@ export function checkValue(attribute, raw, choices = []) {
       const n = Number(v);
       return Number.isInteger(n) && n >= 0 && n <= 100000 ? { value: String(n) } : { error: "Enter whole minutes." };
     }
-    case "location":
-      return v.length <= MAX.location ? { value: JSON.stringify({ address: v }) } : { error: "That address is too long." };
+    case "location": {
+      if (v.length > MAX.location) return { error: "That address is too long." };
+      // A map point comes from the address lookup on the form (lat/lon
+      // fields beside the address). Without it, the point is looked up when
+      // the item is saved.
+      if (point && (point.lat || point.lon)) {
+        if (!geo.validPoint(point.lat, point.lon)) return { error: "That map point isn't valid." };
+        return { value: JSON.stringify({ address: v, lat: geo.roundCoordinate(point.lat), lon: geo.roundCoordinate(point.lon) }) };
+      }
+      return { value: JSON.stringify({ address: v }) };
+    }
     case "link": {
       const url = cleanLink(v);
       return url ? { value: url } : { error: "Enter a web address starting with https://" };
@@ -231,12 +241,65 @@ export function checkItemForm(category, data) {
   for (const attribute of category.attributes) {
     if (attribute.derived) continue;
     const field = fieldName(attribute);
-    const result = checkValue(attribute, data.getAll(field), category.choices[attribute.id]);
+    const point = attribute.type === "location" ? { lat: data.get(`${field}:lat`) ?? "", lon: data.get(`${field}:lon`) ?? "" } : null;
+    const result = checkValue(attribute, data.getAll(field), category.choices[attribute.id], point);
     if (result.error) errors[field] = result.error;
     else if (result.value === null && attribute.required) errors[field] = "This is required.";
     else values[attribute.id] = result.value;
   }
   return { name, url, values, errors };
+}
+
+// ---- Derived values ----------------------------------------------------------
+
+// The derived attributes that belong with a location attribute: area, town
+// and country in the same group (place.location -> place.area, place.town,
+// place.country), when the category has them.
+function derivedFor(category, location) {
+  if (!location.group_id) return {};
+  const out = {};
+  for (const key of ["area", "town", "country"]) {
+    const a = category.attributes.find((x) => x.id === `${location.group_id}.${key}` && x.derived);
+    if (a) out[key] = a.id;
+  }
+  return out;
+}
+
+// Fills in a location's map point (if missing) and its derived area, town
+// and country, by looking the place up. Changes `values` in place. A failed
+// lookup leaves the address as typed and clears the derived values, so they
+// are never stale. `previous` is the item's stored values when editing:
+// an unchanged location is not looked up again.
+export async function fillDerived(env, category, values, previous = {}) {
+  for (const location of category.attributes.filter((a) => a.type === "location" && !a.derived)) {
+    if (!(location.id in values)) continue;
+    const derived = derivedFor(category, location);
+    const stored = values[location.id];
+    const clear = () => Object.values(derived).forEach((id) => (values[id] = null));
+    if (stored === null) {
+      clear();
+      continue;
+    }
+    if (stored === previous[location.id] && Object.values(derived).some((id) => previous[id])) continue;
+
+    const place = JSON.parse(stored);
+    let found = null;
+    try {
+      if (place.lat != null) {
+        found = await geo.reverse(env, place.lat, place.lon);
+      } else {
+        found = (await geo.search(env, place.address))[0] ?? null;
+        if (found) values[location.id] = JSON.stringify({ ...place, lat: found.lat, lon: found.lon });
+      }
+    } catch (err) {
+      console.error("Location lookup failed", err);
+    }
+    if (!found) {
+      clear();
+      continue;
+    }
+    for (const [key, id] of Object.entries(derived)) values[id] = found[key] ?? null;
+  }
 }
 
 // ---- Saving ------------------------------------------------------------------
@@ -298,6 +361,13 @@ export function displayValue(attribute, stored, choices = []) {
     default:
       return stored;
   }
+}
+
+// The map point of a stored location, or null.
+export function locationPoint(stored) {
+  if (!stored) return null;
+  const place = JSON.parse(stored);
+  return place.lat != null ? { lat: place.lat, lon: place.lon } : null;
 }
 
 // The value to put back into a form field: a string, or an array for

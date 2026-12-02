@@ -3,8 +3,8 @@
 import { html } from "./lib/http.js";
 import { layout, messagePage } from "./views.js";
 
-export function page(ctx, title, body, status = 200, headers = {}) {
-  return html(layout({ title, member: ctx.member, environment: ctx.env.ENVIRONMENT, body }), { status, headers });
+export function page(ctx, title, body, status = 200, headers = {}, head = "") {
+  return html(layout({ title, member: ctx.member, environment: ctx.env.ENVIRONMENT, body, head }), { status, headers });
 }
 
 export function notFound(ctx, what = "page") {

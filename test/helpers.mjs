@@ -23,8 +23,39 @@ export function fakeEmail({ allowed = null } = {}) {
   };
 }
 
-export function makeEnv({ environment = "production", seed = true, allowed = null } = {}) {
+// A stand-in for OpenStreetMap's Nominatim. Knows a few addresses; anything
+// else has no match. Records every URL asked for in `calls`.
+export const PLACES = {
+  "teststrasse 5, 4051 basel": { lat: "47.5546", lon: "7.5886", display_name: "Teststrasse 5, 4051 Basel, Switzerland",
+    address: { road: "Teststrasse", city: "Basel", state: "Basel-Stadt", country: "Switzerland" } },
+  "via principala 1, 7032 laax": { lat: "46.8065", lon: "9.2580", display_name: "Via Principala 1, 7032 Laax, Switzerland",
+    address: { road: "Via Principala", village: "Laax", state: "Graubünden", country: "Switzerland" } },
+};
+
+export function fakeGeo({ fail = false } = {}) {
+  const calls = [];
+  const geoFetch = async (url) => {
+    calls.push(url);
+    if (fail) return new Response("busy", { status: 503 });
+    const u = new URL(url);
+    if (u.pathname === "/search") {
+      const hit = PLACES[u.searchParams.get("q").toLowerCase()];
+      return Response.json(hit ? [hit] : []);
+    }
+    if (u.pathname === "/reverse") {
+      const lat = Number(u.searchParams.get("lat"));
+      const hit = Object.values(PLACES).find((p) => Math.abs(Number(p.lat) - lat) < 0.01);
+      return Response.json(hit ?? { error: "Unable to geocode" });
+    }
+    return new Response("not found", { status: 404 });
+  };
+  geoFetch.calls = calls;
+  return geoFetch;
+}
+
+export function makeEnv({ environment = "production", seed = true, allowed = null, geo = fakeGeo() } = {}) {
   return {
+    GEO_FETCH: geo,
     ENVIRONMENT: environment,
     MAIL_FROM: "noreply@goodshout.club",
     DB: createTestDb({ seed }),
