@@ -35,9 +35,10 @@ What the site will never do is listed under
 
 ## Status
 
-Phases 1 (members and login) and 2 (categories and items) are done. Phase 3
-(recommending and browsing) is in progress: recommending with notes and
-public member pages, and the duplicate check when adding, are built. Visitors still see a holding page at
+Phases 1 (members and login), 2 (categories and items) and 3 (recommending
+and browsing) are done: members recommend things with notes, see what's
+trending and most recommended, search and filter, and suggest pick-list
+values. Phase 4 (people and conversation) is next. Visitors still see a holding page at
 <https://goodshout.club> (a temporary domain; it will move before launch);
 members log in at `/login`. Email is sent with Cloudflare Email Service (see
 the plan's [decisions](docs/plan.md#decisions-made)).
@@ -69,6 +70,10 @@ src/app.js         page rendering shared by route modules
 src/catalog.js     categories, attribute groups, items: loading, checking, saving
 src/geo.js         address lookup (OpenStreetMap Nominatim)
 src/images.js      image uploads: checks, metadata removal, AI check, review
+src/recommendations.js  recommendations and the new-member posting limit
+src/duplicates.js  "is it already here?" matching
+src/browse.js      trending, most recommended, search and filters
+src/suggestions.js members' pick-list suggestions
 src/routes/        route modules (catalog.js: browsing, items, catalogue admin)
 src/views.js       server-rendered pages (layout, login, profile, admin)
 src/views-catalog.js  pages for categories, items and catalogue admin
@@ -120,6 +125,9 @@ open them.
   (`src/recommendations.js`); adding an item recommends it. New members'
   recommendations are limited per day. Member pages are at `/members/<id>`.
   Adding something that may already exist asks first (`src/duplicates.js`).
+- **Home, search and filters** (`src/browse.js`): members' home page at `/`
+  (trending, most recommended, recently added; visitors get the holding
+  page), `/search`, and filters on category pages.
 - **Images** (item images, profile photos) are checked, cleaned and stored
   in R2 (`IMAGES`, EU jurisdiction; `src/images.js`), checked by Workers AI
   (`AI`, Clef-flash), and served at `/images/…`. Held images wait at

@@ -23,6 +23,9 @@ routes = [
 [assets]
 directory = "public"
 binding = "ASSETS"
+# "/" goes to the Worker first: members get the home page, visitors the
+# holding page (public/index.html) until launch.
+run_worker_first = ["/"]
 
 [vars]
 ENVIRONMENT = "production"

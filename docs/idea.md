@@ -175,7 +175,7 @@ Recommendations are public and named: anyone can see who recommended what. This 
 
 When a visitor comes to the site it displays the most recommended and trending items (until launch, visitors see a holding page instead). For a logged-in member it mixes these with recommendations from people they follow and items that match their interests (see Interests and privacy).
 
-Visitors may search by categories and attributes.
+Visitors may search by name, and filter a category by its searchable attributes (for example cuisine and town for restaurants, or genre and year for TV series), sorting by most recommended, trending, newest or name.
 
 Members may flag an item, recommendation or comment for moderation, selecting from a list of reasons (see Moderation).
 
