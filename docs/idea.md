@@ -17,7 +17,7 @@ Community driven website that allows members to share recommendations. Recommend
 
 The site is open to everyone. It is expected to start with friends and invitees and grow from there.
 
-Members can follow other members. Recommendations from people a member follows carry more weight in what that member sees.
+Members can follow other members. Recommendations from people a member follows carry more weight in what that member sees: they appear first on the home page and on item pages. Who a member follows is private to them, and there are no follower counts.
 
 Later (not in the first version): regional editions, for example a Laax subdomain, focused on local restaurants and events.
 
@@ -118,7 +118,7 @@ The site separates the thing being recommended from the people recommending it:
 
 There are no scores or ratings. Recommending is the only signal: a member either recommends an item (for example by starring it) or does not. There is no negative rating.
 
-Comments belong to the item and are a flat list, with no replies.
+Comments belong to the item and are a flat list, with no replies. Anyone can read them; members write them, and can edit or delete their own.
 
 Visitors can view items as:
 
@@ -218,7 +218,7 @@ Content added through an assistant is labelled as such ("added via assistant"), 
 
 ## Other features
 
-- **Save for later**: bookmark an item you want to try, without recommending it.
+- **Save for later**: bookmark an item you want to try, without recommending it. Only you see what you've saved.
 - **Personal lists**: a member's own shareable lists, for example "My Laax restaurants".
 - **Notifications**: when someone you follow recommends something, or someone comments on an item you recommended.
 

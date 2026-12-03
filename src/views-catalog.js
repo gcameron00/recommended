@@ -6,6 +6,7 @@ import { adminNav } from "./views.js";
 import { imageField, figure } from "./views-images.js";
 import { imageUrl } from "./images.js";
 import { NOTE_MAX } from "./recommendations.js";
+import { COMMENT_MAX } from "./people.js";
 import { fieldFor as suggestField } from "./suggestions.js";
 
 const notice = (text, kind = "info") => (text ? `<p class="notice ${kind}">${e(text)}</p>` : "");
@@ -278,7 +279,10 @@ ${Object.keys(errors).length ? notice("Some details need fixing: see below.", "e
 ${item ? "" : '<script defer src="/assets/js/similar.js"></script>'}`;
 }
 
-export function itemPage({ suggested = false, item, category, canEdit, image = null, viewer = null, recommendations = [], photos = {}, recError = null }) {
+export function itemPage({
+  suggested = false, item, category, canEdit, image = null, viewer = null, recommendations = [], photos = {}, recError = null,
+  comments = [], commentError = null, commentDraft = "", saved = false, followedIds = new Set(),
+}) {
   const rows = category.attributes
     .map((a) => {
       const shown = displayValue(a, item.values[a.id], category.allChoices[a.id]);
@@ -308,8 +312,63 @@ ${link}
 ${rows ? `<dl class="facts">${rows}</dl>` : ""}
 ${maps}
 <p class="muted small">Added by <a href="/members/${e(item.created_by)}">${e(item.created_by_name)}</a> on ${e(item.created_at.slice(0, 10))}</p>
-${canEdit ? `<p><a class="button secondary" href="/items/${e(item.id)}/edit">Edit</a></p>` : ""}
-${recommendationsSection({ item, recommendations, photos, viewer, recError })}`;
+${itemActions({ item, canEdit, viewer, saved })}
+${recommendationsSection({ item, recommendations, photos, viewer, recError, followedIds })}
+${commentsSection({ item, comments, photos, viewer, commentError, commentDraft })}`;
+}
+
+// Edit (for whoever may) and save for later (for members).
+function itemActions({ item, canEdit, viewer, saved }) {
+  const edit = canEdit ? `<a class="button secondary" href="/items/${e(item.id)}/edit">Edit</a>` : "";
+  const save = !viewer
+    ? ""
+    : saved
+      ? `<form method="post" action="/items/${e(item.id)}/unsave" class="inline"><span class="saved-mark">Saved for later</span> <button class="link">Remove</button></form>`
+      : `<form method="post" action="/items/${e(item.id)}/save" class="inline"><button class="secondary">Save for later</button></form>`;
+  return edit || save ? `<div class="row-buttons item-actions">${edit}${save}</div>` : "";
+}
+
+function commentsSection({ item, comments, photos, viewer, commentError, commentDraft }) {
+  const list = comments
+    .map((c) => {
+      const mine = viewer && c.member_id === viewer.id;
+      const edited = c.updated_at > c.created_at ? ' <span class="muted small">(edited)</span>' : "";
+      const own = mine
+        ? `<p class="small comment-actions"><a href="/comments/${e(c.id)}/edit">Edit</a> · <form method="post" action="/comments/${e(c.id)}/delete" class="inline"><button class="link">Delete</button></form></p>`
+        : "";
+      return `<li class="rec" id="comment-${e(c.id)}">
+  ${avatar(photos[c.photo_id], c.display_name)}
+  <div><a href="/members/${e(c.member_id)}"><strong>${e(c.display_name)}</strong></a> <span class="muted small nowrap">${e(c.created_at.slice(0, 10))}</span>${edited}
+  <p class="note">${e(c.body)}</p>${own}</div>
+</li>`;
+    })
+    .join("");
+  const action = viewer
+    ? `<form method="post" action="/items/${e(item.id)}/comments" class="stack">
+  <label for="comment-body"><span class="label-text">Add a comment</span>
+    <textarea id="comment-body" name="body" rows="3" maxlength="${COMMENT_MAX}" required placeholder="A question, a tip, an update…">${e(commentDraft)}</textarea></label>
+  ${commentError ? `<p class="notice error">${e(commentError)}</p>` : ""}
+  <button class="secondary">Post comment</button>
+</form>`
+    : `<p><a href="/login">Log in</a> to comment.</p>`;
+  const n = comments.length;
+  return `<section id="comments" class="recs">
+<h2>${n ? `${n} ${n === 1 ? "comment" : "comments"}` : "Comments"}</h2>
+${list ? `<ul class="rec-list">${list}</ul>` : '<p class="muted">No comments yet.</p>'}
+${action}
+</section>`;
+}
+
+export function editCommentPage({ comment, item, error = null }) {
+  return `<p class="muted small"><a href="/items/${e(item.id)}#comment-${e(comment.id)}">${e(item.name)}</a> ›</p>
+<h1>Edit your comment</h1>
+${error ? `<p class="notice error">${e(error)}</p>` : ""}
+<form method="post" action="/comments/${e(comment.id)}/edit" class="stack">
+  <label for="comment-body"><span class="label-text">Comment</span>
+    <textarea id="comment-body" name="body" rows="5" maxlength="${COMMENT_MAX}" required>${e(comment.body)}</textarea></label>
+  <button>Save</button>
+</form>
+<p><a href="/items/${e(item.id)}#comment-${e(comment.id)}">Cancel</a></p>`;
 }
 
 // "★ 3", or nothing for 0.
@@ -323,14 +382,14 @@ function avatar(photo, name) {
     : `<span class="avatar avatar-initial" aria-hidden="true">${e((name.trim()[0] ?? "?").toUpperCase())}</span>`;
 }
 
-function recommendationsSection({ item, recommendations, photos, viewer, recError }) {
+function recommendationsSection({ item, recommendations, photos, viewer, recError, followedIds = new Set() }) {
   const n = recommendations.length;
   const mine = viewer && recommendations.find((r) => r.member_id === viewer.id);
   const list = recommendations
     .map(
       (r) => `<li class="rec">
   ${avatar(photos[r.photo_id], r.display_name)}
-  <div><a href="/members/${e(r.member_id)}"><strong>${e(r.display_name)}</strong></a> <span class="muted small nowrap">${e(r.created_at.slice(0, 10))}</span>
+  <div><a href="/members/${e(r.member_id)}"><strong>${e(r.display_name)}</strong></a>${followedIds.has(r.member_id) ? ' <span class="badge">following</span>' : ""} <span class="muted small nowrap">${e(r.created_at.slice(0, 10))}</span>
   ${r.note ? `<p class="note">${e(r.note)}</p>` : ""}</div>
 </li>`,
     )
@@ -415,7 +474,15 @@ export function similarPage({ category, similar, data, note, imageId }) {
 ${note ? '<p class="muted small">Your note comes with you either way.</p>' : ""}`;
 }
 
-export function memberPage({ member, photo, recommendations, viewer }) {
+// Follow / unfollow, for members looking at someone else's page.
+function followButton(member, viewer, isFollowing) {
+  if (!viewer || viewer.id === member.id) return "";
+  return isFollowing
+    ? `<form method="post" action="/members/${e(member.id)}/unfollow" class="inline"><span class="saved-mark">Following</span> <button class="link">Unfollow</button></form>`
+    : `<form method="post" action="/members/${e(member.id)}/follow" class="inline"><button>Follow</button></form>`;
+}
+
+export function memberPage({ member, photo, recommendations, viewer, isFollowing = false }) {
   const list = recommendations
     .map(
       (r) => `<li class="rec">
@@ -427,10 +494,44 @@ export function memberPage({ member, photo, recommendations, viewer }) {
   return `<div class="member-head">
   ${figure(photo, viewer, { alt: `Photo of ${member.display_name}`, className: "profile-photo" })}
   <div><h1>${e(member.display_name)}</h1>
-  <p class="muted small">Member since ${e(member.created_at.slice(0, 10))}</p></div>
+  <p class="muted small">Member since ${e(member.created_at.slice(0, 10))}</p>
+  ${followButton(member, viewer, isFollowing)}</div>
 </div>
 ${member.bio ? `<p class="bio">${e(member.bio)}</p>` : ""}
 ${viewer?.id === member.id ? '<p class="muted small">This is how other people see you. <a href="/me">Edit your profile</a></p>' : ""}
 <h2>${recommendations.length ? `Recommends ${recommendations.length} ${recommendations.length === 1 ? "thing" : "things"}` : "No recommendations yet"}</h2>
 ${list ? `<ul class="rec-list">${list}</ul>` : ""}`;
+}
+
+// Saved for later: private to the member.
+export function savedPage({ items }) {
+  const rows = items
+    .map((i) => {
+      const meta = [i.category_name, i.town].filter(Boolean).map(e).join(" · ");
+      return `<li class="saved-row">
+  <div><a href="/items/${e(i.id)}"><strong>${e(i.name)}</strong></a> ${stars(i.rec_count)}
+  <span class="muted small">${meta}${i.recommended ? " · you recommend it" : ""}</span></div>
+  <form method="post" action="/items/${e(i.id)}/unsave" class="inline"><input type="hidden" name="back" value="saved"><button class="link">Remove</button></form>
+</li>`;
+    })
+    .join("");
+  return `<h1>Saved for later</h1>
+<p class="muted">Things you want to try. Only you can see this list. Saving isn't recommending: once you've tried something and liked it, recommend it.</p>
+${rows ? `<ul class="saved-list">${rows}</ul>` : '<p>Nothing saved yet. Use “Save for later” on anything you want to try.</p>'}`;
+}
+
+// The members you follow: private to you.
+export function followingPage({ members, photos }) {
+  const rows = members
+    .map(
+      (m) => `<li class="saved-row">
+  <div class="rec">${avatar(photos[m.photo_id], m.display_name)}<a href="/members/${e(m.id)}"><strong>${e(m.display_name)}</strong></a></div>
+  <form method="post" action="/members/${e(m.id)}/unfollow" class="inline"><input type="hidden" name="back" value="following"><button class="link">Unfollow</button></form>
+</li>`,
+    )
+    .join("");
+  return `<h1>People you follow</h1>
+<p class="muted">What they recommend shows up on your home page, and first on item pages. Only you can see who you follow; nobody is told, and there are no follower counts.</p>
+${rows ? `<ul class="saved-list">${rows}</ul>` : '<p>You don\'t follow anyone yet. Use “Follow” on a member\'s page.</p>'}
+<p><a href="/?following=1">See only what they recommend</a></p>`;
 }

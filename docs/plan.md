@@ -134,11 +134,11 @@ when its steps are merged and the docs reflect it.
 
 ### Phase 4: People and conversation
 
-- [ ] Follow members; the home page mixes in recommendations from people you
+- [x] Follow members; the home page mixes in recommendations from people you
       follow
-- [ ] Filter to only people you follow
-- [ ] Comments on items (flat list)
-- [ ] Save for later
+- [x] Filter to only people you follow
+- [x] Comments on items (flat list)
+- [x] Save for later
 
 ### Phase 5: URL scanning
 
@@ -226,10 +226,15 @@ Roughly in this order, each re-planned here when it starts:
 | Recommendations | Phase 3 | One per member per item. Adding an item recommends it (with an optional note). The note can be edited any time; withdrawing deletes the recommendation and it leaves the counts. |
 | Trending | Phase 3 | Recommendations from the last 28 days, each weighted by how recent it is: weight = (28 − age in days) / 28, so today's counts 1, one from three weeks ago 0.25, and older ones nothing. |
 | Home page before launch | Phase 3 | Visitors keep the holding page; logged-in members get the real home page (most recommended, trending). Browsing categories, items and member pages stays public. |
-| Posting limit | Phase 3 | A "post" is a new recommendation (adding an item counts; editing a note doesn't), counted over the last 24 hours. Moderators and administrators are never limited. |
+| Posting limit | Phase 3 | A "post" is a new recommendation (adding an item counts; editing a note doesn't), and from Phase 4 a new comment, counted over the last 24 hours. Moderators and administrators are never limited. |
 | Member pages | Phase 3 | `/members/<id>` is public: display name, approved photo, bio, member since, recommendations. Never the email address or role. Suspended members' pages are hidden. |
 | Duplicate check | Phase 3 | When adding, items in the same category match on the same link (ignoring https, www, trailing slash and query), a similar name (80%+ after removing accents, punctuation, bracketed text and filler words such as "the" or "restaurant"; allows typos, word order and one name inside the other), or, for places, a location within 60 m. Up to five are shown on an "Is it already here?" page before anything is saved: recommend one instead (the note comes along), or confirm it's new. A live hint on the add form shows name and link matches while typing. An image chosen first is kept for the new item, or removed if the member recommends an existing one instead. |
 | Search and filters | Phase 3 | Search matches every word in an item's name. A category page filters on its searchable attributes: pick-lists and yes/no by value, text (such as the derived town) by the values items have, numbers by from/to. Any chosen value within one attribute; all chosen attributes together. Sort by most recommended (default), trending, newest or name. Filters live in the page address, so a filtered list can be shared. |
 | Home page routing | Phase 3 | `run_worker_first = ["/"]` in `wrangler.toml` sends `/` to the Worker, which shows members the home page and passes visitors to the holding page (`public/index.html`). |
 | Pick-list suggestions | Phase 3 | Under each pick-list on the item form: "Missing? Suggest it". A value that already exists is simply picked. A new one waits at Admin → Suggestions; approving adds it to the list and to the item it was suggested for. One pending suggestion per value. |
 | Logging | Phase 3 | Workers Logs on in production and Previews: invocation logs plus `console` output, every request (`head_sampling_rate = 1`), kept 7 days. From 1 December 2026 Cloudflare bills logs by size, shared across the account (Paid: 50 GB ingested and 10 GB-month stored included each month, then $0.25/GB and $0.10/GB-month). At this site's traffic that stays well inside the allowance; lower the sampling rate if it doesn't. |
+| Following | Phase 4 | Follow and unfollow from a member's page. Private: only the follower sees who they follow (`/following`); nobody is told, and there are no follower counts, since the site never rates people. Suspended members drop out of the list. |
+| Following on the home page | Phase 4 | A "From people you follow" section at the top: their latest 10 recommendations, newest first, with notes. On item pages, recommendations from people you follow come first, marked "following". |
+| Only people I follow | Phase 4 | `?following=1` on the home page, search and category pages (members only; ignored for visitors). Only recommendations from people you follow count: items none of them recommend drop out, and counts and trending use only theirs. Kept in the page address like other filters, not stored. |
+| Comments | Phase 4 | Public, flat, oldest first, up to 1,000 characters. Members post; only the author edits (shown "edited") or deletes (deleted for good). Moderators hiding and removing comments, with the audit log, come in Phase 6. A new comment counts against the new-member posting limit (a "post" is now a new recommendation or a new comment). |
+| Save for later | Phase 4 | A private bookmark (`/saved`), separate from recommending: saving doesn't recommend, and recommending doesn't remove it. Removed with its item. |

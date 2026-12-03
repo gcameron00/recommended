@@ -39,7 +39,11 @@ export function cookies(request) {
   return out;
 }
 
+// A POST's form fields as strings. A POST without a form body (a bare
+// button) gives no fields.
 export async function form(request) {
+  const type = request.headers.get("Content-Type") ?? "";
+  if (!/^(multipart\/form-data|application\/x-www-form-urlencoded)/i.test(type)) return {};
   const data = await request.formData();
   const out = {};
   for (const [key, value] of data) if (typeof value === "string") out[key] = value.trim();

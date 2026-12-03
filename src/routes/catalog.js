@@ -12,6 +12,8 @@ import * as dup from "../duplicates.js";
 import * as lists from "../browse.js";
 import { categoryPage } from "../views-browse.js";
 import * as sugg from "../suggestions.js";
+import * as people from "../people.js";
+import { followingScope } from "./home.js";
 
 const ADMIN = { auth: true, admin: true };
 
@@ -27,6 +29,12 @@ export const catalogRoutes = [
   ["GET", "/items/:id", showItem],
   ["POST", "/items/:id/recommend", recommendItem, { auth: true }],
   ["POST", "/items/:id/withdraw", withdrawItem, { auth: true }],
+  ["POST", "/items/:id/save", saveItem, { auth: true }],
+  ["POST", "/items/:id/unsave", unsaveItem, { auth: true }],
+  ["POST", "/items/:id/comments", addComment, { auth: true }],
+  ["GET", "/comments/:id/edit", editCommentForm, { auth: true }],
+  ["POST", "/comments/:id/edit", updateComment, { auth: true }],
+  ["POST", "/comments/:id/delete", deleteComment, { auth: true }],
   ["GET", "/items/:id/edit", editItemForm, { auth: true }],
   ["POST", "/items/:id/edit", updateItem, { auth: true }],
   // Admin
@@ -110,8 +118,9 @@ async function browseCategory(ctx) {
   const chosen = lists.chosenFilters(filters, params);
   const q = String(params.get("q") ?? "").trim().slice(0, 100);
   const sort = lists.SORTS[params.get("sort")] ? params.get("sort") : "recommended";
-  const items = await lists.search(ctx.env, { categoryId: category.id, q, filters, chosen, sort });
-  return page(ctx, category.name, categoryPage({ category, items, member: ctx.member, filters, chosen, q, sort }));
+  const following = followingScope(ctx);
+  const items = await lists.search(ctx.env, { categoryId: category.id, q, filters, chosen, sort, following });
+  return page(ctx, category.name, categoryPage({ category, items, member: ctx.member, filters, chosen, q, sort, following: !!following }));
 }
 
 // ---- Items -----------------------------------------------------------------
@@ -192,16 +201,22 @@ const canEdit = (member, item) => !!member && (member.id === item.created_by || 
 async function showItem(ctx) {
   const item = await catalog.loadItem(ctx.env.DB, ctx.params.id);
   if (!item) return notFound(ctx, "item");
-  const category = await catalog.loadCategory(ctx.env.DB, item.category_id);
   return itemPageFor(ctx, item);
 }
 
-// The item page, optionally with an error for the recommend form.
-async function itemPageFor(ctx, item, { recError = null, status = 200 } = {}) {
-  const category = await catalog.loadCategory(ctx.env.DB, item.category_id);
-  const image = await images.loadImage(ctx.env, item.image_id);
-  const recommendations = await recs.forItem(ctx.env, item.id);
-  const photos = await photosFor(ctx.env, recommendations);
+// The item page, optionally with an error for the recommend or comment form
+// (and the comment being written, so it isn't lost).
+async function itemPageFor(ctx, item, { recError = null, commentError = null, commentDraft = "", status = 200 } = {}) {
+  const viewerId = ctx.member?.id ?? null;
+  const [category, image, recommendations, comments, saved, followed] = await Promise.all([
+    catalog.loadCategory(ctx.env.DB, item.category_id),
+    images.loadImage(ctx.env, item.image_id),
+    recs.forItem(ctx.env, item.id, viewerId),
+    people.commentsFor(ctx.env, item.id),
+    people.isSaved(ctx.env, viewerId, item.id),
+    viewerId ? people.following(ctx.env, viewerId) : [],
+  ]);
+  const photos = await images.approvedPhotos(ctx.env, [...recommendations, ...comments]);
   const body = v.itemPage({
     suggested: ctx.url.searchParams.has("suggested"),
     item,
@@ -212,20 +227,13 @@ async function itemPageFor(ctx, item, { recError = null, status = 200 } = {}) {
     recommendations,
     photos,
     recError,
+    comments,
+    commentError,
+    commentDraft,
+    saved,
+    followedIds: new Set(followed.map((m) => m.id)),
   });
   return page(ctx, item.name, body, status, {}, mapHead(category));
-}
-
-// Approved profile photos of the members in a list, by image id.
-async function photosFor(env, rows) {
-  const ids = [...new Set(rows.map((r) => r.photo_id).filter(Boolean))];
-  if (!ids.length) return {};
-  const { results } = await env.DB.prepare(
-    `SELECT * FROM images WHERE status = 'approved' AND id IN (${ids.map(() => "?").join(", ")})`,
-  )
-    .bind(...ids)
-    .all();
-  return Object.fromEntries(results.map((img) => [img.id, img]));
 }
 
 async function recommendItem(ctx) {
@@ -246,6 +254,68 @@ async function withdrawItem(ctx) {
   if (!item) return notFound(ctx, "item");
   await recs.withdraw(ctx.env, ctx.member, item.id);
   return redirect(`/items/${item.id}#recommendations`);
+}
+
+// ---- Save for later --------------------------------------------------------
+
+async function saveItem(ctx) {
+  const item = await catalog.loadItem(ctx.env.DB, ctx.params.id);
+  if (!item) return notFound(ctx, "item");
+  await people.save(ctx.env, ctx.member, item.id);
+  return redirect(`/items/${item.id}`);
+}
+
+async function unsaveItem(ctx) {
+  const item = await catalog.loadItem(ctx.env.DB, ctx.params.id);
+  if (!item) return notFound(ctx, "item");
+  await people.unsave(ctx.env, ctx.member, item.id);
+  // From the saved list, go back to it.
+  const back = (await form(ctx.request)).back === "saved" ? "/saved" : `/items/${item.id}`;
+  return redirect(back);
+}
+
+// ---- Comments --------------------------------------------------------------
+
+async function addComment(ctx) {
+  const item = await catalog.loadItem(ctx.env.DB, ctx.params.id);
+  if (!item) return notFound(ctx, "item");
+  const { body } = await form(ctx.request);
+  const result = await people.addComment(ctx.env, ctx.member, item.id, body);
+  if (result.error) return itemPageFor(ctx, item, { commentError: result.error, commentDraft: body ?? "", status: 400 });
+  return redirect(`/items/${item.id}#comment-${result.id}`);
+}
+
+async function loadOwnComment(ctx) {
+  const comment = await people.loadComment(ctx.env, ctx.params.id);
+  if (!comment) return { response: notFound(ctx, "comment") };
+  if (comment.member_id !== ctx.member.id) return { response: forbidden(ctx, "Only the member who wrote a comment can change it.") };
+  return { comment };
+}
+
+async function editCommentForm(ctx) {
+  const { comment, response } = await loadOwnComment(ctx);
+  if (response) return response;
+  const item = await catalog.loadItem(ctx.env.DB, comment.item_id);
+  return page(ctx, "Edit comment", v.editCommentPage({ comment, item }));
+}
+
+async function updateComment(ctx) {
+  const { comment, response } = await loadOwnComment(ctx);
+  if (response) return response;
+  const { body } = await form(ctx.request);
+  const result = await people.editComment(ctx.env, ctx.member, comment, body);
+  if (result.error) {
+    const item = await catalog.loadItem(ctx.env.DB, comment.item_id);
+    return page(ctx, "Edit comment", v.editCommentPage({ comment: { ...comment, body: body ?? "" }, item, error: result.error }), 400);
+  }
+  return redirect(`/items/${comment.item_id}#comment-${comment.id}`);
+}
+
+async function deleteComment(ctx) {
+  const { comment, response } = await loadOwnComment(ctx);
+  if (response) return response;
+  await people.deleteComment(ctx.env, ctx.member, comment);
+  return redirect(`/items/${comment.item_id}#comments`);
 }
 
 async function loadEditable(ctx) {

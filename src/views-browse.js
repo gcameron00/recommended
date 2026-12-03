@@ -17,32 +17,69 @@ export function itemList(items, { showCategory = true, empty = "Nothing here yet
   return `<ul class="list">${rows}</ul>`;
 }
 
-function searchBox(q = "") {
-  return `<form method="get" action="/search" class="row-form" role="search">
-  <input type="search" name="q" value="${e(q)}" placeholder="Search by name" aria-label="Search by name" maxlength="100">
-  <button>Search</button>
+// "Only people I follow": a checkbox on search and category forms, for
+// members.
+function followingBox(member, following) {
+  if (!member) return "";
+  return `<label class="check"><input type="checkbox" name="following" value="1"${following ? " checked" : ""}> Only people I follow</label>`;
+}
+
+function searchBox(q = "", { member = null, following = false } = {}) {
+  return `<form method="get" action="/search" class="filters" role="search">
+  <div class="row-form">
+    <input type="search" name="q" value="${e(q)}" placeholder="Search by name" aria-label="Search by name" maxlength="100">
+    <button>Search</button>
+  </div>
+  ${followingBox(member, following)}
 </form>`;
 }
 
-export function homePage({ member, trending, recommended, newest, categories }) {
-  const cats = categories.map((c) => `<a class="chip" href="/categories/${e(c.id)}">${e(c.name)}</a>`).join("");
+// The latest recommendations from people the member follows.
+function feedList(feed) {
+  const rows = feed
+    .map(
+      (r) => `<li class="rec"><div>
+  <a href="/members/${e(r.member_id)}"><strong>${e(r.display_name)}</strong></a> recommends
+  <a href="/items/${e(r.item_id)}">${e(r.item_name)}</a>
+  <span class="muted small">${e(r.category_name)} · <span class="nowrap">${e(r.created_at.slice(0, 10))}</span></span>
+  ${r.note ? `<p class="note">${e(r.note)}</p>` : ""}</div></li>`,
+    )
+    .join("");
+  return `<ul class="rec-list">${rows}</ul>`;
+}
+
+export function homePage({ member, trending, recommended, newest, categories, feed = [], followsAnyone = false, following = false }) {
+  const cats = categories.map((c) => `<a class="chip" href="/categories/${e(c.id)}${following ? "?following=1" : ""}">${e(c.name)}</a>`).join("");
+  const scope = (on, href, label) => (on ? `<strong aria-current="page">${label}</strong>` : `<a href="${href}">${label}</a>`);
+  const toggle = `<p class="scope small">Showing recommendations from ${scope(!following, "/", "everyone")} · ${scope(following, "/?following=1", "only people I follow")}</p>`;
+  const fromFollowed = followsAnyone
+    ? feed.length
+      ? feedList(feed)
+      : '<p class="muted">The people you follow haven\'t recommended anything yet.</p>'
+    : '<p class="muted">Follow members from their pages (start with someone whose recommendations you trust) and what they recommend shows up here.</p>';
+  const none = following ? "Nothing from the people you follow yet." : null;
   return `<h1>Hello, ${e(member.display_name)}</h1>
-${searchBox()}
+${searchBox("", { member, following })}
 <nav class="chips" aria-label="Categories">${cats}</nav>
+<section><h2>From people you follow</h2>${fromFollowed}
+${followsAnyone ? '<p class="small"><a href="/following">People you follow</a></p>' : ""}</section>
+${toggle}
 <section><h2>Trending</h2>
 <p class="muted small">Most recommended in the last four weeks, newest counting most.</p>
-${itemList(trending, { empty: "Nothing recommended in the last four weeks yet." })}</section>
-<section><h2>Most recommended</h2>${itemList(recommended, { empty: "No recommendations yet." })}</section>
-<section><h2>Recently added</h2>${itemList(newest, { empty: "Nothing added yet." })}</section>
+${itemList(trending, { empty: none ?? "Nothing recommended in the last four weeks yet." })}</section>
+<section><h2>Most recommended</h2>${itemList(recommended, { empty: none ?? "No recommendations yet." })}</section>
+<section><h2>Recently added</h2>${itemList(newest, { empty: none ?? "Nothing added yet." })}</section>
 <p><a class="button" href="/items/new">Add something you recommend</a></p>`;
 }
 
-export function searchPage({ q, results, categories }) {
-  const cats = categories.map((c) => `<a class="chip" href="/categories/${e(c.id)}?q=${encodeURIComponent(q)}">${e(c.name)}</a>`).join("");
+export function searchPage({ q, results, categories, member = null, following = false }) {
+  const extra = following ? "&following=1" : "";
+  const cats = categories.map((c) => `<a class="chip" href="/categories/${e(c.id)}?q=${encodeURIComponent(q)}${extra}">${e(c.name)}</a>`).join("");
+  const empty = following ? `Nothing called “${q}” from the people you follow.` : `Nothing called “${q}” yet.`;
   return `<h1>Search</h1>
-${searchBox(q)}
+${searchBox(q, { member, following })}
 ${q ? `<p class="muted small">Narrow down by category, with filters: ${cats}</p>` : ""}
-${q ? itemList(results, { empty: `Nothing called “${q}” yet.` }) : ""}`;
+${q ? itemList(results, { empty }) : ""}`;
 }
 
 function filterControls(filters, chosen) {
@@ -65,8 +102,8 @@ function filterControls(filters, chosen) {
     .join("");
 }
 
-export function categoryPage({ category, items, member, filters, chosen, q, sort }) {
-  const active = Object.keys(chosen).length + (q ? 1 : 0);
+export function categoryPage({ category, items, member, filters, chosen, q, sort, following = false }) {
+  const active = Object.keys(chosen).length + (q ? 1 : 0) + (following ? 1 : 0);
   const sorts = Object.entries(SORTS)
     .map(([k, label]) => `<option value="${k}"${k === sort ? " selected" : ""}>${label}</option>`)
     .join("");
@@ -79,6 +116,7 @@ ${member ? `<p><a class="button" href="/items/new/${e(category.id)}">Add a ${e(c
     <input type="search" name="q" value="${e(q)}" placeholder="Search by name" aria-label="Search by name" maxlength="100">
     <select name="sort" aria-label="Sort by">${sorts}</select>
   </div>
+  ${followingBox(member, following)}
   ${
     filters.length
       ? `<details${active ? " open" : ""}><summary>Filters${active ? ` (${active})` : ""}</summary>
@@ -88,5 +126,5 @@ ${member ? `<p><a class="button" href="/items/new/${e(category.id)}">Add a ${e(c
   <div class="row-buttons"><button>Show</button>${active ? ` <a href="/categories/${e(category.id)}">Clear</a>` : ""}</div>
 </form>
 <p class="muted small">${items.length} ${items.length === 1 ? "result" : "results"}</p>
-${itemList(items, { showCategory: false, empty: active ? "Nothing matches. Try fewer filters." : "Nothing here yet." })}`;
+${itemList(items, { showCategory: false, empty: following ? "Nothing here from the people you follow. Try everyone." : active ? "Nothing matches. Try fewer filters." : "Nothing here yet." })}`;
 }

@@ -10,16 +10,24 @@ import { nowIso } from "./lib/http.js";
 export const TRENDING_DAYS = 28;
 
 // Columns every list needs: the item, its category, recommendation count,
-// trending score, image and town (if it has one).
-const SELECT = `
+// trending score, image and town (if it has one). ?1 is now. With
+// `following`, ?2 is a member id and only recommendations from the people
+// that member follows count, so items nobody they follow recommends drop out.
+const FOLLOWED = "AND r.member_id IN (SELECT followed_id FROM follows WHERE follower_id = ?2)";
+
+function select(following) {
+  const scope = following ? FOLLOWED : "";
+  return `
   SELECT i.id, i.name, i.category_id, i.created_at, i.image_id, c.name AS category_name,
-         (SELECT count(*) FROM recommendations r WHERE r.item_id = i.id) AS rec_count,
+         (SELECT count(*) FROM recommendations r WHERE r.item_id = i.id ${scope}) AS rec_count,
          (SELECT COALESCE(sum((${TRENDING_DAYS}.0 - (julianday(?1) - julianday(r.created_at))) / ${TRENDING_DAYS}.0), 0)
             FROM recommendations r
-           WHERE r.item_id = i.id AND julianday(?1) - julianday(r.created_at) < ${TRENDING_DAYS}) AS trend,
+           WHERE r.item_id = i.id AND julianday(?1) - julianday(r.created_at) < ${TRENDING_DAYS} ${scope}) AS trend,
          (SELECT v.value FROM item_values v JOIN attributes a ON a.id = v.attribute_id
            WHERE v.item_id = i.id AND a.derived = 1 AND a.id LIKE '%.town' LIMIT 1) AS town
-    FROM items i JOIN categories c ON c.id = i.category_id`;
+    FROM items i JOIN categories c ON c.id = i.category_id
+   WHERE c.archived_at IS NULL${following ? ` AND EXISTS (SELECT 1 FROM recommendations r WHERE r.item_id = i.id ${scope})` : ""}`;
+}
 
 const ORDER = {
   trending: "trend DESC, rec_count DESC, i.created_at DESC",
@@ -29,27 +37,26 @@ const ORDER = {
 };
 export const SORTS = { recommended: "Most recommended", trending: "Trending", newest: "Newest", name: "Name" };
 
-export async function trending(env, limit = 10) {
-  const { results } = await env.DB.prepare(
-    `${SELECT} WHERE c.archived_at IS NULL ORDER BY ${ORDER.trending} LIMIT ?2`,
-  )
-    .bind(nowIso(), limit)
-    .all();
-  return results.filter((r) => r.trend > 0);
-}
-
-export async function mostRecommended(env, limit = 10) {
-  const { results } = await env.DB.prepare(`${SELECT} WHERE c.archived_at IS NULL ORDER BY ${ORDER.recommended} LIMIT ?2`)
-    .bind(nowIso(), limit)
-    .all();
-  return results.filter((r) => r.rec_count > 0);
-}
-
-export async function newest(env, limit = 10) {
-  const { results } = await env.DB.prepare(`${SELECT} WHERE c.archived_at IS NULL ORDER BY ${ORDER.newest} LIMIT ?2`)
-    .bind(nowIso(), limit)
+// A ranked list. `following` is the id of a member whose followed people
+// alone count (the "only people I follow" filter), or null for everyone.
+async function ranked(env, order, limit, following) {
+  const binds = [nowIso(), following ?? ""];
+  const { results } = await env.DB.prepare(`${select(following)} ORDER BY ${order} LIMIT ?3`)
+    .bind(...binds, limit)
     .all();
   return results;
+}
+
+export async function trending(env, { limit = 10, following = null } = {}) {
+  return (await ranked(env, ORDER.trending, limit, following)).filter((r) => r.trend > 0);
+}
+
+export async function mostRecommended(env, { limit = 10, following = null } = {}) {
+  return (await ranked(env, ORDER.recommended, limit, following)).filter((r) => r.rec_count > 0);
+}
+
+export async function newest(env, { limit = 10, following = null } = {}) {
+  return ranked(env, ORDER.newest, limit, following);
 }
 
 // ---- Filters -----------------------------------------------------------------
@@ -105,10 +112,10 @@ export function chosenFilters(filters, params) {
 
 // Items matching a search: optional category, words in the name, filters
 // (any of the chosen values within one attribute; all attributes must
-// match), sorted.
-export async function search(env, { categoryId = null, q = "", filters = [], chosen = {}, sort = "recommended", limit = 100 }) {
-  const where = ["c.archived_at IS NULL"];
-  const binds = [nowIso()];
+// match), optionally only what people a member follows recommend, sorted.
+export async function search(env, { categoryId = null, q = "", filters = [], chosen = {}, sort = "recommended", limit = 100, following = null }) {
+  const where = ["1"];
+  const binds = [nowIso(), following ?? ""];
   const bind = (v) => {
     binds.push(v);
     return `?${binds.length}`;
@@ -137,7 +144,7 @@ export async function search(env, { categoryId = null, q = "", filters = [], cho
     }
   }
   const order = ORDER[sort] ?? ORDER.recommended;
-  const { results } = await env.DB.prepare(`${SELECT} WHERE ${where.join(" AND ")} ORDER BY ${order} LIMIT ${bind(limit)}`)
+  const { results } = await env.DB.prepare(`${select(following)} AND ${where.join(" AND ")} ORDER BY ${order} LIMIT ${bind(limit)}`)
     .bind(...binds)
     .all();
   return results;

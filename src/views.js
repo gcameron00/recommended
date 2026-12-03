@@ -12,6 +12,7 @@ export function layout({ title, member = null, environment, body, head = "" }) {
         <a href="/categories">Browse</a>
         <a href="/search" aria-label="Search">Search</a>
         <a href="/items/new">Add</a>
+        <a href="/saved">Saved</a>
         <a href="/me" title="${e(member.display_name)}">Profile</a>
         ${member.role !== "member" ? '<a href="/review/images">Review</a>' : ""}
         ${member.role === "admin" ? '<a href="/admin">Admin</a>' : ""}
@@ -103,6 +104,7 @@ ${saved ? notice("Saved.") : ""}${notice(error, "error")}
   <button>Save</button>
 </form>
 <p class="muted small"><a href="/members/${e(member.id)}">See your public page</a>: your name, photo, about you and recommendations. Never your email.</p>
+<p class="small"><a href="/following">People you follow</a> · <a href="/saved">Saved for later</a></p>
 <dl class="facts">
   <dt>Email</dt><dd>${e(member.email)} <span class="muted">(private)</span></dd>
   <dt>Role</dt><dd>${e(ROLE_LABELS[member.role])}</dd>
@@ -187,7 +189,7 @@ export function settingsPage({ settings, saved, error }) {
   return `<h1>Admin</h1>${adminNav("/admin/settings")}
 ${saved ? notice("Saved.") : ""}${notice(error, "error")}
 <h2>New-member limit</h2>
-<p>New members can post only a few times a day for their first days. This takes effect once posting arrives.</p>
+<p>New members can post (new recommendations, including adding items, and comments) only a few times a day for their first days.</p>
 <form method="post" action="/admin/settings" class="stack">
   <label>Length of the new-member period, in days
     <input type="number" name="new_member_period_days" min="0" max="365" value="${e(settings.new_member_period_days)}" required></label>
