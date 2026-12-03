@@ -196,6 +196,7 @@ npm install
 npm run db:local   # create a local database: migrations + preview seed
 npm run dev        # http://localhost:8787
 npm test           # Node 22.5+, no install needed
+npm run test-server   # http://localhost:8791 with test data and fakes, no Cloudflare
 ```
 
 ## Licence
