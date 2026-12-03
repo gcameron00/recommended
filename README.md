@@ -90,6 +90,12 @@ Deployed by **Cloudflare Workers Builds**, with no GitHub Actions deploy.
 Preview URL with `npm run preview`. `/api/health` reports
 `"environment":"production"` or `"preview"`.
 
+**Logs**: Workers Logs is on for production and Previews (`[observability.logs]`
+in `wrangler.toml`): one invocation log per request that reaches the Worker,
+plus any `console` output, kept 7 days. See them in the dashboard under the
+Worker's **Observability** tab (each Preview has its own). Static files are
+served without the Worker, so they aren't logged.
+
 ## Previews
 
 Previews do **not** inherit production settings. Every var and binding in the

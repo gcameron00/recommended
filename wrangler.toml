@@ -65,6 +65,17 @@ jurisdiction = "eu"
 [ai]
 binding = "AI"
 
+# Workers Logs: one invocation log per request that reaches the Worker, plus
+# any console.log/warn/error. Static files in public/ never reach the Worker,
+# so they aren't logged. Kept 7 days. Billed by GB ingested and stored under
+# Cloudflare Observability pricing (from 1 Dec 2026); lower
+# head_sampling_rate (0 to 1) if traffic grows. The preview twin is under
+# [previews].
+[observability.logs]
+enabled = true
+invocation_logs = true
+head_sampling_rate = 1
+
 # ---------------------------------------------------------------------------
 # Worker Previews (non-production branches, built by Workers Builds with
 # `npm run preview`). This block is required for Previews, even if empty.
@@ -108,3 +119,9 @@ jurisdiction = "eu"
 
 [previews.ai]
 binding = "AI"
+
+# Logs for Previews, kept separate from production's.
+[previews.observability.logs]
+enabled = true
+invocation_logs = true
+head_sampling_rate = 1
