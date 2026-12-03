@@ -16,8 +16,9 @@ export function cleanNote(value) {
 // ---- New-member posting limit ----------------------------------------------
 
 // New members (role member, joined within the new-member period) may make a
-// limited number of recommendations in any 24 hours. Adding an item counts,
-// as it recommends the item; editing a note doesn't. Moderators and
+// limited number of posts in any 24 hours: new recommendations and new
+// comments. Adding an item counts, as it recommends the item; editing a note
+// or a comment doesn't. Moderators and
 // administrators are never limited. Returns null if allowed, or a message.
 export async function postingLimitMessage(env, member) {
   if (isStaff(member)) return null;
@@ -29,21 +30,29 @@ export async function postingLimitMessage(env, member) {
   const perDay = setting.new_member_daily_posts ?? 0;
   if (Date.parse(member.created_at) <= Date.now() - days * 86400000) return null;
 
-  const recent = await env.DB.prepare("SELECT count(*) AS n FROM recommendations WHERE member_id = ? AND created_at > ?")
-    .bind(member.id, nowIso(-86400000))
+  const since = nowIso(-86400000);
+  const recent = await env.DB.prepare(
+    `SELECT (SELECT count(*) FROM recommendations WHERE member_id = ?1 AND created_at > ?2)
+          + (SELECT count(*) FROM comments WHERE member_id = ?1 AND created_at > ?2) AS n`,
+  )
+    .bind(member.id, since)
     .first("n");
   if (recent < perDay) return null;
-  return `New members can recommend up to ${perDay} ${perDay === 1 ? "thing" : "things"} a day for their first ${days} days. You can recommend more tomorrow.`;
+  return `New members can post ${perDay} ${perDay === 1 ? "time" : "times"} a day (recommendations and comments) for their first ${days} days. You can post again tomorrow.`;
 }
 
 // ---- Reading -------------------------------------------------------------------
 
-export async function forItem(env, itemId) {
+// An item's recommendations: those from people the viewer follows first
+// (their recommendations carry more weight), then ones with a note.
+export async function forItem(env, itemId, viewerId = null) {
   const { results } = await env.DB.prepare(
     `SELECT r.*, m.display_name, m.photo_id FROM recommendations r JOIN members m ON m.id = r.member_id
-      WHERE r.item_id = ? ORDER BY (r.note IS NULL), r.created_at`,
+      WHERE r.item_id = ?1
+      ORDER BY EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = ?2 AND f.followed_id = r.member_id) DESC,
+               (r.note IS NULL), r.created_at`,
   )
-    .bind(itemId)
+    .bind(itemId, viewerId ?? "")
     .all();
   return results;
 }

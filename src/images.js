@@ -244,6 +244,19 @@ export function canSee(image, member) {
 
 export const imageUrl = (image) => `/images/${image.id}.${TYPES[image.content_type]}`;
 
+// Approved profile photos of the members in a list (rows with photo_id), by
+// image id.
+export async function approvedPhotos(env, rows) {
+  const ids = [...new Set(rows.map((r) => r.photo_id).filter(Boolean))];
+  if (!ids.length) return {};
+  const { results } = await env.DB.prepare(
+    `SELECT * FROM images WHERE status = 'approved' AND id IN (${ids.map(() => "?").join(", ")})`,
+  )
+    .bind(...ids)
+    .all();
+  return Object.fromEntries(results.map((img) => [img.id, img]));
+}
+
 export async function loadImage(env, id) {
   return id ? env.DB.prepare("SELECT * FROM images WHERE id = ?").bind(id).first() : null;
 }

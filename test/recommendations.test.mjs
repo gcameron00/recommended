@@ -85,10 +85,10 @@ test("new members can recommend only so many things a day; established ones and 
   await call(env, "/items/new/tv-series", { method: "POST", form: [["name", "Second"]], cookie: robin });
   const third = await call(env, "/items/seed-item-trattoria/recommend", { method: "POST", form: { note: "three" }, cookie: robin });
   assert.equal(third.status, 400);
-  assert.match(await third.text(), /up to 2 things a day for their first 14 days/);
+  assert.match(await third.text(), /post 2 times a day \(recommendations and comments\) for their first 14 days/);
   const blockedAdd = await call(env, "/items/new/tv-series", { method: "POST", form: [["name", "Third"]], cookie: robin });
   assert.equal(blockedAdd.status, 400);
-  assert.match(await blockedAdd.text(), /up to 2 things a day/);
+  assert.match(await blockedAdd.text(), /post 2 times a day/);
   assert.equal(await env.DB.prepare("SELECT count(*) AS n FROM items WHERE name = 'Third'").first("n"), 0);
 
   // Editing an existing note isn't a new post.

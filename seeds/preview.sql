@@ -50,3 +50,23 @@ INSERT INTO recommendations (item_id, member_id, note, created_at, updated_at) V
 -- Migration 0006 may already have added the creators' recommendations
 -- without a note: fill the note in, keep anything a reviewer changed.
 ON CONFLICT (item_id, member_id) DO UPDATE SET note = COALESCE(recommendations.note, excluded.note);
+
+-- People and conversation (migration 0008): who follows whom, a few
+-- comments, and things saved for later. Sam follows Robin and Ada; the
+-- reviewer follows Sam and Mo, so their home page has something from people
+-- they follow.
+INSERT OR IGNORE INTO follows (follower_id, followed_id, created_at) VALUES
+  ('seed-member-1', 'seed-member-2',  '2026-11-21T10:00:00.000Z'),
+  ('seed-member-1', 'seed-admin',     '2026-11-21T10:05:00.000Z'),
+  ('seed-reviewer', 'seed-member-1',  '2026-11-22T10:00:00.000Z'),
+  ('seed-reviewer', 'seed-moderator', '2026-11-22T10:05:00.000Z');
+
+INSERT OR IGNORE INTO comments (id, item_id, member_id, body, created_at, updated_at) VALUES
+  ('seed-comment-1', 'seed-item-trattoria', 'seed-member-2',  'Is the terrace open in winter?',                       '2026-11-26T18:00:00.000Z', '2026-11-26T18:00:00.000Z'),
+  ('seed-comment-2', 'seed-item-trattoria', 'seed-member-1',  'Heaters and blankets until about 22:00.',              '2026-11-26T20:30:00.000Z', '2026-11-26T20:30:00.000Z'),
+  ('seed-comment-3', 'seed-item-detective', 'seed-moderator', 'Season 3 has been announced for next autumn.',         '2026-11-29T09:00:00.000Z', '2026-11-29T09:00:00.000Z');
+
+INSERT OR IGNORE INTO saves (member_id, item_id, created_at) VALUES
+  ('seed-member-1', 'seed-item-stuebli',   '2026-11-27T08:00:00.000Z'),
+  ('seed-reviewer', 'seed-item-stuebli',   '2026-11-27T09:00:00.000Z'),
+  ('seed-reviewer', 'seed-item-detective', '2026-11-28T09:00:00.000Z');
