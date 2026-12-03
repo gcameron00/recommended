@@ -32,3 +32,62 @@
 - Preview URLs are public unless Access is enabled for them.
 - Tests: `npm test` (node:test). CI runs it on PRs; keep it green.
 - Plain JavaScript by default. Never commit secrets or `.dev.vars`.
+
+## Lessons and working notes
+
+Learned while building Phases 0–3. Keep this list short and current.
+
+**Working with the owner**
+- The owner merges PRs (sometimes before an agent pushes more). Before new
+  work: `git fetch origin main` and restart the working branch from
+  `origin/main`; a merged branch is deleted on GitHub, so push it again.
+- Ask before creating cloud resources (D1, R2, etc.) or changing
+  environment settings; record each decision in `docs/plan.md` ("Decisions
+  made") in the same PR.
+- Big phases go in parts (one PR each, each reviewed in its Preview). Put
+  review steps in the PR description.
+
+**GitHub from cloud sessions**
+- `gh` porcelain (`gh pr …`) fails; use the REST API: `gh api
+  repos/gcameron00/recommended/pulls -f title=… -f head=… -f base=main -F
+  body=@file`, and `…/commits/<sha>/check-runs` for CI and Workers Builds.
+- Workers Builds posts its check run on each commit; the Preview build
+  result is the real test of `wrangler.toml` and migrations.
+
+**Cloud session network**
+- This repo's cloud environment is the personal environment `recommended`
+  (allows `cdnjs.cloudflare.com`, `goodshout.club`, package registries).
+- npm only works through the proxy if `registry.npmjs.org` is removed from
+  the no-proxy lists: `NP=$(echo "$NO_PROXY" | sed 's/registry.npmjs.org,//');
+  NO_PROXY="$NP" no_proxy="$NP" npm_config_noproxy="$NP" npm ci`. Then
+  `npx wrangler deploy --dry-run` validates bindings and `npm run db:local`
+  applies migrations and the seed locally.
+- Previews are behind Cloudflare Access, so they can't be fetched from a
+  session. Check them through the Cloudflare connector instead (query the
+  preview D1 database `c4d7b867-…`), and ask the owner to look.
+
+**Cloudflare connector quirks**
+- `r2_bucket_create` can't set a location or jurisdiction (it chose ENAM);
+  R2 buckets in the EU jurisdiction were created in the dashboard and don't
+  show in the connector's bucket list. D1 creation does take a location hint.
+- Search Cloudflare docs (connector) before relying on memory: Email
+  Service, Workers AI models (Clef-flash) and Previews are recent.
+
+**Database and seed**
+- One preview database is shared by all Previews: migrations are additive
+  only. The seed runs on every Preview build, so it must be re-runnable
+  (`INSERT OR IGNORE`, or `ON CONFLICT … DO UPDATE` when a migration may
+  already have created the row, as with recommendations).
+- D1 and the tests' SQLite both support `json_each`, `julianday` and `?1`
+  numbered parameters.
+
+**Tests and checks**
+- Tests use `test/d1.mjs` (real migrations on Node's SQLite) and the fakes in
+  `test/helpers.mjs` (email, address lookup, R2, AI): no network.
+- Anything date-based (trending, new-member period) must set dates relative
+  to now in the test; the seed's fixed dates age.
+- For browser checks: `npm run test-server` (http://localhost:8791), then
+  Playwright (pre-installed) at 390 px wide; check `scrollWidth` and console
+  errors. Map tiles can't load in a session: stub them with `context.route`.
+- When editing files with Python heredocs, `"\n"` inside JavaScript strings
+  becomes a real newline: check `node -e "import('./src/index.js')"` loads.
