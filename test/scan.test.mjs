@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv, call, login } from "./helpers.mjs";
+import { makeEnv, call, login, fakeAI } from "./helpers.mjs";
 import { fetchableUrl, parseHtml, facts, cleanTitle, fromGoogleMaps, matchChoices } from "../src/scan.js";
 
 // ---- A fake web ------------------------------------------------------------------
@@ -478,4 +478,94 @@ test("the Google Maps link from the Preview: name, address and pin", () => {
   const link =
     "https://www.google.com/maps/place/Alchemist,+Schiffl%C3%A4nde+1,+4051+Basel/@47.5596323,7.5881743,17z/data=!4m6!3m5!1s0x4791b95984d10837:0x4b1cb8eb5abee92a!8m2!3d47.5596323!4d7.5881743!16s%2Fg%2F11pc5tv8wm?g_ep=Eg1tbF8yMDI2MTIwMV8wIJvbDyoASAJQAg%3D%3D";
   assert.deepEqual(fromGoogleMaps(link), { name: "Alchemist", address: "Schifflände 1, 4051 Basel", point: { lat: 47.559632, lon: 7.588174 } });
+});
+
+// ---- The AI step ---------------------------------------------------------------
+
+// A hotel's restaurant page like Les Trois Rois: no structured data, a
+// title that's only part of the name, the details only in the text.
+const BRASSERIE = {
+  "https://hotel.example.ch/en/restaurants/brasserie/": {
+    body: html(
+      `<title>Brasserie | Grand Hotel Teststrasse</title><meta property="og:site_name" content="Grand Hotel Teststrasse">`,
+      `<header><img src="/media/logo.svg" alt="Logo"></header>
+       <main><h1>Brasserie Teststrasse</h1>
+       <img src="/media/brasserie.jpg" width="1200" height="800" alt="Dining room">
+       <p>Classic Swiss and French cuisine by the Rhine, with vegetarian dishes every day.</p>
+       <p>Opening hours: Monday to Sunday, 12:00–14:00 and 18:30–22:00.</p>
+       <p>Reservations: T +41 61 000 00 00</p>
+       <p>Teststrasse 5, 4051 Basel</p></main>`,
+    ),
+  },
+  "https://hotel.example.ch/media/brasserie.jpg": { type: "image/jpeg", bytes: JPEG },
+};
+
+const BRASSERIE_ANSWER = {
+  category: "restaurant",
+  name: "Brasserie Teststrasse",
+  address: "Teststrasse 5, 4051 Basel",
+  phone: "+41 61 000 00 00",
+  opening_hours: "Mon–Sun 12:00–14:00, 18:30–22:00",
+  cuisine: ["Swiss", "French"],
+  dietary: ["Vegetarian"],
+  booking_advised: "unknown",
+};
+
+function aiEnv(ai) {
+  const env = makeEnv({ ai: fakeAI(ai) });
+  env.SCAN_FETCH = fakeWeb({ ...PAGES, ...BRASSERIE });
+  return env;
+}
+
+test("a page without structured data is read by AI: category, full name, address, hours, cuisine", async () => {
+  const env = aiEnv({ extract: BRASSERIE_ANSWER });
+  const cookie = await login(env, "member1@example.com");
+  const page = await (await scan(env, cookie, { url: "https://hotel.example.ch/en/restaurants/brasserie/" })).text();
+  assert.match(page, /<h1>Add a restaurant<\/h1>/, "AI suggested the category");
+  assert.equal(value(page, "name"), "Brasserie Teststrasse", "the fuller name replaces the title's");
+  assert.equal(value(page, "a:place.location"), "Teststrasse 5, 4051 Basel");
+  assert.equal(value(page, "a:place.location:lat"), "47.5546", "the address was found on the map");
+  assert.equal(value(page, "a:business.phone"), "+41 61 000 00 00");
+  assert.equal(value(page, "a:business.opening_hours"), "Mon–Sun 12:00–14:00, 18:30–22:00");
+  assert.match(page, /value="cuisine-swiss" checked/);
+  assert.match(page, /value="cuisine-french" checked/);
+  assert.match(page, /value="dietary-vegetarian" checked/);
+  assert.ok(value(page, "uploaded_image"), "the image comes from the page's <img>, not its logo");
+  assert.match(page, /AI read these from the page's text, so check them especially: Name, Location, Phone, Opening hours, Cuisine, Dietary options\./);
+
+  // The model was given the page's text and the site's categories.
+  const call = env.AI.calls.find((c) => c.input.messages);
+  assert.match(call.input.messages[1].content, /Opening hours: Monday to Sunday/);
+  assert.match(call.input.messages[0].content, /- restaurant: /);
+  assert.deepEqual(call.input.response_format.json_schema.properties.category.enum.slice(-1), ["none"]);
+});
+
+test("if AI fails, the scan carries on with what the page gave", async () => {
+  const env = aiEnv({ extractFail: true });
+  const cookie = await login(env, "member1@example.com");
+  const page = await (await scan(env, cookie, { url: "https://hotel.example.ch/en/restaurants/brasserie/" })).text();
+  assert.match(page, /Found <strong>Brasserie<\/strong>\. What kind of thing is it\?/);
+  const filled = await (await scan(env, cookie, { url: "https://hotel.example.ch/en/restaurants/brasserie/", category: "restaurant" })).text();
+  assert.equal(value(filled, "name"), "Brasserie");
+  assert.doesNotMatch(filled, /AI read these/);
+});
+
+test("AI never overrides the page's own details, and only runs when there are gaps", async () => {
+  const env = aiEnv({ extract: { ...BRASSERIE_ANSWER, name: "Something else", phone: "+41 00" } });
+  const cookie = await login(env, "member1@example.com");
+  const page = await (await scan(env, cookie, { url: "https://trattoria-uno.example.ch/" })).text();
+  assert.equal(value(page, "name"), "Trattoria Uno &amp; Bar");
+  assert.equal(value(page, "a:business.phone"), "+41 61 123 45 67");
+  assert.ok(!env.AI.calls.some((c) => c.input.messages), "the page's own data was enough");
+});
+
+test("AI's answer is checked: unknown categories, bad years and links are dropped", async () => {
+  const { ask } = await import("../src/ai-fill.js");
+  const env = { AI: fakeAI({ extract: { category: "spaceship", year: "1066", seasons: "-2", website: "javascript:alert(1)", genres: ["Drama"] } }) };
+  const answer = await ask(env, { url: "https://x.example.ch/", title: "X", text: "Some text", categories: [] });
+  assert.equal(answer.category, null);
+  assert.equal(answer.year, "");
+  assert.equal(answer.seasons, "");
+  assert.equal(answer.website, "");
+  assert.deepEqual(answer.genres, ["Drama"]);
 });

@@ -73,13 +73,22 @@ export function fakeR2() {
 
 // A stand-in for Workers AI's Clef-flash. `scores` sets the probability for
 // each question (default all low); `fail` makes it throw.
-export function fakeAI({ scores = {}, fail = false } = {}) {
+// Workers AI: answers image checks (Clef-flash `questions`) with `scores`,
+// and text-model calls (`messages`, the scan's AI step) with `extract`, a
+// partial answer whose other fields are empty.
+export function fakeAI({ scores = {}, fail = false, extract = {}, extractFail = false } = {}) {
   const calls = [];
   return {
     calls,
     async run(model, input) {
       calls.push({ model, input });
       if (fail) throw new Error("AI unavailable");
+      if (input.messages) {
+        if (extractFail) throw new Error("JSON Mode couldn't be met");
+        const empty = { category: "none", name: "", address: "", phone: "", website: "", opening_hours: "", cuisine: [], dietary: [],
+          booking_advised: "unknown", year: "", seasons: "", status: "unknown", genres: [] };
+        return { response: { ...empty, ...extract } };
+      }
       const answers = {};
       for (const key of Object.keys(input.questions)) answers[key] = { noul: scores[key] ?? 0.01 };
       return { model: "clef-flash", answers };

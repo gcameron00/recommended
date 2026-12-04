@@ -217,17 +217,16 @@ async function scanLink(ctx) {
     return page(ctx, "Add something", v.chooseCategoryPage({ categories, scanError: error, scanUrl: data.url }), 400);
   }
 
-  const { found, problem, via } = await scanner.scan(env, url, { categoryId: given?.id ?? null });
-  let category = given;
-  if (!category) {
-    const loaded = (await Promise.all(categories.map((c) => catalog.loadCategory(env.DB, c.id)))).filter(Boolean);
-    category = scanner.guessCategory(found, loaded);
-  }
+  // Full categories (with fields and pick-lists): to guess the kind of
+  // thing, and to tell the AI step what values the site uses.
+  const loaded = (await Promise.all(categories.map((c) => catalog.loadCategory(env.DB, c.id)))).filter(Boolean);
+  const { found, problem, via } = await scanner.scan(env, url, { categoryId: given?.id ?? null, categories: loaded });
+  const category = given ?? scanner.guessCategory(found, loaded);
   if (!category) {
     return page(ctx, "Add something", v.chooseCategoryPage({ categories, scanned: { url: url.toString(), name: found.name, problem } }));
   }
 
-  const { data: filled, filled: fields } = scanner.toForm(category, found);
+  const { data: filled, filled: fields, aiFilled } = scanner.toForm(category, found);
   // The page's image goes through the same checks as an upload. If it's
   // refused or can't be fetched, the member can still add their own.
   let imageNote = null;
@@ -241,7 +240,7 @@ async function scanLink(ctx) {
       imageNote = "The page's image couldn't be used. You can add your own.";
     }
   }
-  const scanned = { host: url.hostname.replace(/^www\./, ""), filled: fields, problem, imageNote, guessed: !given, via };
+  const scanned = { host: url.hostname.replace(/^www\./, ""), filled: fields, problem, imageNote, guessed: !given, via, aiFilled };
   return formPage(ctx, category, { data: filled, scanned });
 }
 

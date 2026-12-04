@@ -214,6 +214,7 @@ function scannedNotice(scanned) {
   return `<div class="notice scan-notice">
   <p>${scanned.problem ? `We couldn't read that page: ${e(scanned.problem)} ` : ""}${what}</p>
   ${scanned.imageNote ? `<p>${e(scanned.imageNote)}</p>` : ""}
+  ${scanned.aiFilled?.length ? `<p>AI read these from the page's text, so check them especially: ${scanned.aiFilled.map(e).join(", ")}.</p>` : ""}
   <p><strong>Check everything before adding it</strong>${scanned.guessed ? ", including that it's the right kind of thing" : ""}. Pages are often out of date or wrong.</p>
 </div>`;
 }
