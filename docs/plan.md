@@ -154,8 +154,11 @@ when its steps are merged and the docs reflect it.
 - [ ] Flag items, recommendations and comments, with the reasons from
       `idea.md`
 - [ ] Assign moderators to categories
-- [ ] Moderator actions: edit, move, merge, hide, remove, warn, suspend,
-      dismiss with justification
+- [ ] Moderator actions: edit, move, merge, hide, remove, warn, suspend
+      (time-limited; administrators confirm or suspend for longer), dismiss
+      with justification
+- [ ] Administrators cover the gaps: all open flags, flags no moderator can
+      handle, and a warning for categories with no moderator
 - [ ] Audit log of all moderator actions, visible to administrators
 - [ ] Tell members about actions on their content (settle the edge cases open
       in `idea.md`)
@@ -246,3 +249,5 @@ Roughly in this order, each re-planned here when it starts:
 | Scan logging | Phase 5 | One log line per scan in Workers Logs: the hosts only (never the full link, including the hosts it redirected through), whether it worked, the problem, the page's type, and whether TVmaze found the show. Used to see which sites need work. |
 | Images from scanned pages | Phase 5 | The page's `og:image` (or schema.org image) is fetched (JPEG, PNG or WebP, under 4 MB) and goes through exactly the same checks as an upload: metadata removal, the automatic check, and the new-member hold. The member sees it on the form and can tick "Don't use this image" or choose their own, which removes it. Images from forms that are never submitted stay stored but unused (as with the "is it already here?" page); clearing them up waits for a later clean-up job. |
 | URL scanning, part 2 (AI) | Phase 5 | When a page leaves gaps (it doesn't say what it is, its name comes only from the title, or a key field is blank: address, cuisine or hours for places; year or genres for films and series), Workers AI reads the page's visible text (up to 8,000 characters, scripts and menus removed) and answers in a fixed JSON shape. Model: **Llama 3.3 70B** (`@cf/meta/llama-3.3-70b-instruct-fp8-fast`), zero data retention; only the public page's text is sent, never anything about the member. About 1,000–3,000 tokens a scan, roughly $0.001, within the free daily allowance at this site's size. AI only fills blanks and never overrides the page's own structured data or TVmaze; a fuller name replaces a title-only one ("Brasserie" → "Brasserie Les Trois Rois"). Its answer is checked (known category, four-digit year, http(s) links, short strings). It suggests the category after schema.org and Open Graph types. The form lists the fields AI filled, to check especially. If AI fails or isn't available, the scan carries on without it. A page with no `og:image` uses its first large `<img>` (not logos, icons or SVGs). Logged per scan: whether AI was used, and which fields it filled. |
+| Administrators and moderation | Phase 6 | Administrators are moderators everywhere: they can do anything a moderator can, in any category or region, with the same audit log. They cover the gaps: flags in categories or regions with no moderator, content outside any category (profile photos, members themselves), and content by the moderator who would review it (no one acts on a flag about their own content). The admin pages list open flags no moderator can handle and warn about categories with no moderator. A flag follows its content when an item is moved or merged. No separate super-moderator role. |
+| Suspensions | Phase 6 | A moderator's suspension is time-limited, up to a maximum administrators set (a site setting, like the new-member period). An administrator can confirm a moderator's suspension, which lifts the limit, or suspend directly for any length. |
