@@ -257,8 +257,11 @@ export function facts(page, { url, chain = [] } = {}) {
     hours: formatHours(node),
     cuisines: list(node.servesCuisine).flatMap((c) => text(c).split(/\s*,\s*/)).filter(Boolean),
     reservations: node.acceptsReservations,
-    year: (/\b(1[89]\d\d|20\d\d)\b/.exec(text(node.startDate) || text(node.datePublished) || meta["video:release_date"] || "") ?? [])[1] ?? "",
-    genres: list(node.genre).flatMap((g) => text(g).split(/\s*,\s*/)).filter(Boolean),
+    year: (/\b(1[89]\d\d|20\d\d)\b/.exec(text(node.startDate) || text(node.datePublished) || text(node.dateCreated) || meta["video:release_date"] || "") ?? [])[1] ?? "",
+    // The original title, when the page uses a translated one (JustWatch
+    // in German: "Slow Horses – Ein Fall für Jackson Lamb" / "Slow Horses").
+    altName: list(node.alternateName).map(text).find(Boolean) ?? "",
+    genres: list(node.genre).flatMap((g) => text(g).split(/\s*(?:,|&|\/)\s*/)).filter(Boolean),
     seasons: Number.isInteger(Number(node.numberOfSeasons)) && Number(node.numberOfSeasons) > 0 ? String(Number(node.numberOfSeasons)) : "",
     status: "",
     imageFallback: null,
@@ -298,7 +301,15 @@ const fold = (s) =>
 // plural "s"). Returns { ids, missing } where missing are labels with no
 // value, which can go in the "suggest it" field.
 // Other names for the same value, as other sites write them.
-const ALIASES = { history: "historical", "sci fi": "science fiction", scifi: "science fiction", running: "ongoing", "returning series": "ongoing" };
+// German ones too: JustWatch and others serve Swiss visitors in German.
+const ALIASES = {
+  history: "historical", "sci fi": "science fiction", scifi: "science fiction", running: "ongoing", "returning series": "ongoing",
+  krimi: "crime", komodie: "comedy", dokumentation: "documentary", dokumentarfilm: "documentary", geschichte: "historical",
+  historie: "historical", romantik: "romance", liebesfilm: "romance", abenteuer: "action", "reality tv": "reality", zeichentrick: "animation",
+  italienisch: "italian", schweizerisch: "swiss", franzosisch: "french", spanisch: "spanish", griechisch: "greek", indisch: "indian",
+  chinesisch: "chinese", japanisch: "japanese", koreanisch: "korean", mexikanisch: "mexican", amerikanisch: "american", britisch: "british",
+  "fisch meeresfruchte": "seafood", meeresfruchte: "seafood",
+};
 
 export function matchChoices(labels, choices = []) {
   const byLabel = new Map(choices.map((c) => [fold(c.label), c.id]));
@@ -374,6 +385,12 @@ const blank = (v) => v == null || v === "" || (Array.isArray(v) && !v.length);
 function fillFromShow(found, show) {
   const tv = tvmaze.showFacts(show);
   let used = false;
+  // A translated title gives way to the original one, when TVmaze confirms
+  // it: "Slow Horses – Ein Fall für Jackson Lamb" becomes "Slow Horses".
+  if (found.altName && fold(found.altName) === fold(tv.name) && fold(found.name) !== fold(tv.name)) {
+    found.name = found.altName;
+    used = true;
+  }
   for (const key of ["name", ...TV_FIELDS, "imageFallback"]) {
     if (blank(found[key]) && !blank(tv[key])) {
       found[key] = tv[key];
@@ -392,13 +409,16 @@ function fillFromShow(found, show) {
 export async function scan(env, url, { categoryId = null } = {}) {
   // IMDb: ask TVmaze first. A film, or a series TVmaze doesn't know, falls
   // through to reading the page.
-  const imdbId = tvmaze.imdbIdFrom(url.href);
+  const log = { scan: url.hostname };
+  let imdbId = tvmaze.imdbIdFrom(url.href);
   if (imdbId) {
     const show = await tvmaze.byImdb(env, imdbId).catch(() => null);
+    log.tvmaze = show ? "found" : "not found";
     if (show) {
       const found = facts(null, { url: url.toString() });
       found.url = `https://www.imdb.com/title/${imdbId}/`;
       fillFromShow(found, show);
+      console.log(JSON.stringify({ ...log, ok: true, imdb: true }));
       return { url, found, problem: null, via: "TVmaze" };
     }
   }
@@ -407,10 +427,19 @@ export async function scan(env, url, { categoryId = null } = {}) {
   const found = facts(page.error ? null : parseHtml(page.html), { url: url.toString(), chain: page.chain });
   let via = null;
 
+  // A short link (or any redirect) may lead to IMDb: its id is in the chain.
+  if (!imdbId) imdbId = page.chain.map(tvmaze.imdbIdFrom).find(Boolean) ?? null;
+  if (imdbId) found.url = found.url === url.toString() ? `https://www.imdb.com/title/${imdbId}/` : found.url;
+
   const tvLike = categoryId === "tv-series" || found.types.includes("TVSeries") || found.ogType === "video.tv_show" || !!imdbId;
   if (tvLike && TV_FIELDS.some((k) => blank(found[k]))) {
-    const id = imdbId ?? tvmaze.imdbIdFrom(page.html);
-    const show = await (id ? tvmaze.byImdb(env, id) : tvmaze.byName(env, found.name, found.year)).catch(() => null);
+    const id = imdbId ?? tvmaze.imdbIdInPage(page.html);
+    let show = id ? await tvmaze.byImdb(env, id).catch(() => null) : null;
+    for (const name of [found.name, found.altName]) {
+      if (show || !name) continue;
+      show = await tvmaze.byName(env, name, found.year).catch(() => null);
+    }
+    log.tvmaze = show ? `found${id ? " by IMDb id" : " by name"}` : `not found${id ? " by IMDb id" : " by name"}`;
     if (show && fillFromShow(found, show)) via = "TVmaze";
   }
 
@@ -430,6 +459,6 @@ export async function scan(env, url, { categoryId = null } = {}) {
   const problem = page.error ? (imdbId ? "IMDb doesn't let other sites read its pages, and TVmaze doesn't know this one." : page.error) : null;
   // One line per scan in Workers Logs, to see which sites work. Only the
   // host, never the full link.
-  console.log(JSON.stringify({ scan: url.hostname, ok: !page.error || !!found.name, problem, via, types: found.types.slice(0, 3) }));
+  console.log(JSON.stringify({ ...log, ok: !page.error || !!found.name, problem, via, types: found.types.slice(0, 3), chain: page.chain.map((u) => new URL(u).hostname) }));
   return { url, found, problem, via };
 }

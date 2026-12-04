@@ -440,3 +440,42 @@ test("a Google Maps search link gives the name, address and pin", async () => {
   assert.equal(value(page, "a:place.location"), "Via Principala 1, 7032 Laax");
   assert.equal(value(page, "a:place.location:lat"), "46.8065", "pin from OpenStreetMap");
 });
+
+test("JustWatch in German: the IMDb id in its page data, the original title, German genres", async () => {
+  const env = makeEnv();
+  env.SCAN_FETCH = tvWeb({
+    "https://www.justwatch.example.com/ch/Serie/Slow-Shows": {
+      body: html(
+        ld({ "@type": "TVSeries", name: "Slow Shows – Ein Fall für Jackson", alternateName: "Slow Shows", dateCreated: "2022-04-01", genre: ["Krimi", "Mystery & Thriller"] }),
+        '<script>window.__DATA__={"ExternalIds":{"imdbId":"tt5875444"}}</script>',
+      ),
+    },
+  });
+  const cookie = await login(env, "member1@example.com");
+  const page = await (await scan(env, cookie, { url: "https://www.justwatch.example.com/ch/Serie/Slow-Shows" })).text();
+  assert.equal(value(page, "name"), "Slow Shows", "the original title");
+  assert.equal(value(page, "a:screen.year"), "2022");
+  assert.equal(value(page, "a:tv-series.seasons"), "3");
+  assert.match(page, /<option value="status-ongoing" selected>/);
+  assert.match(page, /value="genres-crime" checked/, "Krimi");
+  assert.match(page, /value="genres-thriller" checked/, "Mystery & Thriller split");
+  assert.equal(value(page, "suggest:screen.genres"), "Mystery");
+  assert.ok(env.SCAN_FETCH.calls.some((c) => c.url === "https://api.tvmaze.com/lookup/shows?imdb=tt5875444"), "by IMDb id, not by name");
+});
+
+test("a short link that leads to IMDb is looked up on TVmaze", async () => {
+  const env = makeEnv();
+  env.SCAN_FETCH = tvWeb({ "https://imdb.example.net/abc": { status: 301, location: "https://www.imdb.com/title/tt5875444/" } });
+  const cookie = await login(env, "member1@example.com");
+  const page = await (await scan(env, cookie, { url: "https://imdb.example.net/abc" })).text();
+  assert.match(page, /<h1>Add a tv series<\/h1>/);
+  assert.equal(value(page, "name"), "Slow Shows");
+  assert.equal(value(page, "url"), "https://www.imdb.com/title/tt5875444/");
+  assert.equal(value(page, "a:tv-series.seasons"), "3");
+});
+
+test("the Google Maps link from the Preview: name, address and pin", () => {
+  const link =
+    "https://www.google.com/maps/place/Alchemist,+Schiffl%C3%A4nde+1,+4051+Basel/@47.5596323,7.5881743,17z/data=!4m6!3m5!1s0x4791b95984d10837:0x4b1cb8eb5abee92a!8m2!3d47.5596323!4d7.5881743!16s%2Fg%2F11pc5tv8wm?g_ep=Eg1tbF8yMDI2MTIwMV8wIJvbDyoASAJQAg%3D%3D";
+  assert.deepEqual(fromGoogleMaps(link), { name: "Alchemist", address: "Schifflände 1, 4051 Basel", point: { lat: 47.559632, lon: 7.588174 } });
+});

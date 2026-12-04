@@ -12,6 +12,16 @@ export function imdbIdFrom(text) {
   return /imdb\.com\/(?:[a-z]{2}\/)?title\/(tt\d{5,10})/i.exec(String(text ?? ""))?.[1] ?? null;
 }
 
+// The IMDb id a page mentions: a link to IMDb, or else a bare id, if the
+// page mentions exactly one (JustWatch keeps it in its page data, not as a
+// link). Several different ids could be anything, so none is used.
+export function imdbIdInPage(html) {
+  const linked = imdbIdFrom(html);
+  if (linked) return linked;
+  const ids = new Set(String(html ?? "").match(/\btt\d{7,9}\b/g) ?? []);
+  return ids.size === 1 ? [...ids][0] : null;
+}
+
 const fold = (s) =>
   String(s ?? "")
     .toLowerCase()
