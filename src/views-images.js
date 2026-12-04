@@ -21,7 +21,7 @@ export function figure(image, viewer, { alt, className = "item-image" }) {
 }
 
 // The image part of a form (the form needs enctype="multipart/form-data").
-export function imageField({ name = "image", label = "Image", current = null, viewer, alt = "", error = null, removeName = "remove_image" }) {
+export function imageField({ name = "image", label = "Image", current = null, viewer, alt = "", error = null, removeName = "remove_image", removeLabel = "Remove the current image" }) {
   const preview = current ? figure(current, viewer, { alt, className: "thumb" }) : "";
   return `<div class="image-field" data-image-field>
   ${preview}
@@ -30,7 +30,7 @@ export function imageField({ name = "image", label = "Image", current = null, vi
     <input type="file" name="${e(name)}" accept="${ACCEPT}" data-image-input>
     ${error ? `<span class="field-error">${e(error)}</span>` : ""}</label>
   <img class="thumb" alt="" data-image-preview hidden>
-  ${current ? `<label class="check"><input type="checkbox" name="${e(removeName)}" value="1"> Remove the current image</label>` : ""}
+  ${current ? `<label class="check"><input type="checkbox" name="${e(removeName)}" value="1"> ${e(removeLabel)}</label>` : ""}
 </div>`;
 }
 

@@ -129,7 +129,7 @@ A recommendation is member submitted. Either manually entered, or via a submitte
 
 ### URL scanning
 
-The scan reads the page's built-in metadata first, then uses AI to fill gaps and suggest the category. It pre-fills the submission form; the member always checks and corrects it before it is saved.
+The scan reads the page's built-in metadata first, then uses AI to fill gaps and suggest the category. It pre-fills the submission form; the member always checks and corrects it before it is saved. Members can start from a link on the "Add" page, or fill in a category's form from a link. Google Maps links work from the link itself, as Google rarely lets sites read its pages.
 
 Sources to handle well, eventually:
 

@@ -40,7 +40,8 @@ and browsing) and 4 (people and conversation) are done: members recommend
 things with notes, see what's trending and most recommended, search and
 filter, suggest pick-list values, follow each other (and filter to only
 people they follow), comment on items and save things for later. Phase 5
-(URL scanning) is next. Visitors still see a holding page at
+(URL scanning) is under way: members can fill in the add form from a link;
+AI to fill the gaps comes next. Visitors still see a holding page at
 <https://goodshout.club> (a temporary domain; it will move before launch);
 members log in at `/login`. Email is sent with Cloudflare Email Service (see
 the plan's [decisions](docs/plan.md#decisions-made)).
@@ -77,6 +78,7 @@ src/duplicates.js  "is it already here?" matching
 src/browse.js      trending, most recommended, search and filters
 src/suggestions.js members' pick-list suggestions
 src/people.js      following, comments and save for later
+src/scan.js        filling in the add form from a link (URL scanning)
 src/routes/        route modules (catalog.js: browsing, items, catalogue admin)
 src/views.js       server-rendered pages (layout, login, profile, admin)
 src/views-catalog.js  pages for categories, items and catalogue admin

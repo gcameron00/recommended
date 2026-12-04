@@ -1,0 +1,313 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { makeEnv, call, login } from "./helpers.mjs";
+import { fetchableUrl, parseHtml, facts, cleanTitle, fromGoogleMaps, matchChoices } from "../src/scan.js";
+
+// ---- A fake web ------------------------------------------------------------------
+
+// A small JPEG (JFIF header, image data) that passes the image checks.
+const JPEG = Uint8Array.from([
+  0xff, 0xd8, 0xff, 0xe0, 0x00, 0x09, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, 0x01,
+  0xff, 0xda, 0x00, 0x04, 0x01, 0x02, 0x49, 0x4d, 0x47, 0xff, 0xd9,
+]);
+
+const html = (head, body = "") => `<!doctype html><html><head>${head}</head><body>${body}</body></html>`;
+const ld = (obj) => `<script type="application/ld+json">${JSON.stringify(obj)}</script>`;
+
+const PAGES = {
+  // A restaurant's own website with schema.org details.
+  "https://trattoria-uno.example.ch/": {
+    body: html(
+      `<title>Trattoria Uno | Italian food in Basel</title>
+       <meta property="og:site_name" content="Trattoria Uno">
+       <meta property="og:image" content="/img/front.jpg">
+       <link rel="canonical" href="https://trattoria-uno.example.ch/">
+       ${ld({
+         "@context": "https://schema.org",
+         "@graph": [
+           { "@type": "WebSite", name: "Trattoria Uno website" },
+           {
+             "@type": "Restaurant",
+             name: "Trattoria Uno &amp; Bar",
+             url: "https://trattoria-uno.example.ch/",
+             telephone: "+41 61 123 45 67",
+             servesCuisine: ["Italian", "Pizza", "Sicilian"],
+             acceptsReservations: "True",
+             address: { "@type": "PostalAddress", streetAddress: "Teststrasse 5", postalCode: "4051", addressLocality: "Basel", addressCountry: "CH" },
+             geo: { "@type": "GeoCoordinates", latitude: 47.5546, longitude: 7.5886 },
+             openingHoursSpecification: [
+               { dayOfWeek: ["Tuesday", "Wednesday"], opens: "11:30:00", closes: "22:00:00" },
+               { dayOfWeek: "https://schema.org/Saturday", opens: "17:00", closes: "23:00" },
+             ],
+           },
+         ],
+       })}`,
+    ),
+  },
+  "https://trattoria-uno.example.ch/img/front.jpg": { type: "image/jpeg", bytes: JPEG },
+  // An IMDb-like series page.
+  "https://www.imdb.example.com/title/tt123/": {
+    body: html(
+      `<title>Slow Shows (TV Series 2022– ) - IMDb</title>
+       <meta property="og:title" content="Slow Shows (TV Series 2022– ) ⭐ 8.2 | Crime, Drama">
+       <meta property="og:type" content="video.tv_show">
+       <meta property="og:site_name" content="IMDb">
+       ${ld({ "@type": "TVSeries", name: "Slow Shows", genre: ["Crime", "Dramas", "Espionage"], datePublished: "2022-04-01", numberOfSeasons: 4 })}`,
+    ),
+  },
+  // Only Open Graph, no type.
+  "https://blog.example.org/post": {
+    body: html(`<title>Something nice - My blog</title><meta property="og:site_name" content="My blog"><meta property="og:image" content="https://cdn.example.org/huge.jpg">`),
+  },
+  "https://cdn.example.org/huge.jpg": { type: "image/jpeg", bytes: new Uint8Array(5 * 1024 * 1024) },
+  // A Google Maps short link: redirects to the place, whose page asks for
+  // consent instead of showing details.
+  "https://maps.app.goo.gl/abc": { status: 302, location: "https://www.google.com/maps/place/Bergbeiz+Laax/@46.8065,9.258,17z/data=!3m1!4b1!3d46.8065!4d9.258" },
+  "https://www.google.com/maps/place/Bergbeiz+Laax/@46.8065,9.258,17z/data=!3m1!4b1!3d46.8065!4d9.258": {
+    status: 302,
+    location: "https://consent.google.com/m?continue=x",
+  },
+  "https://consent.google.com/m?continue=x": { body: html("<title>Before you continue</title>") },
+  // Problems.
+  "https://sneaky.example.net/": { status: 302, location: "http://169.254.169.254/latest/meta-data" },
+  "https://loop.example.net/": { status: 302, location: "https://loop.example.net/" },
+  "https://pdf.example.net/file": { type: "application/pdf", body: "%PDF" },
+  "https://down.example.net/": { status: 503, body: "busy" },
+};
+
+function fakeWeb(pages = PAGES) {
+  const calls = [];
+  const web = async (url, init) => {
+    calls.push({ url, init });
+    const p = pages[url];
+    if (!p) return new Response("not found", { status: 404, headers: { "Content-Type": "text/html" } });
+    const headers = { "Content-Type": p.type ?? "text/html; charset=utf-8" };
+    if (p.location) headers.Location = p.location;
+    return new Response(p.bytes ?? p.body ?? null, { status: p.status ?? 200, headers });
+  };
+  web.calls = calls;
+  return web;
+}
+
+function scanEnv() {
+  const env = makeEnv();
+  env.SCAN_FETCH = fakeWeb();
+  return env;
+}
+
+const scan = (env, cookie, form) => call(env, "/items/scan", { method: "POST", form, cookie });
+const value = (page, name) => new RegExp(`name="${name}" value="([^"]*)"`).exec(page)?.[1];
+
+// ---- Pieces ---------------------------------------------------------------------
+
+test("only public http(s) addresses on the usual ports can be fetched", () => {
+  for (const ok of ["https://example.ch/x", "http://www.imdb.com/title/tt1/", "https://8.8.8.8/"]) assert.ok(fetchableUrl(ok), ok);
+  for (const bad of [
+    "ftp://example.ch/", "javascript:alert(1)", "file:///etc/passwd", "https://localhost/", "http://127.0.0.1/",
+    "http://10.0.0.5/", "http://192.168.1.1/", "http://169.254.169.254/", "http://172.16.0.1/", "https://intranet/",
+    "https://printer.local/", "https://example.ch:8443/", "https://user:pw@example.ch/", "http://[::1]/", "http://2130706433/",
+    "not a url", "",
+  ]) {
+    assert.equal(fetchableUrl(bad), null, bad);
+  }
+});
+
+test("page titles lose the site's name and decorations", () => {
+  assert.equal(cleanTitle("Trattoria Uno | Italian food in Basel", "Trattoria Uno", "https://trattoria-uno.ch/"), "Trattoria Uno");
+  assert.equal(cleanTitle("Trattoria Uno | Our menu", "Trattoria Uno", "https://trattoria-uno.ch/menu"), "Our menu");
+  assert.equal(cleanTitle("Slow Shows (TV Series 2022– ) - IMDb", "IMDb", "https://www.imdb.com/title/tt1/"), "Slow Shows");
+  assert.equal(cleanTitle("Slow Shows (TV Series 2022– ) ⭐ 8.2 | Crime, Drama", "IMDb"), "Slow Shows");
+  assert.equal(cleanTitle("Watch Dark | Netflix Official Site", "", "https://www.netflix.com/title/80100172"), "Watch Dark");
+  assert.equal(cleanTitle("Café &amp; Bar"), "Café & Bar");
+});
+
+test("Google Maps links give a name and a map point", () => {
+  assert.deepEqual(fromGoogleMaps("https://www.google.com/maps/place/Bergbeiz+Laax/@46.8,9.2,17z/data=!3d46.8065!4d9.258"), {
+    name: "Bergbeiz Laax",
+    point: { lat: 46.8065, lon: 9.258 },
+  });
+  assert.deepEqual(fromGoogleMaps("https://maps.google.ch/?q=47.5546,7.5886"), { name: null, point: { lat: 47.5546, lon: 7.5886 } });
+  assert.equal(fromGoogleMaps("https://www.google.com/search?q=pizza"), null);
+  assert.equal(fromGoogleMaps("https://example.com/maps/place/X/@1,2"), null);
+});
+
+test("pick-list values match ignoring case, accents and plurals", () => {
+  const choices = [{ id: "g-drama", label: "Drama" }, { id: "g-crime", label: "Crime" }, { id: "c-cafe", label: "Café" }];
+  assert.deepEqual(matchChoices(["crime", "Dramas", "cafe", "Espionage", "espionage"], choices), {
+    ids: ["g-crime", "g-drama", "c-cafe"],
+    missing: ["Espionage"],
+  });
+});
+
+test("JSON-LD inside @graph is found; broken JSON-LD is ignored", () => {
+  const page = parseHtml(
+    html(`<script type="application/ld+json">{ broken</script>${ld({ "@graph": [{ "@type": "TVSeries", name: "X", numberOfSeasons: "3" }] })}`),
+  );
+  const f = facts(page, { url: "https://example.com/" });
+  assert.equal(f.name, "X");
+  assert.equal(f.seasons, "3");
+});
+
+// ---- Scanning -------------------------------------------------------------------
+
+test("a restaurant's website fills in the restaurant form", async () => {
+  const env = scanEnv();
+  const cookie = await login(env, "member1@example.com");
+  const res = await scan(env, cookie, { url: "https://trattoria-uno.example.ch/" });
+  assert.equal(res.status, 200);
+  const page = await res.text();
+  assert.match(page, /<h1>Add a restaurant<\/h1>/, "the category comes from the page");
+  assert.match(page, /Filled in from trattoria-uno\.example\.ch: Name, Location, Website, Phone, Opening hours, Cuisine, Booking advised, Image\./);
+  assert.match(page, /Check everything before adding it<\/strong>, including that it's the right kind of thing/);
+  assert.equal(value(page, "name"), "Trattoria Uno &amp; Bar");
+  assert.equal(value(page, "url"), "https://trattoria-uno.example.ch/");
+  assert.equal(value(page, "a:place.location"), "Teststrasse 5, 4051 Basel, CH");
+  assert.equal(value(page, "a:place.location:lat"), "47.5546");
+  assert.equal(value(page, "a:place.location:lon"), "7.5886");
+  assert.equal(value(page, "a:business.phone"), "+41 61 123 45 67");
+  assert.equal(value(page, "a:business.opening_hours"), "Tue, Wed 11:30–22:00; Sat 17:00–23:00");
+  assert.match(page, /value="cuisine-italian" checked/);
+  assert.match(page, /value="cuisine-pizza" checked/);
+  assert.equal(value(page, "suggest:restaurant.cuisine"), "Sicilian", "a missing value is offered as a suggestion");
+  assert.match(page, /<option value="1" selected>Yes<\/option>/);
+
+  // The page's image was checked and stored like an upload, for this form.
+  const imageId = value(page, "uploaded_image");
+  const image = await env.DB.prepare("SELECT * FROM images WHERE id = ?").bind(imageId).first();
+  assert.equal(image.uploaded_by, "seed-member-1");
+  assert.equal(image.status, "approved");
+  assert.equal(env.AI.calls.length, 1, "the automatic check ran");
+  assert.match(page, /Don&#39;t use this image/);
+
+  // Nothing is saved until the member adds it.
+  assert.equal(await env.DB.prepare("SELECT count(*) AS n FROM items WHERE name LIKE 'Trattoria Uno%'").first("n"), 0);
+
+  // Submitting the filled-in form adds it, with the image.
+  const add = await call(env, "/items/new/restaurant", {
+    method: "POST",
+    form: [
+      ["name", "Trattoria Uno & Bar"], ["url", "https://trattoria-uno.example.ch/"],
+      ["a:place.location", "Teststrasse 5, 4051 Basel"], ["a:place.location:lat", "47.5546"], ["a:place.location:lon", "7.5886"],
+      ["a:restaurant.cuisine", "cuisine-italian"], ["uploaded_image", imageId],
+    ],
+    cookie,
+  });
+  assert.equal(add.status, 303);
+  const id = add.headers.get("Location").split("/").pop().split("?")[0];
+  assert.equal(await env.DB.prepare("SELECT image_id FROM items WHERE id = ?").bind(id).first("image_id"), imageId);
+});
+
+test("declining the page's image removes it", async () => {
+  const env = scanEnv();
+  const cookie = await login(env, "member1@example.com");
+  const page = await (await scan(env, cookie, { url: "https://trattoria-uno.example.ch/" })).text();
+  const imageId = value(page, "uploaded_image");
+  const add = await call(env, "/items/new/restaurant", {
+    method: "POST",
+    form: [["name", "Trattoria Uno"], ["a:place.location", "Teststrasse 5, 4051 Basel"], ["uploaded_image", imageId], ["drop_uploaded_image", "1"]],
+    cookie,
+  });
+  assert.equal(add.status, 303);
+  const id = add.headers.get("Location").split("/").pop();
+  assert.equal(await env.DB.prepare("SELECT image_id FROM items WHERE id = ?").bind(id).first("image_id"), null);
+  assert.equal(await env.DB.prepare("SELECT status FROM images WHERE id = ?").bind(imageId).first("status"), "removed");
+});
+
+test("someone else's image can't be carried into a form", async () => {
+  const env = scanEnv();
+  const sam = await login(env, "member1@example.com");
+  const imageId = value(await (await scan(env, sam, { url: "https://trattoria-uno.example.ch/" })).text(), "uploaded_image");
+  const robin = await login(env, "member2@example.com");
+  const add = await call(env, "/items/new/restaurant", {
+    method: "POST",
+    form: [["name", "Somewhere"], ["a:place.location", "Teststrasse 5, 4051 Basel"], ["uploaded_image", imageId]],
+    cookie: robin,
+  });
+  const id = add.headers.get("Location").split("/").pop();
+  assert.equal(await env.DB.prepare("SELECT image_id FROM items WHERE id = ?").bind(id).first("image_id"), null);
+});
+
+test("an IMDb-style page fills in the TV series form", async () => {
+  const env = scanEnv();
+  const cookie = await login(env, "member1@example.com");
+  const page = await (await scan(env, cookie, { url: "https://www.imdb.example.com/title/tt123/" })).text();
+  assert.match(page, /<h1>Add a tv series<\/h1>/);
+  assert.equal(value(page, "name"), "Slow Shows");
+  assert.equal(value(page, "a:screen.year"), "2022");
+  assert.equal(value(page, "a:tv-series.seasons"), "4");
+  assert.match(page, /value="genres-crime" checked/);
+  assert.match(page, /value="genres-drama" checked/);
+  assert.equal(value(page, "suggest:screen.genres"), "Espionage");
+  assert.equal(value(page, "uploaded_image"), undefined, "no image on the page");
+});
+
+test("a Google Maps link gives the name, pin and address even when the page can't be read", async () => {
+  const env = scanEnv();
+  const cookie = await login(env, "member1@example.com");
+  const page = await (await scan(env, cookie, { url: "https://maps.app.goo.gl/abc" })).text();
+  assert.match(page, /<h1>Add a restaurant<\/h1>/, "the only category with a location");
+  assert.equal(value(page, "name"), "Bergbeiz Laax");
+  assert.equal(value(page, "url"), "https://maps.app.goo.gl/abc", "the member's link is kept");
+  assert.equal(value(page, "a:place.location:lat"), "46.8065");
+  assert.equal(value(page, "a:place.location"), "Via Principala 1, 7032 Laax, Switzerland", "address from the map point");
+});
+
+test("a page that doesn't say what it is asks for the category, then fills in", async () => {
+  const env = scanEnv();
+  const cookie = await login(env, "member1@example.com");
+  const res = await scan(env, cookie, { url: "https://blog.example.org/post" });
+  const page = await res.text();
+  assert.match(page, /Found <strong>Something nice<\/strong>\. What kind of thing is it\?/);
+  assert.match(page, /name="category" value="tv-series"/);
+
+  const filled = await (await scan(env, cookie, { url: "https://blog.example.org/post", category: "tv-series" })).text();
+  assert.match(filled, /<h1>Add a tv series<\/h1>/);
+  assert.equal(value(filled, "name"), "Something nice");
+  assert.doesNotMatch(filled, /including that it's the right kind/, "the member chose the category");
+  assert.match(filled, /The page&#39;s image couldn&#39;t be used/, "too large");
+  assert.equal(await env.DB.prepare("SELECT count(*) AS n FROM images").first("n"), 0);
+});
+
+test("pages that can't be read still give a form to fill in", async () => {
+  const env = scanEnv();
+  const cookie = await login(env, "member1@example.com");
+  const cases = [
+    ["https://sneaky.example.net/", /redirects somewhere the site can&#39;t follow/],
+    ["https://loop.example.net/", /redirects too many times/],
+    ["https://pdf.example.net/file", /isn&#39;t a web page/],
+    ["https://down.example.net/", /answered with an error \(503\)/],
+  ];
+  for (const [url, message] of cases) {
+    const page = await (await scan(env, cookie, { url, category: "restaurant" })).text();
+    assert.match(page, message, url);
+    assert.match(page, /<h1>Add a restaurant<\/h1>/);
+    assert.equal(value(page, "url"), url);
+  }
+  assert.ok(!env.SCAN_FETCH.calls.some((c) => c.url.includes("169.254")), "the private address was never fetched");
+  assert.ok(env.SCAN_FETCH.calls.every((c) => c.init.redirect === "manual"));
+});
+
+test("bad links are refused before anything is fetched", async () => {
+  const env = scanEnv();
+  const cookie = await login(env, "member1@example.com");
+  const res = await scan(env, cookie, { url: "http://localhost:8787/admin" });
+  assert.equal(res.status, 400);
+  assert.match(await res.text(), /Enter a web address starting with https:\/\//);
+  const onForm = await scan(env, cookie, { url: "nope", category: "tv-series" });
+  assert.equal(onForm.status, 400);
+  assert.match(await onForm.text(), /<h1>Add a tv series<\/h1>[\s\S]*Enter a web address/);
+  assert.equal(env.SCAN_FETCH.calls.length, 0);
+  assert.equal((await scan(env, cookie, { url: "https://www.imdb.example.com/title/tt123/", category: "nope" })).status, 404);
+});
+
+test("scanning is for members, and the add pages offer it", async () => {
+  const env = scanEnv();
+  assert.equal((await call(env, "/items/scan", { method: "POST", form: { url: "https://trattoria-uno.example.ch/" } })).headers.get("Location"), "/login");
+  assert.equal(env.SCAN_FETCH.calls.length, 0);
+  const cookie = await login(env, "member1@example.com");
+  assert.match(await (await call(env, "/items/new", { cookie })).text(), /Start from a link/);
+  const form = await (await call(env, "/items/new/restaurant", { cookie })).text();
+  assert.match(form, /Have a link\? Fill this in from it/);
+  assert.match(form, /name="category" value="restaurant"/);
+  assert.doesNotMatch(await (await call(env, "/items/seed-item-trattoria/edit", { cookie })).text(), /Fill this in from it/);
+});

@@ -142,11 +142,12 @@ when its steps are merged and the docs reflect it.
 
 ### Phase 5: URL scanning
 
-- [ ] Read page metadata (title, description, image, structured data)
-- [ ] Workers AI fills gaps and suggests the category
-- [ ] Pre-filled form that the member always confirms
+- [x] Read page metadata (title, description, image, structured data)
+- [ ] Workers AI fills gaps and suggests the category (part 2)
+- [x] Pre-filled form that the member always confirms
 - [ ] Good results for Google Maps and restaurant sites, IMDb and streaming
-      services
+      services (part 1 covers sites with schema.org details and Google Maps
+      links; part 2 tunes with real pages)
 
 ### Phase 6: Moderation
 
@@ -238,3 +239,7 @@ Roughly in this order, each re-planned here when it starts:
 | Only people I follow | Phase 4 | `?following=1` on the home page, search and category pages (members only; ignored for visitors). Only recommendations from people you follow count: items none of them recommend drop out, and counts and trending use only theirs. Kept in the page address like other filters, not stored. |
 | Comments | Phase 4 | Public, flat, oldest first, up to 1,000 characters. Members post; only the author edits (shown "edited") or deletes (deleted for good). Moderators hiding and removing comments, with the audit log, come in Phase 6. A new comment counts against the new-member posting limit (a "post" is now a new recommendation or a new comment). |
 | Save for later | Phase 4 | A private bookmark (`/saved`), separate from recommending: saving doesn't recommend, and recommending doesn't remove it. Removed with its item. |
+| URL scanning, part 1 | Phase 5 | "Start from a link" on the add page, and "Fill this in from it" on each add form (`POST /items/scan`, members only). The site reads the page's `<title>`, Open Graph and other `<meta>` tags, canonical link and schema.org JSON-LD, then shows the add form filled in. Nothing is saved until the member checks it and presses Add; the duplicate check and posting limit apply as usual. The category comes from the page's schema.org or Open Graph type (Restaurant and similar, TVSeries); a Google Maps link or an address points to the only category with a location; otherwise the member picks. Pick-list values are matched by name, and the first missing one is put in "Suggest it". |
+| Fetching members' links | Phase 5 | Only `http`/`https` on the standard ports, public host names (no private or local addresses, internal names or passwords in the link). Redirects followed by hand, at most 5, each checked the same way. 8 seconds and 1.5 MB per page. Identifies itself as `GoodShout/1.0`. A page that can't be read still gives the form, with the link filled in and the reason shown. |
+| Google Maps links | Phase 5 | Google usually answers automatic requests with a consent page, so the name and map point are read from the link itself (short `maps.app.goo.gl` links are followed to get it), and the address comes from OpenStreetMap at that point. The member's own link is kept as the item's link. |
+| Images from scanned pages | Phase 5 | The page's `og:image` (or schema.org image) is fetched (JPEG, PNG or WebP, under 4 MB) and goes through exactly the same checks as an upload: metadata removal, the automatic check, and the new-member hold. The member sees it on the form and can tick "Don't use this image" or choose their own, which removes it. Images from forms that are never submitted stay stored but unused (as with the "is it already here?" page); clearing them up waits for a later clean-up job. |

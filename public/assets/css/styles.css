@@ -882,3 +882,43 @@ label.suggest input {
 .member-head form.inline {
   margin-top: 0.25rem;
 }
+
+/* ---- Filling in from a link ----------------------------------------------------- */
+
+.scan-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 1rem 0 1.5rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--color-accent);
+  border-radius: 0.5rem;
+}
+
+.scan-form.compact {
+  border-color: var(--color-border);
+}
+
+.scan-form label {
+  gap: 0.2rem;
+}
+
+.scan-form .row-form {
+  margin: 0;
+}
+
+.scan-form .field-error {
+  margin: 0;
+}
+
+.scan-notice p {
+  margin: 0.25rem 0;
+}
+
+.choose-scan form {
+  margin: 0;
+}
+
+.choose-scan button {
+  width: 100%;
+}
