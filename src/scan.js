@@ -6,164 +6,21 @@
 //    a few redirects, a time limit and a size limit.
 // 2. Read what the page says about itself: <title>, Open Graph and other
 //    <meta> tags, the canonical link, and schema.org JSON-LD.
-// 3. Google Maps links carry the place name and map point in the address
-//    itself, so they work even when the page can't be read.
-// 4. Turn what was found into form values for a category.
+// 3. Google Maps links carry the place name and map point (or a search for
+//    the place) in the address itself, so they work even when the page
+//    can't be read.
+// 4. TV series: IMDb refuses automatic requests, so an IMDb link is looked
+//    up on TVmaze by its IMDb id; other series pages (such as JustWatch)
+//    get their gaps filled from TVmaze.
+// 5. Turn what was found into form values for a category.
 
 import { fieldName } from "./catalog.js";
 import { fieldFor as suggestField } from "./suggestions.js";
 import * as geo from "./geo.js";
+import * as tvmaze from "./tvmaze.js";
 
-const USER_AGENT = "Mozilla/5.0 (compatible; GoodShout/1.0; +https://goodshout.club)";
-const TIMEOUT_MS = 8000;
-const MAX_REDIRECTS = 5;
-const MAX_HTML_BYTES = 1_500_000;
-export const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
-
-// The fetch to use: tests set env.SCAN_FETCH to a fake.
-const fetcher = (env) => env.SCAN_FETCH ?? fetch;
-
-// ---- Which addresses may be fetched -----------------------------------------------
-
-function privateIPv4(host) {
-  const m = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
-  if (!m) return false;
-  const [a, b] = [Number(m[1]), Number(m[2])];
-  return (
-    a === 0 || a === 10 || a === 127 || a >= 224 ||
-    (a === 100 && b >= 64 && b <= 127) ||
-    (a === 169 && b === 254) ||
-    (a === 172 && b >= 16 && b <= 31) ||
-    (a === 192 && b === 168) ||
-    (a === 198 && (b === 18 || b === 19))
-  );
-}
-
-// A link the site may fetch: http or https, the standard port, and a public
-// host name (no internal names, no private or local IP addresses, no user
-// name or password). Returns a URL, or null.
-export function fetchableUrl(raw) {
-  let url;
-  try {
-    url = new URL(String(raw ?? "").trim());
-  } catch {
-    return null;
-  }
-  if (!["http:", "https:"].includes(url.protocol) || url.port || url.username || url.password) return null;
-  const host = url.hostname.toLowerCase().replace(/\.$/, "");
-  if (!host.includes(".") || host.startsWith("[")) return null; // single-label names and IPv6 literals
-  if (/(^|\.)(localhost|local|internal|intranet|lan|home|corp|test|invalid|example)$/.test(host)) return null;
-  if (privateIPv4(host)) return null;
-  if (/^[\d.]+$/.test(host) && !/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) return null; // odd numeric forms
-  return url;
-}
-
-// ---- Fetching ---------------------------------------------------------------------
-
-// Follows redirects by hand so every hop is checked. Returns
-// { response, url, chain } or { error, chain }; chain lists every address
-// visited, which matters for short links (maps.app.goo.gl).
-async function safeFetch(env, start, { accept, signal }) {
-  const chain = [];
-  let url = start;
-  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    chain.push(url.toString());
-    let response;
-    try {
-      response = await fetcher(env)(url.toString(), {
-        redirect: "manual",
-        signal,
-        headers: { "User-Agent": USER_AGENT, Accept: accept, "Accept-Language": "en,de;q=0.8,fr;q=0.6,it;q=0.5" },
-      });
-    } catch (err) {
-      return { error: err?.name === "TimeoutError" || err?.name === "AbortError" ? "The page took too long to answer." : "The page couldn't be reached.", chain };
-    }
-    if (response.status >= 300 && response.status < 400 && response.headers.get("Location")) {
-      const next = fetchableUrl(new URL(response.headers.get("Location"), url).toString());
-      if (!next) return { error: "The link redirects somewhere the site can't follow.", chain };
-      url = next;
-      continue;
-    }
-    return { response, url, chain };
-  }
-  return { error: "The link redirects too many times.", chain };
-}
-
-// Reads at most `max` bytes of a body. Returns bytes, or null if larger.
-async function readLimited(response, max) {
-  const declared = Number(response.headers.get("Content-Length"));
-  if (declared > max) return null;
-  if (!response.body) return new Uint8Array(await response.arrayBuffer()).slice(0, max);
-  const reader = response.body.getReader();
-  const parts = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.length;
-    if (size > max) {
-      await reader.cancel().catch(() => {});
-      return parts.length ? concat(parts, size - value.length) : null;
-    }
-    parts.push(value);
-  }
-  return concat(parts, size);
-}
-
-function concat(parts, size) {
-  const out = new Uint8Array(size);
-  let at = 0;
-  for (const p of parts) {
-    out.set(p.subarray(0, size - at), at);
-    at += p.length;
-    if (at >= size) break;
-  }
-  return out;
-}
-
-function decode(bytes, contentType) {
-  const charset = /charset=["']?([\w-]+)/i.exec(contentType ?? "")?.[1] ?? "utf-8";
-  try {
-    return new TextDecoder(charset).decode(bytes);
-  } catch {
-    return new TextDecoder("utf-8").decode(bytes);
-  }
-}
-
-// Fetches a page's HTML. Returns { html, url, chain } or { error, chain }.
-export async function fetchPage(env, url) {
-  const signal = AbortSignal.timeout(TIMEOUT_MS);
-  const got = await safeFetch(env, url, { accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5", signal });
-  if (got.error) return got;
-  const { response, chain } = got;
-  if (!response.ok) return { error: `The page answered with an error (${response.status}).`, chain };
-  const type = response.headers.get("Content-Type") ?? "";
-  if (!/text\/html|application\/xhtml\+xml/i.test(type)) return { error: "That link isn't a web page.", chain };
-  try {
-    // Pages bigger than the limit are read up to it: the details are at the top.
-    const bytes = await readLimited(response, MAX_HTML_BYTES);
-    return { html: decode(bytes ?? new Uint8Array(), type), url: got.url, chain };
-  } catch {
-    return { error: "The page couldn't be read.", chain };
-  }
-}
-
-// Fetches an image found on a page. Returns a File, or null.
-export async function fetchImage(env, rawUrl) {
-  const url = fetchableUrl(rawUrl);
-  if (!url) return null;
-  const got = await safeFetch(env, url, { accept: "image/webp,image/png,image/jpeg;q=0.9", signal: AbortSignal.timeout(TIMEOUT_MS) });
-  if (got.error || !got.response.ok) return null;
-  const type = (got.response.headers.get("Content-Type") ?? "").split(";")[0].trim().toLowerCase();
-  if (!["image/jpeg", "image/png", "image/webp"].includes(type)) return null;
-  try {
-    const bytes = await readLimited(got.response, MAX_IMAGE_BYTES);
-    if (!bytes || bytes.length === 0 || bytes.length >= MAX_IMAGE_BYTES) return null;
-    return new File([bytes], "scanned", { type });
-  } catch {
-    return null;
-  }
-}
+export { fetchableUrl, fetchPage, fetchImage, MAX_IMAGE_BYTES } from "./lib/fetch.js";
+import { fetchPage, MAX_HTML_BYTES } from "./lib/fetch.js";
 
 // ---- Reading the page ------------------------------------------------------------
 
@@ -316,8 +173,21 @@ export function cleanTitle(title, siteName = "", page = "") {
   return t.replace(/\s*\((?:TV (?:Mini )?Series|TV Movie|Film)?\s*\d{4}[^)]*\)\s*$/i, "").replace(/\s*\(TV (?:Mini )?Series[^)]*\)\s*$/i, "").trim();
 }
 
-// Google Maps keeps the place in the address: /maps/place/<name>/@lat,lon
-// or ...!3d<lat>!4d<lon>, or ?q=lat,lon. Returns { name, point } or null.
+// "Name, Street 5, 4051 Basel" → { name, address }. A text without a
+// comma is just a name.
+function splitPlace(text) {
+  const t = clean(text, 300);
+  if (!t || /^-?\d+(\.\d+)?,\s*-?\d+(\.\d+)?$/.test(t)) return { name: null, address: "" };
+  const i = t.indexOf(",");
+  return i < 0 ? { name: t.slice(0, 120), address: "" } : { name: t.slice(0, i).trim().slice(0, 120), address: t.slice(i + 1).trim() };
+}
+
+// Google keeps the place in the link. The forms seen so far:
+//   /maps/place/<name>/@lat,lon,17z/data=...!3d<lat>!4d<lon>
+//   /maps/search/<text>/@lat,lon  and  /maps/search/?api=1&query=<text>
+//   /maps/place/?q=<text>, /maps?q=<text or lat,lon>, maps.google.ch/?q=...
+//   google.com/search?q=<name, address> (where share.google links lead)
+// Returns { name, address, point } or null.
 export function fromGoogleMaps(rawUrl) {
   let url;
   try {
@@ -326,15 +196,20 @@ export function fromGoogleMaps(rawUrl) {
     return null;
   }
   const host = url.hostname.replace(/^www\./, "");
-  if (!/^(maps\.)?google\.[a-z.]+$/.test(host) || !(url.pathname.startsWith("/maps") || host.startsWith("maps."))) return null;
+  if (!/^(maps\.)?google\.[a-z.]+$/.test(host)) return null;
+  const isMaps = url.pathname.startsWith("/maps") || host.startsWith("maps.");
+  const isSearch = url.pathname === "/search" && url.searchParams.has("q");
+  if (!isMaps && !isSearch) return null;
+
   const path = decodeURIComponent(url.pathname.replace(/\+/g, " "));
-  const name = /\/maps\/place\/([^/]+)/.exec(path)?.[1]?.trim() ?? null;
   const exact = /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/.exec(url.href);
   const at = /@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/.exec(url.href);
-  const q = /^(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)$/.exec(url.searchParams.get("q") ?? "");
-  const p = exact ? point(exact[1], exact[2]) : at ? point(at[1], at[2]) : q ? point(q[1], q[2]) : null;
+  const text = /\/maps\/(?:place|search)\/([^/@]+)/.exec(path)?.[1] ?? url.searchParams.get("query") ?? url.searchParams.get("q") ?? "";
+  const coords = /^(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)$/.exec(text.trim());
+  const p = exact ? point(exact[1], exact[2]) : at ? point(at[1], at[2]) : coords ? point(coords[1], coords[2]) : null;
+  const { name, address } = splitPlace(text);
   if (!name && !p) return null;
-  return { name: name && !/^-?\d/.test(name) ? name.slice(0, 120) : null, point: p };
+  return { name, address, point: p };
 }
 
 // Everything found about the page's subject, independent of category.
@@ -371,7 +246,7 @@ export function facts(page, { url, chain = [] } = {}) {
     url: absolute(canonical ?? meta["og:url"] ?? "") ?? url,
     description: clean(text(node.description) || meta["og:description"] || meta.description || "", 500),
     image: absolute(imageOf(node.image) ?? meta["og:image"] ?? meta["og:image:url"] ?? meta["twitter:image"] ?? "") ?? null,
-    address: formatAddress(node.address) || clean(meta["og:street-address"] ?? ""),
+    address: formatAddress(node.address) || clean(meta["og:street-address"] ?? "") || maps?.address || "",
     point:
       point(node.geo?.latitude, node.geo?.longitude) ??
       point(meta["place:location:latitude"] ?? meta["og:latitude"], meta["place:location:longitude"] ?? meta["og:longitude"]) ??
@@ -385,6 +260,8 @@ export function facts(page, { url, chain = [] } = {}) {
     year: (/\b(1[89]\d\d|20\d\d)\b/.exec(text(node.startDate) || text(node.datePublished) || meta["video:release_date"] || "") ?? [])[1] ?? "",
     genres: list(node.genre).flatMap((g) => text(g).split(/\s*,\s*/)).filter(Boolean),
     seasons: Number.isInteger(Number(node.numberOfSeasons)) && Number(node.numberOfSeasons) > 0 ? String(Number(node.numberOfSeasons)) : "",
+    status: "",
+    imageFallback: null,
     googleMaps: !!maps,
   };
   if (f.name.length > 120) f.name = f.name.slice(0, 120).trim();
@@ -420,12 +297,15 @@ const fold = (s) =>
 // Pick-list values matching the labels found (ignoring case, accents and a
 // plural "s"). Returns { ids, missing } where missing are labels with no
 // value, which can go in the "suggest it" field.
+// Other names for the same value, as other sites write them.
+const ALIASES = { history: "historical", "sci fi": "science fiction", scifi: "science fiction", running: "ongoing", "returning series": "ongoing" };
+
 export function matchChoices(labels, choices = []) {
   const byLabel = new Map(choices.map((c) => [fold(c.label), c.id]));
   const ids = [];
   const missing = [];
   for (const label of labels) {
-    const key = fold(label);
+    const key = ALIASES[fold(label)] ?? fold(label);
     const id = byLabel.get(key) ?? byLabel.get(key.replace(/s$/, "")) ?? byLabel.get(`${key}s`);
     if (id) {
       if (!ids.includes(id)) ids.push(id);
@@ -461,7 +341,7 @@ export function toForm(category, found) {
         filled.push(a.label);
       }
     } else if (a.type === "choice") {
-      const labels = { cuisine: found.cuisines, genres: found.genres }[key] ?? [];
+      const labels = { cuisine: found.cuisines, genres: found.genres, status: found.status ? [found.status] : [] }[key] ?? [];
       const { ids, missing } = matchChoices(labels, category.choices[a.id]);
       const use = a.multiple ? ids : ids.slice(0, 1);
       for (const id of use) data.append(fieldName(a), id);
@@ -487,20 +367,69 @@ export function toForm(category, found) {
 
 // ---- All together --------------------------------------------------------------
 
-// Scans a link: { url, found, problem }. `found` is always set (a Google
-// Maps link still gives a name and point when the page can't be read);
-// `problem` explains why the page couldn't be read, if it couldn't.
-// A map point without an address (a Google Maps link) gets the address
-// from OpenStreetMap, like dragging the pin on the form.
-export async function scan(env, url) {
-  const page = await fetchPage(env, url);
-  const found = facts(page.error ? null : parseHtml(page.html), { url: url.toString(), chain: page.chain });
-  if (found.point && !found.address) {
-    try {
-      found.address = (await geo.reverse(env, found.point.lat, found.point.lon))?.label?.slice(0, 300) ?? "";
-    } catch {
-      // The member can type it.
+const TV_FIELDS = ["year", "genres", "seasons", "status", "image"];
+const blank = (v) => v == null || v === "" || (Array.isArray(v) && !v.length);
+
+// Fills the blanks in `found` from a TVmaze show. Returns true if it did.
+function fillFromShow(found, show) {
+  const tv = tvmaze.showFacts(show);
+  let used = false;
+  for (const key of ["name", ...TV_FIELDS, "imageFallback"]) {
+    if (blank(found[key]) && !blank(tv[key])) {
+      found[key] = tv[key];
+      if (key !== "imageFallback") used = true;
     }
   }
-  return { url, found, problem: page.error ?? null };
+  if (!found.types.includes("TVSeries")) found.types.push("TVSeries");
+  return used;
+}
+
+// Scans a link: { url, found, problem, via }. `found` is always set (a
+// Google Maps link still gives a name and point when the page can't be
+// read); `problem` explains why the page couldn't be read, if it couldn't;
+// `via` names another source that filled things in (TVmaze).
+// `categoryId` is the category the member chose, if they chose one.
+export async function scan(env, url, { categoryId = null } = {}) {
+  // IMDb: ask TVmaze first. A film, or a series TVmaze doesn't know, falls
+  // through to reading the page.
+  const imdbId = tvmaze.imdbIdFrom(url.href);
+  if (imdbId) {
+    const show = await tvmaze.byImdb(env, imdbId).catch(() => null);
+    if (show) {
+      const found = facts(null, { url: url.toString() });
+      found.url = `https://www.imdb.com/title/${imdbId}/`;
+      fillFromShow(found, show);
+      return { url, found, problem: null, via: "TVmaze" };
+    }
+  }
+
+  const page = await fetchPage(env, url);
+  const found = facts(page.error ? null : parseHtml(page.html), { url: url.toString(), chain: page.chain });
+  let via = null;
+
+  const tvLike = categoryId === "tv-series" || found.types.includes("TVSeries") || found.ogType === "video.tv_show" || !!imdbId;
+  if (tvLike && TV_FIELDS.some((k) => blank(found[k]))) {
+    const id = imdbId ?? tvmaze.imdbIdFrom(page.html);
+    const show = await (id ? tvmaze.byImdb(env, id) : tvmaze.byName(env, found.name, found.year)).catch(() => null);
+    if (show && fillFromShow(found, show)) via = "TVmaze";
+  }
+
+  // Places: a pin without an address gets the address from OpenStreetMap,
+  // and an address without a pin gets the pin, as on the form.
+  try {
+    if (found.point && !found.address) {
+      found.address = (await geo.reverse(env, found.point.lat, found.point.lon))?.label?.slice(0, 300) ?? "";
+    } else if (found.address && !found.point && (found.googleMaps || found.types.some((t) => PLACE_TYPES.has(t)))) {
+      const hit = (await geo.search(env, found.address))[0];
+      if (hit) found.point = { lat: hit.lat, lon: hit.lon };
+    }
+  } catch {
+    // The member can use "Find on map".
+  }
+
+  const problem = page.error ? (imdbId ? "IMDb doesn't let other sites read its pages, and TVmaze doesn't know this one." : page.error) : null;
+  // One line per scan in Workers Logs, to see which sites work. Only the
+  // host, never the full link.
+  console.log(JSON.stringify({ scan: url.hostname, ok: !page.error || !!found.name, problem, via, types: found.types.slice(0, 3) }));
+  return { url, found, problem, via };
 }

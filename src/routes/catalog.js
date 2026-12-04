@@ -217,7 +217,7 @@ async function scanLink(ctx) {
     return page(ctx, "Add something", v.chooseCategoryPage({ categories, scanError: error, scanUrl: data.url }), 400);
   }
 
-  const { found, problem } = await scanner.scan(env, url);
+  const { found, problem, via } = await scanner.scan(env, url, { categoryId: given?.id ?? null });
   let category = given;
   if (!category) {
     const loaded = (await Promise.all(categories.map((c) => catalog.loadCategory(env.DB, c.id)))).filter(Boolean);
@@ -232,7 +232,7 @@ async function scanLink(ctx) {
   // refused or can't be fetched, the member can still add their own.
   let imageNote = null;
   if (found.image) {
-    const file = await scanner.fetchImage(env, found.image);
+    const file = (await scanner.fetchImage(env, found.image)) ?? (found.imageFallback ? await scanner.fetchImage(env, found.imageFallback) : null);
     const stored = file ? await images.upload(env, ctx.member, file) : null;
     if (stored?.image) {
       filled.set("uploaded_image", stored.image.id);
@@ -241,7 +241,7 @@ async function scanLink(ctx) {
       imageNote = "The page's image couldn't be used. You can add your own.";
     }
   }
-  const scanned = { host: url.hostname.replace(/^www\./, ""), filled: fields, problem, imageNote, guessed: !given };
+  const scanned = { host: url.hostname.replace(/^www\./, ""), filled: fields, problem, imageNote, guessed: !given, via };
   return formPage(ctx, category, { data: filled, scanned });
 }
 

@@ -121,14 +121,24 @@ test("page titles lose the site's name and decorations", () => {
   assert.equal(cleanTitle("Café &amp; Bar"), "Café & Bar");
 });
 
-test("Google Maps links give a name and a map point", () => {
-  assert.deepEqual(fromGoogleMaps("https://www.google.com/maps/place/Bergbeiz+Laax/@46.8,9.2,17z/data=!3d46.8065!4d9.258"), {
-    name: "Bergbeiz Laax",
-    point: { lat: 46.8065, lon: 9.258 },
+test("Google Maps links give a name, address or map point", () => {
+  const g = fromGoogleMaps;
+  assert.deepEqual(g("https://www.google.com/maps/place/Bergbeiz+Laax/@46.8,9.2,17z/data=!3d46.8065!4d9.258"), {
+    name: "Bergbeiz Laax", address: "", point: { lat: 46.8065, lon: 9.258 },
   });
-  assert.deepEqual(fromGoogleMaps("https://maps.google.ch/?q=47.5546,7.5886"), { name: null, point: { lat: 47.5546, lon: 7.5886 } });
-  assert.equal(fromGoogleMaps("https://www.google.com/search?q=pizza"), null);
-  assert.equal(fromGoogleMaps("https://example.com/maps/place/X/@1,2"), null);
+  assert.deepEqual(g("https://maps.google.ch/?q=47.5546,7.5886"), { name: null, address: "", point: { lat: 47.5546, lon: 7.5886 } });
+  assert.deepEqual(g("https://www.google.com/maps/place/Bergbeiz,+Via+Principala+1,+7032+Laax/data=!4m2"), {
+    name: "Bergbeiz", address: "Via Principala 1, 7032 Laax", point: null,
+  });
+  assert.deepEqual(g("https://www.google.com/maps/search/?api=1&query=Bergbeiz%2C%20Via%20Principala%201%2C%207032%20Laax"), {
+    name: "Bergbeiz", address: "Via Principala 1, 7032 Laax", point: null,
+  });
+  assert.deepEqual(g("https://www.google.ch/search?q=Bergbeiz,+Via+Principala+1,+7032+Laax&kgmid=/g/11x"), {
+    name: "Bergbeiz", address: "Via Principala 1, 7032 Laax", point: null,
+  });
+  assert.equal(g("https://www.google.com/maps/?cid=123")?.name ?? null, null);
+  assert.equal(g("https://www.google.com/webhp"), null);
+  assert.equal(g("https://example.com/maps/place/X/@1,2"), null);
 });
 
 test("pick-list values match ignoring case, accents and plurals", () => {
@@ -137,6 +147,8 @@ test("pick-list values match ignoring case, accents and plurals", () => {
     ids: ["g-crime", "g-drama", "c-cafe"],
     missing: ["Espionage"],
   });
+  const tv = [{ id: "sf", label: "Science fiction" }, { id: "h", label: "Historical" }, { id: "on", label: "Ongoing" }];
+  assert.deepEqual(matchChoices(["Science-Fiction", "History", "Running"], tv).ids, ["sf", "h", "on"]);
 });
 
 test("JSON-LD inside @graph is found; broken JSON-LD is ignored", () => {
@@ -310,4 +322,121 @@ test("scanning is for members, and the add pages offer it", async () => {
   assert.match(form, /Have a link\? Fill this in from it/);
   assert.match(form, /name="category" value="restaurant"/);
   assert.doesNotMatch(await (await call(env, "/items/seed-item-trattoria/edit", { cookie })).text(), /Fill this in from it/);
+});
+
+// ---- TV series via TVmaze ------------------------------------------------------
+
+const SHOW = {
+  id: 42,
+  name: "Slow Shows",
+  premiered: "2022-04-01",
+  status: "Running",
+  genres: ["Drama", "Science-Fiction", "Espionage"],
+  image: { medium: "https://static.tvmaze.example.com/m.jpg", original: "https://static.tvmaze.example.com/o.jpg" },
+  externals: { imdb: "tt5875444" },
+  _embedded: {
+    seasons: [
+      { number: 1, premiereDate: "2022-04-01" },
+      { number: 2, premiereDate: "2022-12-02" },
+      { number: 3, premiereDate: "2023-11-29" },
+      { number: 9, premiereDate: "2099-01-01" },
+      { number: 10, premiereDate: null },
+    ],
+  },
+};
+
+function tvWeb(extra = {}) {
+  const json = (body) => ({ type: "application/json", body: JSON.stringify(body) });
+  return fakeWeb({
+    ...PAGES,
+    // IMDb refuses automatic requests.
+    "https://www.imdb.com/title/tt5875444/": { status: 403, body: "denied" },
+    "https://www.imdb.com/title/tt0111161/": { status: 403, body: "denied" },
+    "https://api.tvmaze.com/lookup/shows?imdb=tt5875444": { status: 301, location: "https://api.tvmaze.com/shows/42" },
+    "https://api.tvmaze.com/lookup/shows?imdb=tt0111161": { status: 404, body: "" },
+    "https://api.tvmaze.com/shows/42": json({ ...SHOW, _embedded: undefined }),
+    "https://api.tvmaze.com/shows/42?embed=seasons": json(SHOW),
+    "https://api.tvmaze.com/search/shows?q=Slow%20Shows": json([{ score: 1, show: { id: 7, name: "Slow Shows Revisited" } }, { score: 0.9, show: { id: 42, name: "Slow Shows", premiered: "2022-04-01" } }]),
+    "https://api.tvmaze.com/search/shows?q=Nothing%20Like%20It": json([{ score: 0.5, show: { id: 9, name: "Nothing Like This" } }]),
+    "https://static.tvmaze.example.com/o.jpg": { status: 404, body: "" },
+    "https://static.tvmaze.example.com/m.jpg": { type: "image/jpeg", bytes: JPEG },
+    // A streaming guide page: a series, with some details missing.
+    "https://www.justwatch.example.com/ch/serie/slow-shows": {
+      body: html(`<meta property="og:title" content="Slow Shows - watch streaming online"><meta property="og:site_name" content="JustWatch">
+        ${ld({ "@type": "TVSeries", name: "Slow Shows", genre: ["Crime"] })}`, '<a href="https://www.imdb.com/title/tt5875444/">IMDb</a>'),
+    },
+    "https://guide.example.com/nothing": { body: html(`${ld({ "@type": "TVSeries", name: "Nothing Like It", datePublished: "2020" })}`) },
+    ...extra,
+  });
+}
+
+test("an IMDb link is filled in from TVmaze", async () => {
+  const env = makeEnv();
+  env.SCAN_FETCH = tvWeb();
+  const cookie = await login(env, "member1@example.com");
+  const page = await (await scan(env, cookie, { url: "https://m.imdb.com/title/tt5875444/?ref_=x" })).text();
+  assert.match(page, /<h1>Add a tv series<\/h1>/);
+  assert.match(page, /with details from <a href="https:\/\/www.tvmaze.com\/" rel="noopener">TVmaze<\/a>/);
+  assert.equal(value(page, "name"), "Slow Shows");
+  assert.equal(value(page, "url"), "https://www.imdb.com/title/tt5875444/", "a tidy IMDb link");
+  assert.equal(value(page, "a:screen.year"), "2022");
+  assert.equal(value(page, "a:tv-series.seasons"), "3", "seasons that have started");
+  assert.match(page, /value="genres-drama" checked/);
+  assert.match(page, /value="genres-science-fiction" checked/);
+  assert.equal(value(page, "suggest:screen.genres"), "Espionage");
+  assert.match(page, /<option value="status-ongoing" selected>Ongoing<\/option>/);
+  assert.ok(value(page, "uploaded_image"), "the poster (the smaller one, as the large one failed)");
+  assert.ok(!env.SCAN_FETCH.calls.some((c) => c.url.includes("imdb.com")), "IMDb itself isn't asked");
+});
+
+test("an IMDb link TVmaze doesn't know explains why nothing was found", async () => {
+  const env = makeEnv();
+  env.SCAN_FETCH = tvWeb();
+  const cookie = await login(env, "member1@example.com");
+  const page = await (await scan(env, cookie, { url: "https://www.imdb.com/title/tt0111161/", category: "tv-series" })).text();
+  assert.match(page, /IMDb doesn&#39;t let other sites read its pages, and TVmaze doesn&#39;t know this one\./);
+  assert.equal(value(page, "url"), "https://www.imdb.com/title/tt0111161/");
+});
+
+test("a streaming guide's gaps are filled from TVmaze, by the IMDb link on the page", async () => {
+  const env = makeEnv();
+  env.SCAN_FETCH = tvWeb();
+  const cookie = await login(env, "member1@example.com");
+  const page = await (await scan(env, cookie, { url: "https://www.justwatch.example.com/ch/serie/slow-shows" })).text();
+  assert.equal(value(page, "name"), "Slow Shows");
+  assert.match(page, /value="genres-crime" checked/, "the page's own genre is kept");
+  assert.doesNotMatch(page, /value="genres-drama" checked/, "TVmaze only fills blanks");
+  assert.equal(value(page, "a:screen.year"), "2022");
+  assert.equal(value(page, "a:tv-series.seasons"), "3");
+  assert.match(page, /TVmaze<\/a>/);
+});
+
+test("without an IMDb id, TVmaze is searched by exact name (and year)", async () => {
+  const env = makeEnv();
+  env.SCAN_FETCH = tvWeb({
+    "https://www.justwatch.example.com/ch/serie/slow-shows": { body: html(ld({ "@type": "TVSeries", name: "Slow Shows" })) },
+  });
+  const cookie = await login(env, "member1@example.com");
+  const page = await (await scan(env, cookie, { url: "https://www.justwatch.example.com/ch/serie/slow-shows" })).text();
+  assert.equal(value(page, "a:tv-series.seasons"), "3", "matched Slow Shows, not Slow Shows Revisited");
+
+  const none = await (await scan(env, cookie, { url: "https://guide.example.com/nothing" })).text();
+  assert.equal(value(none, "name"), "Nothing Like It");
+  assert.equal(value(none, "a:tv-series.seasons"), "", "a near-miss name isn't used");
+  assert.doesNotMatch(none, /TVmaze<\/a>/);
+});
+
+test("a Google Maps search link gives the name, address and pin", async () => {
+  const env = makeEnv();
+  env.SCAN_FETCH = fakeWeb({
+    "https://share.google/xyz": { status: 302, location: "https://www.google.com/search?q=Bergbeiz,+Via+Principala+1,+7032+Laax&kgmid=/g/11x" },
+    "https://www.google.com/search?q=Bergbeiz,+Via+Principala+1,+7032+Laax&kgmid=/g/11x": { status: 302, location: "https://consent.google.com/m?continue=x" },
+    "https://consent.google.com/m?continue=x": { body: html("<title>Before you continue</title>") },
+  });
+  const cookie = await login(env, "member1@example.com");
+  const page = await (await scan(env, cookie, { url: "https://share.google/xyz" })).text();
+  assert.match(page, /<h1>Add a restaurant<\/h1>/);
+  assert.equal(value(page, "name"), "Bergbeiz");
+  assert.equal(value(page, "a:place.location"), "Via Principala 1, 7032 Laax");
+  assert.equal(value(page, "a:place.location:lat"), "46.8065", "pin from OpenStreetMap");
 });

@@ -79,6 +79,8 @@ src/browse.js      trending, most recommended, search and filters
 src/suggestions.js members' pick-list suggestions
 src/people.js      following, comments and save for later
 src/scan.js        filling in the add form from a link (URL scanning)
+src/tvmaze.js      TV series details from TVmaze (for IMDb links and gaps)
+src/lib/fetch.js   fetching members' links safely
 src/routes/        route modules (catalog.js: browsing, items, catalogue admin)
 src/views.js       server-rendered pages (layout, login, profile, admin)
 src/views-catalog.js  pages for categories, items and catalogue admin

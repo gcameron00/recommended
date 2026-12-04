@@ -209,7 +209,8 @@ ${scanForm({ url: scanUrl, error: scanError })}
 // check it.
 function scannedNotice(scanned) {
   if (!scanned) return "";
-  const what = scanned.filled.length ? `Filled in from ${e(scanned.host)}: ${scanned.filled.map(e).join(", ")}.` : `Nothing could be filled in from ${e(scanned.host)}.`;
+  const source = scanned.via === "TVmaze" ? `${e(scanned.host)}, with details from <a href="https://www.tvmaze.com/" rel="noopener">TVmaze</a>` : e(scanned.host);
+  const what = scanned.filled.length ? `Filled in from ${source}: ${scanned.filled.map(e).join(", ")}.` : `Nothing could be filled in from ${source}.`;
   return `<div class="notice scan-notice">
   <p>${scanned.problem ? `We couldn't read that page: ${e(scanned.problem)} ` : ""}${what}</p>
   ${scanned.imageNote ? `<p>${e(scanned.imageNote)}</p>` : ""}
