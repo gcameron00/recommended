@@ -13,6 +13,7 @@ import * as lists from "../browse.js";
 import { categoryPage } from "../views-browse.js";
 import * as sugg from "../suggestions.js";
 import * as people from "../people.js";
+import * as scanner from "../scan.js";
 import { followingScope } from "./home.js";
 
 const ADMIN = { auth: true, admin: true };
@@ -26,6 +27,7 @@ export const catalogRoutes = [
   ["GET", "/items/new", chooseCategory, { auth: true }],
   ["GET", "/items/new/:category", newItemForm, { auth: true }],
   ["POST", "/items/new/:category", createItem, { auth: true }],
+  ["POST", "/items/scan", scanLink, { auth: true }],
   ["GET", "/items/:id", showItem],
   ["POST", "/items/:id/recommend", recommendItem, { auth: true }],
   ["POST", "/items/:id/withdraw", withdrawItem, { auth: true }],
@@ -150,11 +152,18 @@ async function createItem(ctx) {
   }
   const limit = await recs.postingLimitMessage(env, ctx.member);
   if (limit) return formPage(ctx, category, { data, errors: { limit } });
-  // An image chosen before the "is it one of these?" page comes back as
-  // uploaded_image; otherwise a file may have been chosen now.
-  const carried = await ownUnusedImage(env, ctx.member, data.get("uploaded_image"));
-  const upload = carried ? { image: carried } : await uploadFrom(ctx, data);
-  if (upload?.error) return formPage(ctx, category, { data, errors: { image: upload.error } });
+  // An image already stored for this form (taken from a scanned page, or
+  // chosen before the "is it one of these?" page) comes back as
+  // uploaded_image. A file chosen now replaces it; the member can also
+  // decline it.
+  const chosen = await uploadFrom(ctx, data);
+  if (chosen?.error) return formPage(ctx, category, { data, errors: { image: chosen.error } });
+  let carried = await ownUnusedImage(env, ctx.member, data.get("uploaded_image"));
+  if (carried && (chosen || data.get("drop_uploaded_image") === "1")) {
+    await images.remove(env, carried.id);
+    carried = null;
+  }
+  const upload = chosen ?? (carried ? { image: carried } : null);
   await catalog.fillDerived(env, category, checked.values);
 
   // Is it already on the site? Ask before adding a duplicate, unless the
@@ -177,13 +186,63 @@ async function createItem(ctx) {
   return redirect(`/items/${id}${suggested.length ? "?suggested=1" : ""}`);
 }
 
-// The add or edit form, with the item's current image. Status 400 when
-// there are errors to show.
-async function formPage(ctx, category, { item = null, data = null, errors = {} }) {
-  const image = await images.loadImage(ctx.env, item?.image_id);
+// The add or edit form, with the item's current image (or, when adding, an
+// image already stored for the form). Status 400 when there are errors to
+// show. `scanned` describes a link the form was filled in from.
+async function formPage(ctx, category, { item = null, data = null, errors = {}, scanned = null }) {
+  const image = item
+    ? await images.loadImage(ctx.env, item.image_id)
+    : await ownUnusedImage(ctx.env, ctx.member, data?.get("uploaded_image"));
   const title = item ? `Edit ${item.name}` : `Add a ${category.name.toLowerCase()}`;
-  const body = v.itemFormPage({ category, item, data, errors, image, viewer: ctx.member });
+  const body = v.itemFormPage({ category, item, data, errors, image, viewer: ctx.member, scanned });
   return page(ctx, title, body, Object.keys(errors).length ? 400 : 200, {}, mapHead(category));
+}
+
+// ---- Filling in the form from a link ---------------------------------------
+
+// A member pastes a link: the site reads the page and shows the add form
+// filled in, for the member to check. With no category given, the page's
+// own details suggest one; if they don't, the member picks.
+async function scanLink(ctx) {
+  const { env } = ctx;
+  const data = await form(ctx.request);
+  const categories = await catalog.listCategories(env.DB);
+  const given = data.category ? await catalog.loadCategory(env.DB, data.category) : null;
+  if (data.category && (!given || given.archived_at)) return notFound(ctx, "category");
+
+  const url = scanner.fetchableUrl(data.url);
+  if (!url) {
+    const error = "Enter a web address starting with https://";
+    if (given) return formPage(ctx, given, { errors: { scan: error } });
+    return page(ctx, "Add something", v.chooseCategoryPage({ categories, scanError: error, scanUrl: data.url }), 400);
+  }
+
+  const { found, problem, via } = await scanner.scan(env, url, { categoryId: given?.id ?? null });
+  let category = given;
+  if (!category) {
+    const loaded = (await Promise.all(categories.map((c) => catalog.loadCategory(env.DB, c.id)))).filter(Boolean);
+    category = scanner.guessCategory(found, loaded);
+  }
+  if (!category) {
+    return page(ctx, "Add something", v.chooseCategoryPage({ categories, scanned: { url: url.toString(), name: found.name, problem } }));
+  }
+
+  const { data: filled, filled: fields } = scanner.toForm(category, found);
+  // The page's image goes through the same checks as an upload. If it's
+  // refused or can't be fetched, the member can still add their own.
+  let imageNote = null;
+  if (found.image) {
+    const file = (await scanner.fetchImage(env, found.image)) ?? (found.imageFallback ? await scanner.fetchImage(env, found.imageFallback) : null);
+    const stored = file ? await images.upload(env, ctx.member, file) : null;
+    if (stored?.image) {
+      filled.set("uploaded_image", stored.image.id);
+      fields.push("Image");
+    } else {
+      imageNote = "The page's image couldn't be used. You can add your own.";
+    }
+  }
+  const scanned = { host: url.hostname.replace(/^www\./, ""), filled: fields, problem, imageNote, guessed: !given, via };
+  return formPage(ctx, category, { data: filled, scanned });
 }
 
 // The uploaded image in the form, checked and stored: null if none was

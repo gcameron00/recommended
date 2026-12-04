@@ -168,9 +168,54 @@ ${member ? `<p><a class="button" href="/items/new/${e(category.id)}">Add a ${e(c
 ${list ? `<ul class="list">${list}</ul>` : '<p class="muted">Nothing here yet.</p>'}`;
 }
 
-export function chooseCategoryPage({ categories }) {
+// "Fill in from a link": a member pastes a link and gets the add form filled
+// in from the page. On a category's form it keeps that category.
+function scanForm({ category = null, url = "", error = null, compact = false }) {
+  return `<form method="post" action="/items/scan" class="scan-form${compact ? " compact" : ""}">
+  ${category ? `<input type="hidden" name="category" value="${e(category.id)}">` : ""}
+  <label for="scan-url"><span class="label-text">${compact ? "Have a link? Fill this in from it" : "Start from a link"}</span>
+    <span class="muted small">A web page about it: its website, Google Maps, IMDb or a streaming service. You check everything before it's added.</span></label>
+  <div class="row-form">
+    <input id="scan-url" type="url" name="url" value="${e(url)}" maxlength="500" placeholder="https://" required>
+    <button${compact ? ' class="secondary"' : ""}>Fill in</button>
+  </div>
+  ${error ? `<p class="field-error">${e(error)}</p>` : ""}
+</form>`;
+}
+
+export function chooseCategoryPage({ categories, scanned = null, scanError = null, scanUrl = "" }) {
+  if (scanned) {
+    // The link was read but didn't say what kind of thing it is: each
+    // choice scans it again for that category.
+    const buttons = categories
+      .map(
+        (c) => `<li><form method="post" action="/items/scan"><input type="hidden" name="url" value="${e(scanned.url)}">
+  <input type="hidden" name="category" value="${e(c.id)}"><button class="secondary">${e(c.name)}</button></form></li>`,
+      )
+      .join("");
+    return `<h1>Add something</h1>
+${scanned.problem ? notice(`We couldn't read that page: ${scanned.problem} You can still fill in the details yourself.`) : ""}
+<p>${scanned.name ? `Found <strong>${e(scanned.name)}</strong>. ` : ""}What kind of thing is it?</p>
+<ul class="cards choose-scan">${buttons}</ul>
+<p class="muted small"><a href="/items/new">Start again</a></p>`;
+  }
   const links = categories.map((c) => `<li><a href="/items/new/${e(c.id)}">${e(c.name)}</a></li>`).join("");
-  return `<h1>Add something</h1><p>What kind of thing is it?</p><ul class="cards">${links}</ul>`;
+  return `<h1>Add something</h1>
+${scanForm({ url: scanUrl, error: scanError })}
+<p>Or fill it in yourself. What kind of thing is it?</p><ul class="cards">${links}</ul>`;
+}
+
+// Above a form filled in from a link: what was filled in, and a reminder to
+// check it.
+function scannedNotice(scanned) {
+  if (!scanned) return "";
+  const source = scanned.via === "TVmaze" ? `${e(scanned.host)}, with details from <a href="https://www.tvmaze.com/" rel="noopener">TVmaze</a>` : e(scanned.host);
+  const what = scanned.filled.length ? `Filled in from ${source}: ${scanned.filled.map(e).join(", ")}.` : `Nothing could be filled in from ${source}.`;
+  return `<div class="notice scan-notice">
+  <p>${scanned.problem ? `We couldn't read that page: ${e(scanned.problem)} ` : ""}${what}</p>
+  ${scanned.imageNote ? `<p>${e(scanned.imageNote)}</p>` : ""}
+  <p><strong>Check everything before adding it</strong>${scanned.guessed ? ", including that it's the right kind of thing" : ""}. Pages are often out of date or wrong.</p>
+</div>`;
 }
 
 // Added to <head> on pages with a map. The map script is deferred and
@@ -241,7 +286,7 @@ function field(attribute, value, error, choices = []) {
   return `<label for="${id}">${label}${help}${input}${err}</label>`;
 }
 
-export function itemFormPage({ category, item = null, data = null, errors = {}, image = null, viewer = null }) {
+export function itemFormPage({ category, item = null, data = null, errors = {}, image = null, viewer = null, scanned = null }) {
   const valueOf = (a) => (data ? (a.type === "choice" && a.multiple ? data.getAll(fieldName(a)) : data.get(fieldName(a))) : formValue(a, item?.values?.[a.id]));
   const pointOf = (a) =>
     data ? { lat: data.get(`${fieldName(a)}:lat`) ?? "", lon: data.get(`${fieldName(a)}:lon`) ?? "" } : locationPoint(item?.values?.[a.id]);
@@ -258,13 +303,20 @@ export function itemFormPage({ category, item = null, data = null, errors = {}, 
   const action = item ? `/items/${item.id}/edit` : `/items/new/${category.id}`;
   return `<p class="muted small"><a href="/categories/${e(category.id)}">${e(category.name)}</a> ›</p>
 <h1>${item ? `Edit ${e(item.name)}` : `Add a ${e(category.name.toLowerCase())}`}</h1>
-${Object.keys(errors).length ? notice("Some details need fixing: see below.", "error") : ""}
+${item || scanned ? "" : scanForm({ category, compact: true, error: errors.scan })}
+${scannedNotice(scanned)}
+${Object.keys(errors).some((k) => k !== "scan") ? notice("Some details need fixing: see below.", "error") : ""}
 <form method="post" action="${e(action)}" class="stack" enctype="multipart/form-data">
   <label for="f-name">Name<input id="f-name" name="name" value="${e(name)}" maxlength="120" required${item ? "" : " data-similar-name"}>${errors.name ? `<span class="field-error">${e(errors.name)}</span>` : ""}</label>
   ${item ? "" : `<div class="similar-hint" data-similar data-category="${e(category.id)}" role="status" hidden></div>`}
   <label for="f-url"><span class="label-text">Link <span class="muted">(optional)</span></span><span class="muted small">The best page about it</span><input id="f-url" type="url" name="url" value="${e(url)}" maxlength="500">${errors.url ? `<span class="field-error">${e(errors.url)}</span>` : ""}</label>
   ${fields}
-  ${imageField({ current: image, viewer, alt: item?.name ?? "", error: errors.image })}
+  ${
+    item
+      ? imageField({ current: image, viewer, alt: item.name, error: errors.image })
+      : (image ? `<input type="hidden" name="uploaded_image" value="${e(image.id)}">` : "") +
+        imageField({ current: image, viewer, alt: name ?? "", error: errors.image, removeName: "drop_uploaded_image", removeLabel: "Don't use this image" })
+  }
   ${
     item
       ? ""
