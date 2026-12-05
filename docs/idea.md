@@ -177,7 +177,7 @@ When a visitor comes to the site it displays the most recommended and trending i
 
 Visitors may search by name, and filter a category by its searchable attributes (for example cuisine and town for restaurants, or genre and year for TV series), sorting by most recommended, trending, newest or name.
 
-Members may flag an item, recommendation or comment for moderation, selecting from a list of reasons (see Moderation).
+Members may flag (report) an item, recommendation or comment for moderation, selecting from a list of reasons and optionally adding details (see Moderation). They can't report their own content, and the author isn't told who reported it.
 
 ## Moderation
 
@@ -195,7 +195,7 @@ Moderators can:
 - edit items, move them to another category, and merge duplicates;
 - hide content pending review, or remove it;
 - warn a member, or suspend them for a time;
-- dismiss a flag, but only with a written justification.
+- resolve a flag once they've dealt with it, or dismiss it, but only with a written justification.
 
 A moderator's suspension is limited in time: up to a maximum length that administrators set. An administrator can confirm it, which lifts that limit, or suspend a member directly for any length.
 

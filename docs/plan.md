@@ -151,17 +151,25 @@ when its steps are merged and the docs reflect it.
 
 ### Phase 6: Moderation
 
-- [ ] Flag items, recommendations and comments, with the reasons from
-      `idea.md`
-- [ ] Assign moderators to categories
+In four parts, one PR each:
+
+1. Flags and the audit log
+2. Moderator assignments and the administrators' catch-all
+3. Actions on content: hide, remove, move, merge
+4. Actions on members: warn and suspend, and telling members
+
+- [x] Flag items, recommendations and comments, with the reasons from
+      `idea.md` (part 1)
+- [ ] Assign moderators to categories (part 2)
 - [ ] Moderator actions: edit, move, merge, hide, remove, warn, suspend
       (time-limited; administrators confirm or suspend for longer), dismiss
-      with justification
+      with justification (part 1: dismiss with justification, and resolve)
 - [ ] Administrators cover the gaps: all open flags, flags no moderator can
-      handle, and a warning for categories with no moderator
-- [ ] Audit log of all moderator actions, visible to administrators
+      handle, and a warning for categories with no moderator (part 2)
+- [x] Audit log of all moderator actions, visible to administrators (part 1;
+      each later part adds its actions to it)
 - [ ] Tell members about actions on their content (settle the edge cases open
-      in `idea.md`)
+      in `idea.md`) (part 4)
 
 ### Phase 7: Privacy and launch
 
@@ -251,3 +259,6 @@ Roughly in this order, each re-planned here when it starts:
 | URL scanning, part 2 (AI) | Phase 5 | When a page leaves gaps (it doesn't say what it is, its name comes only from the title, or a key field is blank: address, cuisine or hours for places; year or genres for films and series), Workers AI reads the page's visible text (up to 8,000 characters, scripts and menus removed) and answers in a fixed JSON shape. Model: **Llama 3.3 70B** (`@cf/meta/llama-3.3-70b-instruct-fp8-fast`), zero data retention; only the public page's text is sent, never anything about the member. About 1,000–3,000 tokens a scan, roughly $0.001, within the free daily allowance at this site's size. AI only fills blanks and never overrides the page's own structured data or TVmaze; a fuller name replaces a title-only one ("Brasserie" → "Brasserie Les Trois Rois"). Its answer is checked (known category, four-digit year, http(s) links, short strings). It suggests the category after schema.org and Open Graph types. The form lists the fields AI filled, to check especially. If AI fails or isn't available, the scan carries on without it. A page with no `og:image` uses its first large `<img>` (not logos, icons or SVGs). Logged per scan: whether AI was used, and which fields it filled. |
 | Administrators and moderation | Phase 6 | Administrators are moderators everywhere: they can do anything a moderator can, in any category or region, with the same audit log. They cover the gaps: flags in categories or regions with no moderator, content outside any category (profile photos, members themselves), and content by the moderator who would review it (no one acts on a flag about their own content). The admin pages list open flags no moderator can handle and warn about categories with no moderator. A flag follows its content when an item is moved or merged. No separate super-moderator role. |
 | Suspensions | Phase 6 | A moderator's suspension is time-limited, up to a maximum administrators set (a site setting, like the new-member period). An administrator can confirm a moderator's suspension, which lifts the limit, or suspend directly for any length. |
+| Moderator suspension limit | Phase 6 | Moderators can suspend for at most **7 days** by default (the administrators' setting comes with part 4). |
+| Flags (reporting) | Phase 6, part 1 | Members report an item, a recommendation or a comment from a "Report" link, choosing a reason (for recommendations and comments, "expired or closed" isn't offered) and optionally adding details (up to 500 characters). Not their own content; one open report per member per piece of content (reporting again just says it's already reported); at most 20 reports a member a day. The author isn't told who reported it. Staff see open reports at `/review/flags`, one card per piece of content with every report on it, beside the image queue. **Resolve** (dealt with, optional note) or **Dismiss** (no action needed, a written justification is required) closes every open report on that content at once. Reports about a staff member's own content are hidden from them and they can't close them. A report on content that has since been deleted or withdrawn says so and can still be closed. |
+| Audit log | Phase 6, part 1 | One table (`moderation_log`), rows only ever added: who, what, on which content or member, the note given, and details (for example how many reports, or a role's old and new values). Logged in the same database batch as the action. Part 1 logs closing reports, approving and rejecting images, and role changes. Administrators read it at `/admin/log`, newest first, 100 at a time. |

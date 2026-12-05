@@ -292,7 +292,7 @@ test("only moderators and administrators see and act on the review queue", async
   assert.equal((await itemImage(env, id)).status, "pending");
 
   const nav = await (await call(env, "/me", { cookie: robin })).text();
-  assert.doesNotMatch(nav, /href="\/review\/images"/);
+  assert.doesNotMatch(nav, /href="\/review\/flags"/);
   const mo = await login(env, "moderator@example.com");
-  assert.match(await (await call(env, "/me", { cookie: mo })).text(), /href="\/review\/images"/);
+  assert.match(await (await call(env, "/me", { cookie: mo })).text(), /href="\/review\/flags"/);
 });

@@ -21,6 +21,8 @@ import { imageRoutes } from "./routes/images.js";
 import { memberRoutes } from "./routes/members.js";
 import { homeRoutes } from "./routes/home.js";
 import { loadImage } from "./images.js";
+import { logStatement } from "./moderation.js";
+import { moderationRoutes } from "./routes/moderation.js";
 
 const INVITE_DAYS = 14;
 const ROLES = ["member", "moderator", "admin"];
@@ -81,6 +83,7 @@ const ROUTES = [
   ...imageRoutes,
   ...memberRoutes,
   ...homeRoutes,
+  ...moderationRoutes,
 ];
 
 function matchRoute(method, path) {
@@ -337,7 +340,13 @@ async function changeRole(ctx) {
   if (!ROLES.includes(role) || ctx.params.id === ctx.member.id) {
     return page(ctx, "Members", views.membersPage({ members: await listMembers(ctx.env), me: ctx.member, error: "That role change isn't allowed." }), 400);
   }
-  await ctx.env.DB.prepare("UPDATE members SET role = ? WHERE id = ?").bind(role, ctx.params.id).run();
+  const target = await ctx.env.DB.prepare("SELECT role FROM members WHERE id = ?").bind(ctx.params.id).first();
+  if (!target) return redirect("/admin/members");
+  if (target.role === role) return redirect("/admin/members");
+  await ctx.env.DB.batch([
+    ctx.env.DB.prepare("UPDATE members SET role = ? WHERE id = ?").bind(role, ctx.params.id),
+    logStatement(ctx.env, ctx.member, { action: "role_changed", targetType: "member", targetId: ctx.params.id, memberId: ctx.params.id, details: { from: target.role, to: role } }),
+  ]);
   return redirect("/admin/members");
 }
 

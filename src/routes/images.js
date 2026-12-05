@@ -4,6 +4,7 @@ import { redirect } from "../lib/http.js";
 import { page, notFound } from "../app.js";
 import { currentMember } from "../auth.js";
 import * as images from "../images.js";
+import { openCount } from "../moderation.js";
 import * as v from "../views-images.js";
 import { profilePage } from "../views.js";
 
@@ -80,7 +81,7 @@ async function removePhoto(ctx) {
 
 async function reviewQueue(ctx) {
   const done = ctx.url.searchParams.get("done");
-  return page(ctx, "Images to review", v.reviewPage({ pending: await images.pending(ctx.env), done }));
+  return page(ctx, "Images to review", v.reviewPage({ pending: await images.pending(ctx.env), done, flagCount: await openCount(ctx.env, ctx.member) }));
 }
 
 async function decide(ctx, approve) {
