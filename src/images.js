@@ -10,6 +10,7 @@
 // then the file is stored in R2 and recorded in the images table.
 
 import { newId } from "./lib/crypto.js";
+import { logStatement } from "./moderation.js";
 import { nowIso } from "./lib/http.js";
 
 export const MAX_BYTES = 4 * 1024 * 1024; // Clef-flash accepts up to 4 MiB
@@ -280,21 +281,32 @@ export async function pending(env) {
 export async function review(env, imageId, reviewer, approve) {
   const image = await env.DB.prepare("SELECT * FROM images WHERE id = ? AND status = 'pending'").bind(imageId).first();
   if (!image) return false;
+  const now = nowIso();
+  const log = logStatement(env, reviewer, {
+    action: approve ? "image_approved" : "image_rejected",
+    targetType: "image",
+    targetId: imageId,
+    itemId: (await env.DB.prepare("SELECT id FROM items WHERE image_id = ?").bind(imageId).first())?.id ?? null,
+    memberId: image.uploaded_by,
+    at: now,
+  });
   if (approve) {
-    await env.DB.prepare("UPDATE images SET status = 'approved', reviewed_by = ?, reviewed_at = ? WHERE id = ?")
-      .bind(reviewer.id, nowIso(), imageId)
-      .run();
+    await env.DB.batch([
+      env.DB.prepare("UPDATE images SET status = 'approved', reviewed_by = ?, reviewed_at = ? WHERE id = ?").bind(reviewer.id, now, imageId),
+      log,
+    ]);
     return true;
   }
   if (image.r2_key) await env.IMAGES.delete(image.r2_key);
   await env.DB.batch([
     env.DB.prepare("UPDATE images SET status = 'rejected', reason = 'moderator', r2_key = NULL, reviewed_by = ?, reviewed_at = ? WHERE id = ?").bind(
       reviewer.id,
-      nowIso(),
+      now,
       imageId,
     ),
     env.DB.prepare("UPDATE items SET image_id = NULL WHERE image_id = ?").bind(imageId),
     env.DB.prepare("UPDATE members SET photo_id = NULL WHERE photo_id = ?").bind(imageId),
+    log,
   ]);
   return true;
 }

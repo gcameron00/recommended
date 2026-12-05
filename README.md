@@ -41,7 +41,10 @@ things with notes, see what's trending and most recommended, search and
 filter, suggest pick-list values, follow each other (and filter to only
 people they follow), comment on items and save things for later. Phase 5
 (URL scanning) is under way: members can fill in the add form from a link,
-with AI filling gaps from the page's text; tuning for more sites comes next. Visitors still see a holding page at
+with AI filling gaps from the page's text; tuning for more sites comes next.
+Phase 6 (moderation) has started: members report content, moderators and
+administrators resolve or dismiss reports, and every action goes into an audit
+log. Visitors still see a holding page at
 <https://goodshout.club> (a temporary domain; it will move before launch);
 members log in at `/login`. Email is sent with Cloudflare Email Service (see
 the plan's [decisions](docs/plan.md#decisions-made)).

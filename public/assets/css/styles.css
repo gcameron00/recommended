@@ -257,7 +257,8 @@ form.inline {
 
 .tabs {
   display: flex;
-  gap: 1.25rem;
+  flex-wrap: wrap;
+  column-gap: 1.25rem;
   border-bottom: 1px solid var(--color-border);
   margin-bottom: 1rem;
 }
@@ -921,4 +922,38 @@ label.suggest input {
 
 .choose-scan button {
   width: 100%;
+}
+
+/* ---- Moderation ----------------------------------------------------------------- */
+
+a.report-link {
+  color: var(--color-muted, inherit);
+}
+
+.item-actions a.report-link {
+  align-self: center;
+  margin-left: auto;
+}
+
+blockquote.quote {
+  margin: 0.5rem 0;
+  padding: 0.25rem 0.75rem;
+  border-left: 3px solid var(--color-border);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.flag-card > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.flag-reports {
+  margin: 0 0 0.75rem;
+  padding-left: 1.25rem;
+}
+
+.flag-reports .note {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }

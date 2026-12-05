@@ -26,7 +26,7 @@ Later (not in the first version): regional editions, for example a Laax subdomai
 - **Visitors** are users of the site who are either not a member or not logged in.
 - **Members** are a subset of Visitors who have registered on the site. They have more functionality when logged in.
 - **Moderators** are Members who are looking after some aspect of the content of the site.
-- **Administrators** have control over the site, for example creating or approving new categories.
+- **Administrators** have control over the site, for example creating or approving new categories. They can also do everything a moderator can, anywhere on the site, and cover whatever no moderator does (see Moderation).
 
 ## Membership
 
@@ -177,7 +177,7 @@ When a visitor comes to the site it displays the most recommended and trending i
 
 Visitors may search by name, and filter a category by its searchable attributes (for example cuisine and town for restaurants, or genre and year for TV series), sorting by most recommended, trending, newest or name.
 
-Members may flag an item, recommendation or comment for moderation, selecting from a list of reasons (see Moderation).
+Members may flag (report) an item, recommendation or comment for moderation, selecting from a list of reasons and optionally adding details (see Moderation). They can't report their own content, and the author isn't told who reported it.
 
 ## Moderation
 
@@ -195,9 +195,19 @@ Moderators can:
 - edit items, move them to another category, and merge duplicates;
 - hide content pending review, or remove it;
 - warn a member, or suspend them for a time;
-- dismiss a flag, but only with a written justification.
+- resolve a flag once they've dealt with it, or dismiss it, but only with a written justification.
 
-Every moderator action is recorded in an audit log, visible to administrators.
+A moderator's suspension is limited in time: up to a maximum length that administrators set. An administrator can confirm it, which lifts that limit, or suspend a member directly for any length.
+
+Administrators can do everything moderators can, across all categories and regions, so nothing falls through the gaps. In particular they handle:
+
+- flags in a category or region that has no moderator (the admin pages warn about these);
+- flags on content that belongs to no category, such as profile photos;
+- flags on content by a moderator who would otherwise review it: no one acts on a flag about their own content.
+
+A flag belongs to the flagged content, not to a category: if an item is moved or merged, its open flags go with it to the moderators of its new category.
+
+Every moderator and administrator action is recorded in the same audit log, visible to administrators.
 
 In general a member is told when their content is hidden or removed, or when they are warned or suspended, with the reason. There may be edge cases where they are not (to be decided).
 

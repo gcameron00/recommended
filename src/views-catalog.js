@@ -378,7 +378,8 @@ function itemActions({ item, canEdit, viewer, saved }) {
     : saved
       ? `<form method="post" action="/items/${e(item.id)}/unsave" class="inline"><span class="saved-mark">Saved for later</span> <button class="link">Remove</button></form>`
       : `<form method="post" action="/items/${e(item.id)}/save" class="inline"><button class="secondary">Save for later</button></form>`;
-  return edit || save ? `<div class="row-buttons item-actions">${edit}${save}</div>` : "";
+  const report = viewer && viewer.id !== item.created_by ? `<a class="small report-link" href="/items/${e(item.id)}/report">Report</a>` : "";
+  return edit || save || report ? `<div class="row-buttons item-actions">${edit}${save}${report}</div>` : "";
 }
 
 function commentsSection({ item, comments, photos, viewer, commentError, commentDraft }) {
@@ -388,7 +389,9 @@ function commentsSection({ item, comments, photos, viewer, commentError, comment
       const edited = c.updated_at > c.created_at ? ' <span class="muted small">(edited)</span>' : "";
       const own = mine
         ? `<p class="small comment-actions"><a href="/comments/${e(c.id)}/edit">Edit</a> · <form method="post" action="/comments/${e(c.id)}/delete" class="inline"><button class="link">Delete</button></form></p>`
-        : "";
+        : viewer
+          ? `<p class="small comment-actions"><a class="report-link" href="/comments/${e(c.id)}/report">Report</a></p>`
+          : "";
       return `<li class="rec" id="comment-${e(c.id)}">
   ${avatar(photos[c.photo_id], c.display_name)}
   <div><a href="/members/${e(c.member_id)}"><strong>${e(c.display_name)}</strong></a> <span class="muted small nowrap">${e(c.created_at.slice(0, 10))}</span>${edited}
@@ -440,10 +443,10 @@ function recommendationsSection({ item, recommendations, photos, viewer, recErro
   const mine = viewer && recommendations.find((r) => r.member_id === viewer.id);
   const list = recommendations
     .map(
-      (r) => `<li class="rec">
+      (r) => `<li class="rec" id="rec-${e(r.member_id)}">
   ${avatar(photos[r.photo_id], r.display_name)}
   <div><a href="/members/${e(r.member_id)}"><strong>${e(r.display_name)}</strong></a>${followedIds.has(r.member_id) ? ' <span class="badge">following</span>' : ""} <span class="muted small nowrap">${e(r.created_at.slice(0, 10))}</span>
-  ${r.note ? `<p class="note">${e(r.note)}</p>` : ""}</div>
+  ${r.note ? `<p class="note">${e(r.note)}</p>` : ""}${viewer && viewer.id !== r.member_id ? `<p class="small comment-actions"><a class="report-link" href="/items/${e(item.id)}/recommendations/${e(r.member_id)}/report">Report</a></p>` : ""}</div>
 </li>`,
     )
     .join("");

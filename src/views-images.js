@@ -3,6 +3,7 @@
 
 import { escape as e } from "./lib/http.js";
 import { imageUrl, canSee } from "./images.js";
+import { reviewNav } from "./views.js";
 
 const REASONS = {
   new_member: "New member",
@@ -34,7 +35,7 @@ export function imageField({ name = "image", label = "Image", current = null, vi
 </div>`;
 }
 
-export function reviewPage({ pending, done }) {
+export function reviewPage({ pending, done, flagCount = null }) {
   const rows = pending
     .map((img) => {
       const usedOn = img.item_id
@@ -60,7 +61,7 @@ export function reviewPage({ pending, done }) {
 </li>`;
     })
     .join("");
-  return `<h1>Images to review</h1>
+  return `<h1>Review</h1>${reviewNav("/review/images", { flagCount, imageCount: pending.length })}
 ${done ? `<p class="notice">Image ${e(done)}.</p>` : ""}
 <p class="muted">Images from new members, and any the automatic check was unsure about, wait here. Rejecting deletes the image and takes it off the item or profile.</p>
 ${rows ? `<ul class="review-list">${rows}</ul>` : "<p>Nothing waiting. 🎉</p>"}`;

@@ -14,7 +14,7 @@ export function layout({ title, member = null, environment, body, head = "" }) {
         <a href="/items/new">Add</a>
         <a href="/saved">Saved</a>
         <a href="/me" title="${e(member.display_name)}">Profile</a>
-        ${member.role !== "member" ? '<a href="/review/images">Review</a>' : ""}
+        ${member.role !== "member" ? '<a href="/review/flags">Review</a>' : ""}
         ${member.role === "admin" ? '<a href="/admin">Admin</a>' : ""}
         <form method="post" action="/logout" class="inline"><button class="link">Log out</button></form>
       </nav>`
@@ -129,7 +129,14 @@ ${photo ? '<form method="post" action="/me/photo/remove"><button class="link">Re
 export function adminNav(current) {
   const link = (href, label) =>
     `<a href="${href}"${current === href ? ' aria-current="page"' : ""}>${label}</a>`;
-  return `<nav class="tabs">${link("/admin/invites", "Invites")}${link("/admin/members", "Members")}${link("/admin/categories", "Categories")}${link("/admin/suggestions", "Suggestions")}${link("/admin/settings", "Settings")}</nav>`;
+  return `<nav class="tabs">${link("/admin/invites", "Invites")}${link("/admin/members", "Members")}${link("/admin/categories", "Categories")}${link("/admin/suggestions", "Suggestions")}${link("/admin/settings", "Settings")}${link("/admin/log", "Audit log")}</nav>`;
+}
+
+// Tabs across the review pages.
+export function reviewNav(current, { flagCount = null, imageCount = null } = {}) {
+  const link = (href, label, n) =>
+    `<a href="${href}"${current === href ? ' aria-current="page"' : ""}>${label}${n ? ` (${n})` : ""}</a>`;
+  return `<nav class="tabs">${link("/review/flags", "Reports", flagCount)}${link("/review/images", "Images", imageCount)}</nav>`;
 }
 
 export function invitesPage({ invites, newLink, origin }) {

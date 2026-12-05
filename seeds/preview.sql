@@ -70,3 +70,10 @@ INSERT OR IGNORE INTO saves (member_id, item_id, created_at) VALUES
   ('seed-member-1', 'seed-item-stuebli',   '2026-11-27T08:00:00.000Z'),
   ('seed-reviewer', 'seed-item-stuebli',   '2026-11-27T09:00:00.000Z'),
   ('seed-reviewer', 'seed-item-detective', '2026-11-28T09:00:00.000Z');
+
+-- Open reports for the review queue (Phase 6). One is about Mo's own
+-- comment, so Mo doesn't see it but administrators do.
+INSERT OR IGNORE INTO flags (id, target_type, target_id, item_id, author_id, reason, note, flagged_by, created_at) VALUES
+  ('seed-flag-1', 'item',           'seed-item-stuebli',   'seed-item-stuebli',   'seed-admin'    , 'expired', 'I think it closed in November.', 'seed-member-2', '2026-12-01T10:00:00.000Z'),
+  ('seed-flag-2', 'comment',        'seed-comment-3',      'seed-item-detective', 'seed-moderator', 'wrong',     'No date announced yet as far as I know.', 'seed-member-1', '2026-12-02T10:00:00.000Z'),
+  ('seed-flag-3', 'recommendation', 'seed-admin',          'seed-item-trattoria', 'seed-admin',     'spam',      NULL, 'seed-member-2', '2026-12-03T10:00:00.000Z');
