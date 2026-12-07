@@ -46,7 +46,9 @@ every member's own top 5 (entered at `/my-top-5`). Phase 5
 with AI filling gaps from the page's text; tuning for more sites comes next.
 Phase 6 (moderation) has started: members report content, moderators and
 administrators resolve or dismiss reports, and every action goes into an audit
-log. Visitors still see a holding page at
+log. A redesign ("Gallery") is under way, in six parts:
+part 1 gives every page a new layout (a sidebar on computers, a tab bar on
+phones) and new styles in light and dark. Visitors still see a holding page at
 <https://goodshout.club> (a temporary domain; it will move before launch);
 members log in at `/login`. Email is sent with Cloudflare Email Service (see
 the plan's [decisions](docs/plan.md#decisions-made)).
