@@ -59,5 +59,5 @@ async function bestOfYear(ctx) {
   if (!year) return notFound(ctx);
   const categories = await catalog.listCategories(ctx.env.DB);
   const sections = await best.bestOf(ctx.env, categories, year);
-  return page(ctx, `Best of ${year}`, v.bestOfPage({ year, sections }));
+  return page(ctx, `Best of ${year}`, v.bestOfPage({ year, sections, picks: best.PICKS[year] ?? null }));
 }

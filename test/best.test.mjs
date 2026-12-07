@@ -79,3 +79,17 @@ test("Browse links to the page", async () => {
   const year = new Date().getUTCFullYear();
   assert.match(await (await call(env, "/categories")).text(), new RegExp(`href="/best/${year}">Best of ${year}`));
 });
+
+test("2026 shows Kris's TV picks after the TV ranking, linking to Apple TV", async () => {
+  const env = makeEnv();
+  const html = await (await call(env, "/best/2026")).text();
+  const tv = html.indexOf("<h2>TV shows</h2>");
+  const picks = html.indexOf("Kris&#39;s picks");
+  const books = html.indexOf("<h2>Books</h2>");
+  assert.ok(tv < picks && picks < books, "between TV shows and Books");
+  const list = html.slice(picks, books);
+  const names = [...list.matchAll(/rel="noopener noreferrer">([^<]+)</g)].map((m) => m[1]);
+  assert.deepEqual(names, ["For All Mankind", "Paradise", "Chad Powers", "Arcane", "The Pitt"]);
+  assert.equal([...list.matchAll(/href="https:\/\/tv\.apple\.com\/ch\/show\//g)].length, 5);
+  assert.match(list, /On Netflix/);
+});
