@@ -61,7 +61,7 @@ test("best of 2026: top 5 per category by that year's recommendations", async ()
   assert.match(films, /5 recommendations in 2026/);
   assert.match(films, /1 recommendation in 2026/);
 
-  assert.match(section("TV shows"), /The Sample Detective/, "the seeded series, recommended in 2026");
+  assert.doesNotMatch(html, /<h2>TV shows<\/h2>/, "2026's TV ranking is replaced by Kris's picks");
   assert.match(section("Books"), /no Book category yet/);
   assert.match(section("Albums"), /Nothing recommended in 2026 yet/);
 });
@@ -80,13 +80,13 @@ test("Browse links to the page", async () => {
   assert.match(await (await call(env, "/categories")).text(), new RegExp(`href="/best/${year}">Best of ${year}`));
 });
 
-test("2026 shows Kris's TV picks after the TV ranking, linking to Apple TV", async () => {
+test("2026 starts with Kris's TV picks instead of the TV ranking, linking to Apple TV", async () => {
   const env = makeEnv();
   const html = await (await call(env, "/best/2026")).text();
-  const tv = html.indexOf("<h2>TV shows</h2>");
   const picks = html.indexOf("Kris&#39;s picks");
   const books = html.indexOf("<h2>Books</h2>");
-  assert.ok(tv < picks && picks < books, "between TV shows and Books");
+  assert.ok(picks > -1 && picks < books, "first, before Books");
+  assert.doesNotMatch(html, /The Sample Detective/);
   const list = html.slice(picks, books);
   const names = [...list.matchAll(/rel="noopener noreferrer">([^<]+)</g)].map((m) => m[1]);
   assert.deepEqual(names, ["For All Mankind", "Paradise", "Chad Powers", "Arcane", "The Pitt"]);

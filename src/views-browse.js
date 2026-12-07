@@ -144,6 +144,11 @@ function picksSection(picks) {
 
 // "Best of <year>": four sections, each a numbered top 5.
 export function bestOfPage({ year, sections, picks = null }) {
+  // The ranked sections, by name ("books, films and albums"), unless a
+  // hand-picked list replaces one.
+  const ranked = sections.filter((s) => !picks?.[s.title]?.replaces).map((s) => s.title.toLowerCase());
+  const names = ranked.length > 1 ? `${ranked.slice(0, -1).join(", ")} and ${ranked.at(-1)}` : ranked[0];
+  const intro = `The top 5 ${names}, by how many members recommended them during ${year}${picks ? ", plus Kris's own picks" : ""}.`;
   const body = sections
     .map((s) => {
       let content;
@@ -162,11 +167,14 @@ export function bestOfPage({ year, sections, picks = null }) {
       }
       const more = s.category && s.items.length ? `<p class="small"><a href="/categories/${e(s.category.id)}">See all in ${e(s.category.name)}</a></p>` : "";
       const section = `<section><h2>${e(s.title)}</h2>${content}${more}</section>`;
-      // Hand-picked lists go straight after the members' ranking.
-      return picks?.[s.title] ? `${section}\n${picksSection(picks[s.title])}` : section;
+      // Hand-picked lists go straight after the members' ranking, or
+      // replace it.
+      const pick = picks?.[s.title];
+      if (!pick) return section;
+      return pick.replaces ? picksSection(pick) : `${section}\n${picksSection(pick)}`;
     })
     .join("\n");
   return `<h1>Best of ${year}</h1>
-<p class="muted">The top 5 in each category, by how many members recommended them during ${year}.</p>
+<p class="muted">${intro}</p>
 ${body}`;
 }

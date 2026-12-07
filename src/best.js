@@ -16,7 +16,8 @@ export const SECTIONS = [
 export const TOP = 5;
 
 // Hand-picked lists for a year's page, each shown straight after the
-// members' ranking of the same section (docs/plan.md, decisions). TV shows
+// members' ranking of the same section, or instead of it with
+// `replaces: true` (docs/plan.md, decisions). TV shows
 // link to their Apple TV page, books to Apple Books; `where` says where to
 // watch or what it is.
 export const PICKS = {
@@ -24,6 +25,7 @@ export const PICKS = {
     "TV shows": {
       title: "Kris's picks: TV shows you might have missed",
       link: "Apple TV info",
+      replaces: true,
       items: [
         { name: "For All Mankind", where: "On Apple TV", url: "https://tv.apple.com/ch/show/for-all-mankind/umc.cmc.6wsi780sz5tdbqcf11k76mkp7?l=en" },
         { name: "Paradise", where: "On Disney+", url: "https://tv.apple.com/ch/show/paradise/umc.cmc.2f1ozz2p7dwzgj0iikdd4yo70?l=en" },
