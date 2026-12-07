@@ -48,7 +48,10 @@ Phase 6 (moderation) has started: members report content, moderators and
 administrators resolve or dismiss reports, and every action goes into an audit
 log. A redesign ("Gallery") is under way, in six parts:
 part 1 gives every page a new layout (a sidebar on computers, a tab bar on
-phones) and new styles in light and dark. Visitors still see a holding page at
+phones) and new styles in light and dark; part 2 brings picture cards with
+recommenders' faces, a home page of shelves (trending, people you follow,
+"Around …" your town), category counts in the sidebar, and dates like "3 days
+ago". Visitors still see a holding page at
 <https://goodshout.club> (a temporary domain; it will move before launch);
 members log in at `/login`. Email is sent with Cloudflare Email Service (see
 the plan's [decisions](docs/plan.md#decisions-made)).

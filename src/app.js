@@ -2,9 +2,12 @@
 
 import { html } from "./lib/http.js";
 import { layout, messagePage } from "./views.js";
+import { listCategories } from "./catalog.js";
 
-export function page(ctx, title, body, status = 200, headers = {}, head = "") {
-  return html(layout({ title, member: ctx.member, environment: ctx.env.ENVIRONMENT, body, head, path: ctx.url?.pathname ?? "/" }), { status, headers });
+// The sidebar lists the categories, with how many things each has.
+export async function page(ctx, title, body, status = 200, headers = {}, head = "") {
+  const categories = await listCategories(ctx.env.DB).catch(() => []);
+  return html(layout({ title, member: ctx.member, environment: ctx.env.ENVIRONMENT, body, head, path: ctx.url?.pathname ?? "/", categories }), { status, headers });
 }
 
 export function notFound(ctx, what = "page") {

@@ -31,6 +31,7 @@ INSERT OR IGNORE INTO item_values (item_id, attribute_id, value) VALUES
   ('seed-item-trattoria', 'restaurant.dietary', '["dietary-vegetarian"]'),
   ('seed-item-trattoria', 'restaurant.booking', '1'),
   ('seed-item-stuebli',   'place.location', '{"address":"Beispielweg 2, 7032 Laax"}'),
+  ('seed-item-stuebli',   'place.town', 'Laax'),
   ('seed-item-stuebli',   'restaurant.cuisine', '["cuisine-swiss"]'),
   ('seed-item-stuebli',   'restaurant.booking', '0'),
   ('seed-item-detective', 'screen.year', '2024'),

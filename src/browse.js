@@ -13,18 +13,27 @@ export const TRENDING_DAYS = 28;
 // trending score, image and town (if it has one). ?1 is now. With
 // `following`, ?2 is a member id and only recommendations from the people
 // that member follows count, so items nobody they follow recommends drop out.
+// An item's picture, for lists: only approved ones (a pending picture shows
+// on the item's own page to its uploader and moderators, not in lists).
+export const IMAGE_TYPE = `(SELECT im.content_type FROM images im
+            WHERE im.id = i.image_id AND im.status = 'approved' AND im.r2_key IS NOT NULL)`;
+export const TOWN = `(SELECT v.value FROM item_values v JOIN attributes a ON a.id = v.attribute_id
+           WHERE v.item_id = i.id AND a.derived = 1 AND a.id LIKE '%.town' LIMIT 1)`;
+
 const FOLLOWED = "AND r.member_id IN (SELECT followed_id FROM follows WHERE follower_id = ?2)";
 
 function select(following) {
   const scope = following ? FOLLOWED : "";
   return `
   SELECT i.id, i.name, i.category_id, i.created_at, i.image_id, c.name AS category_name,
+         ${IMAGE_TYPE} AS image_type,
+         (SELECT r.note FROM recommendations r WHERE r.item_id = i.id AND r.note IS NOT NULL ${scope}
+           ORDER BY r.created_at DESC LIMIT 1) AS top_note,
          (SELECT count(*) FROM recommendations r WHERE r.item_id = i.id ${scope}) AS rec_count,
          (SELECT COALESCE(sum((${TRENDING_DAYS}.0 - (julianday(?1) - julianday(r.created_at))) / ${TRENDING_DAYS}.0), 0)
             FROM recommendations r
            WHERE r.item_id = i.id AND julianday(?1) - julianday(r.created_at) < ${TRENDING_DAYS} ${scope}) AS trend,
-         (SELECT v.value FROM item_values v JOIN attributes a ON a.id = v.attribute_id
-           WHERE v.item_id = i.id AND a.derived = 1 AND a.id LIKE '%.town' LIMIT 1) AS town
+         ${TOWN} AS town
     FROM items i JOIN categories c ON c.id = i.category_id
    WHERE c.archived_at IS NULL${following ? ` AND EXISTS (SELECT 1 FROM recommendations r WHERE r.item_id = i.id ${scope})` : ""}`;
 }
@@ -37,12 +46,13 @@ const ORDER = {
 };
 export const SORTS = { recommended: "Most recommended", trending: "Trending", newest: "Newest", name: "Name" };
 
-// A ranked list. `following` is the id of a member whose followed people
+// A ranked list. `where` narrows it (its binds are ?4 on).
+// `following` is the id of a member whose followed people
 // alone count (the "only people I follow" filter), or null for everyone.
-async function ranked(env, order, limit, following) {
+async function ranked(env, order, limit, following, where = "", extra = []) {
   const binds = [nowIso(), following ?? ""];
-  const { results } = await env.DB.prepare(`${select(following)} ORDER BY ${order} LIMIT ?3`)
-    .bind(...binds, limit)
+  const { results } = await env.DB.prepare(`${select(following)} ${where} ORDER BY ${order} LIMIT ?3`)
+    .bind(...binds, limit, ...extra)
     .all();
   return results;
 }
@@ -57,6 +67,29 @@ export async function mostRecommended(env, { limit = 10, following = null } = {}
 
 export async function newest(env, { limit = 10, following = null } = {}) {
   return ranked(env, ORDER.newest, limit, following);
+}
+
+// The town a member recommends most things in (the "Around …" shelf), or
+// null if they haven't recommended anything with a town.
+export async function favouriteTown(env, memberId) {
+  const row = await env.DB.prepare(
+    `SELECT v.value AS town, count(*) AS n
+       FROM recommendations r
+       JOIN item_values v ON v.item_id = r.item_id
+       JOIN attributes a ON a.id = v.attribute_id AND a.derived = 1 AND a.id LIKE '%.town'
+      WHERE r.member_id = ?
+      GROUP BY v.value ORDER BY n DESC, max(r.created_at) DESC LIMIT 1`,
+  )
+    .bind(memberId)
+    .first();
+  return row?.town ?? null;
+}
+
+// The most recommended things in a town.
+export async function inTown(env, town, { limit = 10, following = null } = {}) {
+  const where = `AND EXISTS (SELECT 1 FROM item_values v JOIN attributes a ON a.id = v.attribute_id
+                  WHERE v.item_id = i.id AND a.derived = 1 AND a.id LIKE '%.town' AND v.value = ?4)`;
+  return (await ranked(env, ORDER.recommended, limit, following, where, [town])).filter((r) => r.rec_count > 0);
 }
 
 // ---- Filters -----------------------------------------------------------------

@@ -5,6 +5,7 @@ import { nowIso } from "./lib/http.js";
 import { newId } from "./lib/crypto.js";
 import { isActive } from "./auth.js";
 import { postingLimitMessage } from "./recommendations.js";
+import { approvedPhotos, imageUrl } from "./images.js";
 
 // ---- Following ----------------------------------------------------------------
 
@@ -46,7 +47,10 @@ export async function following(env, memberId) {
 export async function followingFeed(env, memberId, limit = 10) {
   const { results } = await env.DB.prepare(
     `SELECT r.item_id, r.member_id, r.note, r.created_at, m.display_name, m.photo_id,
-            i.name AS item_name, c.name AS category_name
+            i.name AS item_name, i.category_id, c.name AS category_name,
+            (SELECT im.content_type FROM images im
+              WHERE im.id = i.image_id AND im.status = 'approved' AND im.r2_key IS NOT NULL) AS image_type,
+            i.image_id
        FROM follows f
        JOIN recommendations r ON r.member_id = f.followed_id
        JOIN members m ON m.id = r.member_id
@@ -58,6 +62,36 @@ export async function followingFeed(env, memberId, limit = 10) {
     .bind(memberId, limit)
     .all();
   return results;
+}
+
+// ---- Faces ----------------------------------------------------------------------
+
+// Adds `faces` to each item in a list: up to `limit` active members who
+// recommend it, people the viewer follows first, then the most recent, each
+// with their approved photo's address (or none, for their initial). With
+// `onlyFollowed`, only people the viewer follows.
+export async function addFaces(env, items, viewerId = null, { limit = 3, onlyFollowed = false } = {}) {
+  const ids = [...new Set(items.map((i) => i.id))];
+  for (const item of items) item.faces = [];
+  if (!ids.length) return items;
+  const { results } = await env.DB.prepare(
+    `SELECT r.item_id, m.id, m.display_name, m.photo_id
+       FROM recommendations r JOIN members m ON m.id = r.member_id
+      WHERE m.status = 'active' AND r.item_id IN (SELECT value FROM json_each(?1))
+        ${onlyFollowed ? "AND EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = ?2 AND f.followed_id = m.id)" : ""}
+      ORDER BY EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = ?2 AND f.followed_id = m.id) DESC,
+               r.created_at DESC`,
+  )
+    .bind(JSON.stringify(ids), viewerId ?? "")
+    .all();
+  const photos = await approvedPhotos(env, results);
+  const byItem = {};
+  for (const r of results) {
+    const list = (byItem[r.item_id] ??= []);
+    if (list.length < limit) list.push({ id: r.id, display_name: r.display_name, photo: photos[r.photo_id] ? imageUrl(photos[r.photo_id]) : null });
+  }
+  for (const item of items) item.faces = byItem[item.id] ?? [];
+  return items;
 }
 
 // ---- Comments -------------------------------------------------------------------

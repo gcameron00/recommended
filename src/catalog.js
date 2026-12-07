@@ -47,7 +47,9 @@ export async function listCategories(db, { includeArchived = false } = {}) {
       `SELECT c.*, (SELECT count(*) FROM items i WHERE i.category_id = c.id) AS item_count,
               (SELECT group_concat(name, ' + ') FROM (
                   SELECT g.name FROM category_groups cg JOIN attribute_groups g ON g.id = cg.group_id
-                   WHERE cg.category_id = c.id ORDER BY cg.position)) AS group_names
+                   WHERE cg.category_id = c.id ORDER BY cg.position)) AS group_names,
+              (SELECT group_concat(group_id, ' ') FROM (
+                  SELECT cg.group_id FROM category_groups cg WHERE cg.category_id = c.id ORDER BY cg.position)) AS group_ids
          FROM categories c ${includeArchived ? "" : "WHERE c.archived_at IS NULL"}
         ORDER BY c.position, c.name`,
     )

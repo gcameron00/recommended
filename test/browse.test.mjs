@@ -41,12 +41,14 @@ test("trending favours recent recommendations; most recommended counts them all"
   ]);
   const cookie = await login(env, "member1@example.com");
   const home = await (await call(env, "/", { cookie })).text();
+  const feature = home.slice(home.indexOf('class="feature"'), home.indexOf("<h2>From people you follow"));
   const trending = home.slice(home.indexOf("<h2>Trending"), home.indexOf("<h2>Most recommended"));
   const most = home.slice(home.indexOf("<h2>Most recommended"), home.indexOf("<h2>Recently added"));
 
-  const [detective, trattoria] = order(trending, ["The Sample Detective", "Trattoria Esempio"]);
-  assert.ok(detective > -1 && trattoria > detective, "this week's beats older");
-  assert.doesNotMatch(trending, /Bergstübli/, "nothing in the last 28 days");
+  assert.match(feature, /The Sample Detective/, "this week's top thing is the feature");
+  assert.match(trending, /Trattoria Esempio/, "older ones follow");
+  assert.doesNotMatch(trending, /The Sample Detective/, "not repeated");
+  assert.doesNotMatch(feature + trending, /Bergstübli/, "nothing in the last 28 days");
 
   const [t, d, s] = order(most, ["Trattoria Esempio", "The Sample Detective", "Bergstübli Muster"]);
   assert.ok(t < d && d < s, "by count");

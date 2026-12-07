@@ -20,7 +20,8 @@ test("the sample items come with recommendations and notes", async () => {
   assert.match(page, /<a href="\/members\/seed-admin"><strong>Ada \(admin\)<\/strong><\/a>/);
   assert.match(page, /<a href="\/login">Log in<\/a> to recommend it/);
   const list = await (await call(env, "/categories/restaurant")).text();
-  assert.match(list, /Trattoria Esempio \(sample\)<\/a> <span class="stars" title="3 recommendations">★ 3<\/span>/);
+  const row = list.slice(list.indexOf('href="/items/seed-item-trattoria"'));
+  assert.match(row.slice(0, row.indexOf("</li>")), /Trattoria Esempio \(sample\)<\/strong>[\s\S]*<span class="stars" title="3 recommendations">★ 3<\/span>/);
 });
 
 test("adding an item recommends it, with the note", async () => {

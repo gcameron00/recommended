@@ -2,19 +2,15 @@
 
 import { escape as e } from "./lib/http.js";
 import { SORTS } from "./browse.js";
+import { icon, categoryIcon } from "./icons.js";
+import { when } from "./lib/dates.js";
+import { avatar, card, faces, hue, itemRow, picture, shelf } from "./views-cards.js";
 
-const stars = (n) => (n ? `<span class="stars" title="${n} ${n === 1 ? "recommendation" : "recommendations"}">★ ${n}</span>` : "");
-
-// A list of items: name, category (optional), town, ★ count.
+// A list of items: picture, name, category (optional), town, faces and ★
+// count.
 export function itemList(items, { showCategory = true, empty = "Nothing here yet." } = {}) {
   if (!items.length) return `<p class="muted">${e(empty)}</p>`;
-  const rows = items
-    .map((i) => {
-      const meta = [showCategory ? i.category_name : null, i.town].filter(Boolean).map(e).join(" · ");
-      return `<li><a href="/items/${e(i.id)}">${e(i.name)}</a> ${stars(i.rec_count)}${meta ? ` <span class="muted small">${meta}</span>` : ""}</li>`;
-    })
-    .join("");
-  return `<ul class="list">${rows}</ul>`;
+  return `<ul class="item-rows">${items.map((i) => itemRow(i, { showCategory })).join("")}</ul>`;
 }
 
 // "Only people I follow": a checkbox on search and category forms, for
@@ -34,43 +30,76 @@ function searchBox(q = "", { member = null, following = false } = {}) {
 </form>`;
 }
 
-// The latest recommendations from people the member follows.
-function feedList(feed) {
-  const rows = feed
-    .map(
-      (r) => `<li class="rec"><div>
-  <a href="/members/${e(r.member_id)}"><strong>${e(r.display_name)}</strong></a> recommends
-  <a href="/items/${e(r.item_id)}">${e(r.item_name)}</a>
-  <span class="muted small">${e(r.category_name)} · <span class="nowrap">${e(r.created_at.slice(0, 10))}</span></span>
-  ${r.note ? `<p class="note">${e(r.note)}</p>` : ""}</div></li>`,
-    )
-    .join("");
-  return `<ul class="rec-list">${rows}</ul>`;
+// A card from the following feed: the item, the note, and who said it when.
+function feedCard(r) {
+  const who = { id: r.member_id, display_name: r.display_name, photo: r.photo };
+  return `<article class="card feed-card">
+  <a class="card-link" href="/items/${e(r.item_id)}">${picture({ id: r.item_id, category_id: r.category_id, image_id: r.image_id, image_type: r.image_type }, { cls: "card-pic" })}</a>
+  <div class="card-body">
+    <p class="feed-who">${avatar(who, "sm")}<span><a href="/members/${e(r.member_id)}"><strong>${e(r.display_name)}</strong></a> recommends
+    <a href="/items/${e(r.item_id)}">${e(r.item_name)}</a><span class="muted small">${e(r.category_name)} · ${when(r.created_at)}</span></span></p>
+    ${r.note ? `<p class="card-note">“${e(r.note)}”</p>` : ""}
+  </div></article>`;
 }
 
-export function homePage({ member, trending, recommended, newest, categories, feed = [], followsAnyone = false, following = false }) {
-  const cats = categories.map((c) => `<a class="chip" href="/categories/${e(c.id)}${following ? "?following=1" : ""}">${e(c.name)}</a>`).join("");
-  const scope = (on, href, label) => (on ? `<strong aria-current="page">${label}</strong>` : `<a href="${href}">${label}</a>`);
-  const toggle = `<p class="scope small">Showing recommendations from ${scope(!following, "/", "everyone")} · ${scope(following, "/?following=1", "only people I follow")}</p>`;
+// The biggest trending thing, across the top of the home page.
+function feature(item) {
+  const sub = [item.category_name, item.town].filter(Boolean).map(e).join(" · ");
+  return `<a class="feature" href="/items/${e(item.id)}">
+  ${picture(item, { cls: "feature-pic" })}
+  <span class="feature-text"><span class="badge">${icon("spark", "icon tiny")} Trending</span>
+  <strong>${e(item.name)}</strong>${sub ? `<span class="feature-sub">${sub}</span>` : ""}
+  ${item.top_note ? `<span class="feature-note">“${e(item.top_note)}”</span>` : ""}
+  ${faces(item)}</span></a>`;
+}
+
+// Category tiles, with how many things each has.
+function tiles(categories, following) {
+  return `<section class="shelf"><div class="shelf-head"><h2>Browse by category</h2></div>
+<nav class="tiles" aria-label="Categories">${categories
+    .map(
+      (c) => `<a class="tile ${hue(c.id)}" href="/categories/${e(c.id)}${following ? "?following=1" : ""}">${icon(categoryIcon(c), "tile-icon")}
+  <strong>${e(c.name)}</strong><span class="muted small">${c.item_count} ${c.item_count === 1 ? "thing" : "things"}</span></a>`,
+    )
+    .join("")}</nav></section>`;
+}
+
+export function homePage({ member, trending, recommended, newest, categories, feed = [], followsAnyone = false, following = false, town = null, around = [] }) {
+  const year = new Date().getUTCFullYear();
+  const scope = `<nav class="scope" aria-label="Whose recommendations">
+  <a href="/"${following ? "" : ' aria-current="page"'}>Everyone</a><a href="/?following=1"${following ? ' aria-current="page"' : ""}>People I follow</a></nav>`;
+  const none = following ? "Nothing from the people you follow yet." : null;
+  const [top, ...moreTrending] = trending;
   const fromFollowed = followsAnyone
     ? feed.length
-      ? feedList(feed)
+      ? `<div class="shelf-row">${feed.map(feedCard).join("")}</div>`
       : '<p class="muted">The people you follow haven\'t recommended anything yet.</p>'
     : '<p class="muted">Follow members from their pages (start with someone whose recommendations you trust) and what they recommend shows up here.</p>';
-  const none = following ? "Nothing from the people you follow yet." : null;
-  return `<h1>Hello, ${e(member.display_name)}</h1>
-${searchBox("", { member, following })}
-<nav class="chips" aria-label="Categories">${cats}</nav>
-<p class="small"><a href="/best/${new Date().getUTCFullYear()}">Best of ${new Date().getUTCFullYear()}</a>: the year's top TV shows, books, films and albums</p>
-<section><h2>From people you follow</h2>${fromFollowed}
-${followsAnyone ? '<p class="small"><a href="/following">People you follow</a></p>' : ""}</section>
-${toggle}
-<section><h2>Trending</h2>
-<p class="muted small">Most recommended in the last four weeks, newest counting most.</p>
-${itemList(trending, { empty: none ?? "Nothing recommended in the last four weeks yet." })}</section>
-<section><h2>Most recommended</h2>${itemList(recommended, { empty: none ?? "No recommendations yet." })}</section>
-<section><h2>Recently added</h2>${itemList(newest, { empty: none ?? "Nothing added yet." })}</section>
-<p><a class="button" href="/items/new">Add something you recommend</a></p>`;
+  return `<div class="home-head">
+<h1>Hello, ${e(member.display_name)}</h1>
+${scope}
+</div>
+<form method="get" action="/search" class="home-search" role="search">
+  <label class="vh" for="home-q">Search</label>${icon("search")}
+  <input id="home-q" type="search" name="q" placeholder="Search everything" maxlength="100">
+  ${following ? '<input type="hidden" name="following" value="1">' : ""}
+  <button>Search</button>
+</form>
+${top ? feature(top) : ""}
+<section class="shelf notes"><div class="shelf-head"><h2>From people you follow</h2>${
+    followsAnyone ? `<a href="/following">People you follow${icon("chevron", "icon tiny")}</a>` : ""
+  }</div>${fromFollowed}</section>
+${shelf({
+  title: "Trending",
+  hint: "The last four weeks, newest counting most",
+  cards: moreTrending.map((i) => card(i)),
+  empty: top ? "Nothing else lately." : none ?? "Nothing recommended in the last four weeks yet.",
+})}
+${town && around.length ? shelf({ title: `Around ${town}`, hint: "Because you recommend things there", cards: around.map((i) => card(i, { note: i.top_note })) }) : ""}
+${shelf({ title: "Most recommended", cards: recommended.map((i) => card(i)), empty: none ?? "No recommendations yet." })}
+${shelf({ title: "Recently added", cards: newest.map((i) => card(i)), empty: none ?? "Nothing added yet." })}
+${tiles(categories, following)}
+<a class="promo" href="/best/${year}">${icon("trophy")}<span><strong>Best of ${year}</strong><span class="muted">The year's top TV shows, books, films and albums, picked by members</span></span>${icon("chevron", "icon tiny")}</a>`;
 }
 
 export function searchPage({ q, results, categories, member = null, following = false }) {

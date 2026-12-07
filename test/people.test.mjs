@@ -89,9 +89,11 @@ test("only people I follow: home, search and category pages", async () => {
   assert.match(section(all, "<h2>Most recommended", "<h2>Recently added"), /Trattoria Esempio/);
 
   const mine = await (await call(env, "/?following=1", { cookie: mo })).text();
-  assert.match(mine, /<strong aria-current="page">only people I follow<\/strong>/);
+  assert.match(mine, /<a href="\/\?following=1" aria-current="page">People I follow<\/a>/);
   const most = section(mine, "<h2>Most recommended", "<h2>Recently added");
-  assert.match(most, /The Sample Detective \(sample\)<\/a> <span class="stars" title="1 recommendation">★ 1/, "counts only followed people");
+  assert.match(most, /The Sample Detective \(sample\)<\/strong>/);
+  assert.doesNotMatch(most, /Robin \+1/, "counts only followed people");
+  assert.match(most, /<span class="who-text">Robin<\/span>/, "Robin first: Mo follows them");
   assert.doesNotMatch(most, /Trattoria/);
   assert.doesNotMatch(section(mine, "<h2>Trending", "<h2>Most recommended"), /Trattoria/);
   assert.match(mine, /href="\/categories\/restaurant\?following=1"/);

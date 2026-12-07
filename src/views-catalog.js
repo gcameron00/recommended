@@ -1,5 +1,6 @@
 // Pages for categories, attribute groups, pick-lists and items.
 
+import { when, shortDate } from "./lib/dates.js";
 import { escape as e } from "./lib/http.js";
 import { TYPES, fieldName, displayValue, formValue, locationPoint } from "./catalog.js";
 import { adminNav } from "./views.js";
@@ -366,7 +367,7 @@ ${figure(image, viewer, { alt: item.name })}
 ${link}
 ${rows ? `<dl class="facts">${rows}</dl>` : ""}
 ${maps}
-<p class="muted small">Added by <a href="/members/${e(item.created_by)}">${e(item.created_by_name)}</a> on ${e(item.created_at.slice(0, 10))}</p>
+<p class="muted small">Added by <a href="/members/${e(item.created_by)}">${e(item.created_by_name)}</a> ${when(item.created_at)}</p>
 ${itemActions({ item, canEdit, viewer, saved, bestPick })}
 ${recommendationsSection({ item, recommendations, photos, viewer, recError, followedIds })}
 ${commentsSection({ item, comments, photos, viewer, commentError, commentDraft })}`;
@@ -403,7 +404,7 @@ function commentsSection({ item, comments, photos, viewer, commentError, comment
           : "";
       return `<li class="rec" id="comment-${e(c.id)}">
   ${avatar(photos[c.photo_id], c.display_name)}
-  <div><a href="/members/${e(c.member_id)}"><strong>${e(c.display_name)}</strong></a> <span class="muted small nowrap">${e(c.created_at.slice(0, 10))}</span>${edited}
+  <div><a href="/members/${e(c.member_id)}"><strong>${e(c.display_name)}</strong></a> <span class="muted small nowrap">${when(c.created_at)}</span>${edited}
   <p class="note">${e(c.body)}</p>${own}</div>
 </li>`;
     })
@@ -454,7 +455,7 @@ function recommendationsSection({ item, recommendations, photos, viewer, recErro
     .map(
       (r) => `<li class="rec" id="rec-${e(r.member_id)}">
   ${avatar(photos[r.photo_id], r.display_name)}
-  <div><a href="/members/${e(r.member_id)}"><strong>${e(r.display_name)}</strong></a>${followedIds.has(r.member_id) ? ' <span class="badge">following</span>' : ""} <span class="muted small nowrap">${e(r.created_at.slice(0, 10))}</span>
+  <div><a href="/members/${e(r.member_id)}"><strong>${e(r.display_name)}</strong></a>${followedIds.has(r.member_id) ? ' <span class="badge">following</span>' : ""} <span class="muted small nowrap">${when(r.created_at)}</span>
   ${r.note ? `<p class="note">${e(r.note)}</p>` : ""}${viewer && viewer.id !== r.member_id ? `<p class="small comment-actions"><a class="report-link" href="/items/${e(item.id)}/recommendations/${e(r.member_id)}/report">Report</a></p>` : ""}</div>
 </li>`,
     )
@@ -551,7 +552,7 @@ export function memberPage({ member, photo, recommendations, viewer, isFollowing
   const list = recommendations
     .map(
       (r) => `<li class="rec">
-  <div><a href="/items/${e(r.item_id)}"><strong>${e(r.item_name)}</strong></a> <span class="muted small">${e(r.category_name)} · <span class="nowrap">${e(r.created_at.slice(0, 10))}</span></span> ${stars(r.count)}
+  <div><a href="/items/${e(r.item_id)}"><strong>${e(r.item_name)}</strong></a> <span class="muted small">${e(r.category_name)} · <span class="nowrap">${when(r.created_at)}</span></span> ${stars(r.count)}
   ${r.note ? `<p class="note">${e(r.note)}</p>` : ""}</div>
 </li>`,
     )
@@ -559,7 +560,7 @@ export function memberPage({ member, photo, recommendations, viewer, isFollowing
   return `<div class="member-head">
   ${figure(photo, viewer, { alt: `Photo of ${member.display_name}`, className: "profile-photo" })}
   <div><h1>${e(member.display_name)}</h1>
-  <p class="muted small">Member since ${e(member.created_at.slice(0, 10))}</p>
+  <p class="muted small">Member since ${shortDate(member.created_at)}</p>
   ${followButton(member, viewer, isFollowing)}</div>
 </div>
 ${member.bio ? `<p class="bio">${e(member.bio)}</p>` : ""}
