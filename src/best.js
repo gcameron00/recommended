@@ -18,7 +18,8 @@ export const TOP = 5;
 // Hand-picked lists for a year's page, each shown straight after the
 // members' ranking of the same section, or instead of it with
 // `replaces: true` (docs/plan.md, decisions). TV shows
-// link to their Apple TV page, books to Apple Books; `where` says where to
+// link to their Apple TV page (unless an item gives its own `link`
+// label), books to Apple Books; `where` says where to
 // watch or what it is.
 export const PICKS = {
   2026: {
@@ -30,7 +31,8 @@ export const PICKS = {
         { name: "For All Mankind", where: "On Apple TV", url: "https://tv.apple.com/ch/show/for-all-mankind/umc.cmc.6wsi780sz5tdbqcf11k76mkp7?l=en" },
         { name: "Paradise", where: "On Disney+", url: "https://tv.apple.com/ch/show/paradise/umc.cmc.2f1ozz2p7dwzgj0iikdd4yo70?l=en" },
         { name: "Chad Powers", where: "On Disney+", url: "https://tv.apple.com/ch/show/chad-powers/umc.cmc.7qs9sjvqg51t2gan6kmrd4ea?l=en" },
-        { name: "Arcane", where: "On Netflix", url: "https://tv.apple.com/ch/show/arcane/umc.cmc.7kcsd1f20wzzisdvehyth23l?l=en" },
+        // Apple TV has no Swiss page for Arcane, so it links to Netflix.
+        { name: "Arcane", where: "On Netflix", url: "https://www.netflix.com/title/81435684", link: "Netflix" },
         { name: "The Pitt", where: "On HBO Max", url: "https://tv.apple.com/ch/show/the-pitt/umc.cmc.1pz1gv66445ky26uvtiqmrjup?l=en" },
       ],
     },

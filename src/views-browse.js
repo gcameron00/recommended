@@ -136,7 +136,7 @@ function picksSection(picks) {
   const rows = picks.items
     .map(
       (p) => `<li><a href="${e(p.url)}" target="_blank" rel="noopener noreferrer">${e(p.name)}</a>
-  <span class="muted small">${e(p.where)} · ${e(picks.link)} ↗</span></li>`,
+  <span class="muted small">${e(p.where)} · ${e(p.link ?? picks.link)} ↗</span></li>`,
     )
     .join("");
   return `<section class="picks"><h2>${e(picks.title)}</h2><ol class="ranked">${rows}</ol></section>`;

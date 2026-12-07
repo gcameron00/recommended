@@ -90,7 +90,8 @@ test("2026 starts with Kris's TV picks instead of the TV ranking, linking to App
   const list = html.slice(picks, books);
   const names = [...list.matchAll(/rel="noopener noreferrer">([^<]+)</g)].map((m) => m[1]);
   assert.deepEqual(names, ["For All Mankind", "Paradise", "Chad Powers", "Arcane", "The Pitt"]);
-  assert.equal([...list.matchAll(/href="https:\/\/tv\.apple\.com\/ch\/show\//g)].length, 5);
+  assert.equal([...list.matchAll(/href="https:\/\/tv\.apple\.com\/ch\/show\//g)].length, 4);
+  assert.match(list, /href="https:\/\/www\.netflix\.com\/title\/81435684"/, "Arcane links to Netflix");
   assert.match(list, /On Netflix/);
 
   const bookPicks = html.slice(html.indexOf("Kris&#39;s picks: books"), html.indexOf("<h2>Films</h2>"));
