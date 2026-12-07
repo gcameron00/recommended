@@ -97,5 +97,5 @@ test("2026 starts with Kris's TV picks instead of the TV ranking, linking to App
   const bookPicks = html.slice(html.indexOf("Kris&#39;s picks: books"), html.indexOf("<h2>Films</h2>"));
   assert.match(bookPicks, /The Will of the Many/);
   assert.match(bookPicks, /Dungeon Crawler Carl/);
-  assert.match(bookPicks, /href="https:\/\/books\.apple\.com\//);
+  assert.match(bookPicks, /href="https:\/\/www\.amazon\.co\.uk\/dp\//);
 });

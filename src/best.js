@@ -19,7 +19,7 @@ export const TOP = 5;
 // members' ranking of the same section, or instead of it with
 // `replaces: true` (docs/plan.md, decisions). TV shows
 // link to their Apple TV page (unless an item gives its own `link`
-// label), books to Apple Books; `where` says where to
+// label), books to Amazon UK; `where` says where to
 // watch or what it is.
 export const PICKS = {
   2026: {
@@ -38,10 +38,10 @@ export const PICKS = {
     },
     Books: {
       title: "Kris's picks: books",
-      link: "Apple Books",
+      link: "Amazon UK",
       items: [
-        { name: "The Will of the Many", where: "James Islington", url: "https://books.apple.com/ch/book/the-will-of-the-many/id6443780935" },
-        { name: "Dungeon Crawler Carl (series)", where: "Matt Dinniman", url: "https://books.apple.com/us/book-series/dungeon-crawler-carl/id1824243747" },
+        { name: "The Will of the Many", where: "James Islington", url: "https://www.amazon.co.uk/dp/1668066629" },
+        { name: "Dungeon Crawler Carl (series)", where: "Matt Dinniman · starts with book 1", url: "https://www.amazon.co.uk/dp/0241816262" },
       ],
     },
   },
