@@ -123,7 +123,8 @@ Comments belong to the item and are a flat list, with no replies. Anyone can rea
 Visitors can view items as:
 
 - **Most recommended**: the items with the most recommendations;
-- **Trending**: items gaining recommendations recently.
+- **Trending**: items gaining recommendations recently;
+- **Best of the year** (`/best/<year>`, from 2026): the top 5 TV shows, books, films and albums, by how many members recommended them that year.
 
 A recommendation is member submitted. Either manually entered, or via a submitted URL which the site attempts to scan to propose what is being recommended. Adding an item counts as recommending it. A member can edit their note at any time, or withdraw their recommendation.
 
