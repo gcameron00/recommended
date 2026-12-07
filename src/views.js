@@ -3,22 +3,92 @@
 import { escape as e } from "./lib/http.js";
 import { SITE_NAME } from "./email.js";
 import { figure, ACCEPT, IMAGE_HELP } from "./views-images.js";
+import { icon, LOGO_MARK } from "./icons.js";
 
 const ROLE_LABELS = { member: "Member", moderator: "Moderator", admin: "Administrator" };
 
-export function layout({ title, member = null, environment, body, head = "" }) {
-  const nav = member
-    ? `<nav class="nav">
-        <a href="/categories">Browse</a>
-        <a href="/search" aria-label="Search">Search</a>
-        <a href="/items/new">Add</a>
-        <a href="/saved">Saved</a>
-        <a href="/me" title="${e(member.display_name)}">Profile</a>
-        ${member.role !== "member" ? '<a href="/review/flags">Review</a>' : ""}
-        ${member.role === "admin" ? '<a href="/admin">Admin</a>' : ""}
-        <form method="post" action="/logout" class="inline"><button class="link">Log out</button></form>
-      </nav>`
-    : `<nav class="nav"><a href="/categories">Browse</a><a href="/login">Log in</a></nav>`;
+// Which section a path belongs to, for marking the current one in the
+// navigation.
+function sectionOf(path, member) {
+  if (path === "/") return "home";
+  if (path.startsWith("/categories") || path.startsWith("/search")) return "browse";
+  if (path.startsWith("/items/new") || path.startsWith("/items/scan")) return "add";
+  if (path.startsWith("/saved")) return "saved";
+  if (path.startsWith("/best")) return "best";
+  if (path.startsWith("/review")) return "review";
+  if (path.startsWith("/admin")) return "admin";
+  if (path === "/me" || path.startsWith("/me/") || path === "/following" || path === "/my-top-5") return "me";
+  if (member && path === `/members/${member.id}`) return "me";
+  if (path === "/login") return "login";
+  return null;
+}
+
+// The site's frame. Computers: a sidebar with the main sections and a
+// Recommend button. Tablets: the same as a narrow icon rail. Phones: a top
+// bar with the logo, search and your photo, and a tab bar at the bottom with
+// Recommend in the middle. Review and Admin appear for those roles; Log out
+// is on the profile page. The top bar's search is left off the home and
+// search pages, which have their own.
+export function layout({ title, member = null, environment, body, head = "", path = "/" }) {
+  const current = sectionOf(path, member);
+  const here = (id) => (id === current ? ' aria-current="page"' : "");
+  const year = new Date().getUTCFullYear();
+  const links = member
+    ? [
+        ["home", "/", "Home", "home"],
+        ["browse", "/categories", "Browse", "browse"],
+        ["saved", "/saved", "Saved", "bookmark"],
+        ["best", `/best/${year}`, `Best of ${year}`, "trophy"],
+        ["me", "/me", "Profile", "user"],
+      ]
+    : [
+        ["browse", "/categories", "Browse", "browse"],
+        ["best", `/best/${year}`, `Best of ${year}`, "trophy"],
+        ["login", "/login", "Log in", "login"],
+      ];
+  const roleLinks = member
+    ? [
+        ...(member.role !== "member" ? [["review", "/review/flags", "Review", "shield"]] : []),
+        ...(member.role === "admin" ? [["admin", "/admin", "Admin", "settings"]] : []),
+      ]
+    : [];
+  const sideLink = ([id, href, label, ic]) => `<a href="${href}"${here(id)}>${icon(ic)}<span>${e(label)}</span></a>`;
+  const side = `<aside class="side" aria-label="Main">
+  <a class="logo" href="/">${LOGO_MARK}<span class="logo-word">${SITE_NAME}</span></a>
+  <nav class="side-nav" aria-label="Main">${links.map(sideLink).join("")}</nav>
+  ${roleLinks.length ? `<p class="side-label">Looking after the site</p><nav class="side-nav" aria-label="Moderation">${roleLinks.map(sideLink).join("")}</nav>` : ""}
+  ${member ? `<a class="button accent side-add" href="/items/new"${here("add")}>${icon("plus")}<span>Recommend</span></a>` : ""}
+</aside>`;
+  const me = member
+    ? `<a class="top-me" href="/me" aria-label="Your profile" title="${e(member.display_name)}"><span class="avatar avatar-initial" aria-hidden="true">${e((member.display_name.trim()[0] ?? "?").toUpperCase())}</span></a>`
+    : `<a class="button top-login" href="/login">Log in</a>`;
+  const top = `<header class="top">
+  <a class="logo top-logo" href="/">${LOGO_MARK}<span class="logo-word">${SITE_NAME}</span></a>
+  ${
+    path === "/" || path.startsWith("/search")
+      ? '<span class="top-spacer"></span>'
+      : `<form class="top-search" method="get" action="/search" role="search"><label class="vh" for="top-q">Search</label>${icon("search")}<input id="top-q" type="search" name="q" placeholder="Search by name" maxlength="100"></form>`
+  }
+  <a class="top-icon top-search-link" href="/search" aria-label="Search">${icon("search")}</a>
+  ${roleLinks.map(([id, href, label, ic]) => `<a class="top-icon top-role" href="${href}" aria-label="${label}"${here(id)}>${icon(ic)}</a>`).join("")}
+  ${me}
+</header>`;
+  const tabs = member
+    ? [
+        ["home", "/", "Home", "home"],
+        ["browse", "/categories", "Browse", "browse"],
+        ["add", "/items/new", "Recommend", "plus"],
+        ["saved", "/saved", "Saved", "bookmark"],
+        ["me", "/me", "Me", "user"],
+      ]
+    : [
+        ["browse", "/categories", "Browse", "browse"],
+        ["best", `/best/${year}`, "Best of", "trophy"],
+        ["login", "/login", "Log in", "login"],
+      ];
+  const tabbar = `<nav class="tabbar${member ? "" : " visitor"}" aria-label="Main">${tabs
+    .map(([id, href, label, ic]) => `<a${id === "add" ? ' class="tab-add"' : ""} href="${href}"${here(id)}>${icon(ic)}<span>${e(label)}</span></a>`)
+    .join("")}</nav>`;
   const banner =
     environment && environment !== "production"
       ? `<div class="env-banner">${e(environment)}: test data only</div>`
@@ -27,7 +97,7 @@ export function layout({ title, member = null, environment, body, head = "" }) {
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>${e(title)} · ${SITE_NAME}</title>
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
@@ -36,14 +106,18 @@ ${member ? '<script defer src="/assets/js/image-upload.js"></script>' : ""}
 ${head}
 </head>
 <body class="app">
+<a class="skip" href="#main">Skip to content</a>
 ${banner}
-<header class="site-header">
-  <a class="brand" href="/" aria-label="${SITE_NAME} home"><img src="/assets/favicon.svg" alt="" width="24" height="24"> <span class="brand-name">${SITE_NAME}</span></a>
-  ${nav}
-</header>
-<main class="page">
+<div class="shell">
+${side}
+<div class="content">
+${top}
+<main id="main" class="page">
 ${body}
 </main>
+</div>
+</div>
+${tabbar}
 </body>
 </html>`;
 }
@@ -121,9 +195,12 @@ ${figure(photo, member, { alt: `Photo of ${member.display_name}`, className: "pr
   <button>Upload</button>
 </form>
 ${photo ? '<form method="post" action="/me/photo/remove"><button class="link">Remove your photo</button></form>' : ""}
-<h2>Sessions</h2>
-<p>Logged in on another device you no longer use? Log out everywhere, including here.</p>
-<form method="post" action="/logout/all"><button class="secondary">Log out everywhere</button></form>`;
+<h2>Log out</h2>
+<div class="row-buttons">
+  <form method="post" action="/logout"><button class="secondary">Log out</button></form>
+  <form method="post" action="/logout/all"><button class="secondary">Log out everywhere</button></form>
+</div>
+<p class="muted small">Log out everywhere if you're logged in on a device you no longer use. It logs you out here too.</p>`;
 }
 
 export function adminNav(current) {

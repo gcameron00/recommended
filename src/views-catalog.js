@@ -467,7 +467,7 @@ function recommendationsSection({ item, recommendations, photos, viewer, recErro
   <label for="rec-note"><span class="label-text">${mine ? "Your note" : "Recommend it"} <span class="muted">(note optional)</span></span>
     <textarea id="rec-note" name="note" rows="3" maxlength="${NOTE_MAX}" placeholder="Why do you recommend it?">${e(mine?.note ?? "")}</textarea></label>
   ${recError ? `<p class="notice error">${e(recError)}</p>` : ""}
-  <button>${mine ? "Save note" : "★ Recommend"}</button>
+  <button${mine ? "" : ' class="accent"'}>${mine ? "Save note" : "★ Recommend"}</button>
 </form>
 ${mine ? `<form method="post" action="/items/${e(item.id)}/withdraw"><button class="link">Withdraw your recommendation</button></form>` : ""}`;
   }
@@ -516,7 +516,7 @@ export function similarPage({ category, similar, data, note, imageId }) {
   <form method="post" action="/items/${e(s.id)}/recommend">
     <input type="hidden" name="note" value="${e(note ?? "")}">
     ${imageId ? `<input type="hidden" name="discard_image" value="${e(imageId)}">` : ""}
-    <button>★ Recommend this instead</button>
+    <button class="accent">★ Recommend this instead</button>
   </form>
 </li>`,
     )
