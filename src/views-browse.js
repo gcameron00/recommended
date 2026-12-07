@@ -130,13 +130,13 @@ ${member ? `<p><a class="button" href="/items/new/${e(category.id)}">Add a ${e(c
 ${itemList(items, { showCategory: false, empty: following ? "Nothing here from the people you follow. Try everyone." : active ? "Nothing matches. Try fewer filters." : "Nothing here yet." })}`;
 }
 
-// A hand-picked list: each show links to its Apple TV page (opens in a new
-// tab), with where to watch it.
+// A hand-picked list: each entry links out (in a new tab), with a short
+// note such as where to watch it or who wrote it.
 function picksSection(picks) {
   const rows = picks.items
     .map(
       (p) => `<li><a href="${e(p.url)}" target="_blank" rel="noopener noreferrer">${e(p.name)}</a>
-  <span class="muted small">On ${e(p.service)} · Apple TV info ↗</span></li>`,
+  <span class="muted small">${e(p.where)} · ${e(picks.link)} ↗</span></li>`,
     )
     .join("");
   return `<section class="picks"><h2>${e(picks.title)}</h2><ol class="ranked">${rows}</ol></section>`;
@@ -162,8 +162,8 @@ export function bestOfPage({ year, sections, picks = null }) {
       }
       const more = s.category && s.items.length ? `<p class="small"><a href="/categories/${e(s.category.id)}">See all in ${e(s.category.name)}</a></p>` : "";
       const section = `<section><h2>${e(s.title)}</h2>${content}${more}</section>`;
-      // Hand-picked TV shows go straight after the members' TV ranking.
-      return s.title === "TV shows" && picks ? `${section}\n${picksSection(picks)}` : section;
+      // Hand-picked lists go straight after the members' ranking.
+      return picks?.[s.title] ? `${section}\n${picksSection(picks[s.title])}` : section;
     })
     .join("\n");
   return `<h1>Best of ${year}</h1>

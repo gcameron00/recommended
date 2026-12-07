@@ -92,4 +92,9 @@ test("2026 shows Kris's TV picks after the TV ranking, linking to Apple TV", asy
   assert.deepEqual(names, ["For All Mankind", "Paradise", "Chad Powers", "Arcane", "The Pitt"]);
   assert.equal([...list.matchAll(/href="https:\/\/tv\.apple\.com\/ch\/show\//g)].length, 5);
   assert.match(list, /On Netflix/);
+
+  const bookPicks = html.slice(html.indexOf("Kris&#39;s picks: books"), html.indexOf("<h2>Films</h2>"));
+  assert.match(bookPicks, /The Will of the Many/);
+  assert.match(bookPicks, /Dungeon Crawler Carl/);
+  assert.match(bookPicks, /href="https:\/\/books\.apple\.com\//);
 });
