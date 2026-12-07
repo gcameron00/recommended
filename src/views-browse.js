@@ -141,27 +141,56 @@ function rankedRow(i, year) {
   <span class="muted small">${parts.join(" · ")}</span></li>`;
 }
 
-// The viewer's own picks for the year, grouped by section, each with a
-// Remove button. Picking happens on item pages.
-function yourPicks({ year, sections, mine }) {
+// A member's top 5 for the year, grouped by section. With `edit`, each has
+// a Remove button and a list to add from (the "My top 5" page); without,
+// it's a summary with a link there.
+function topFive({ year, sections, mine, edit = false, options = {} }) {
   const limit = 5;
-  const groups = sections
+  return sections
     .filter((s) => s.category)
     .map((s) => {
       const items = mine.filter((p) => p.category_id === s.category.id);
       const rows = items
         .map(
-          (p) => `<li><a href="/items/${e(p.id)}">${e(p.name)}</a>
-  <form method="post" action="/items/${e(p.id)}/unpick" class="inline"><input type="hidden" name="back" value="best"><button class="link">Remove</button></form></li>`,
+          (p) => `<li><a href="/items/${e(p.id)}">${e(p.name)}</a>${
+            edit
+              ? ` <form method="post" action="/items/${e(p.id)}/unpick" class="inline"><input type="hidden" name="back" value="mine"><button class="link">Remove</button></form>`
+              : ""
+          }</li>`,
         )
         .join("");
+      const choices = options[s.category.id] ?? [];
+      const add =
+        edit && items.length < limit
+          ? choices.length
+            ? `<form method="post" action="/my-top-5" class="row-form add-pick">
+  <select name="item" aria-label="Add to your ${e(s.title.toLowerCase())}" required><option value="">Choose from the site…</option>${choices.map((c) => `<option value="${e(c.id)}">${e(c.name)}</option>`).join("")}</select>
+  <button>Add</button></form>`
+            : ""
+          : "";
+      const empty = edit ? "" : '<p class="muted small">None yet.</p>';
       return `<h3>${e(s.title)} <span class="muted small">${items.length} of ${limit}</span></h3>
-${rows ? `<ul class="list">${rows}</ul>` : `<p class="muted small">None yet. <a href="/categories/${e(s.category.id)}">Find ${e(s.title.toLowerCase())}</a></p>`}`;
+${rows ? `<ol class="list picks">${rows}</ol>` : empty}
+${add}${edit ? `<p class="muted small">Not on the site? <a href="/items/new/${e(s.category.id)}">Add it to ${e(s.category.name)}</a>, then pick it.</p>` : ""}`;
     })
     .join("\n");
-  return `<section class="your-picks"><h2>Your picks</h2>
-<p class="muted small">Pick up to ${limit} in each from any item's page with <strong>☆ Pick for Best of ${year}</strong>. Not on the site yet? <a href="/items/new">Add it</a> first.</p>
-${groups || '<p class="muted">There are no Best of categories yet.</p>'}</section>`;
+}
+
+// "My top 5 of <year>": where a member enters their picks.
+export function myTopPage({ year, sections, mine, options, error = null }) {
+  const groups = topFive({ year, sections, mine, edit: true, options });
+  return `<p class="muted small"><a href="/best/${year}">Best of ${year}</a> ›</p>
+<h1>My top 5 of ${year}</h1>
+<p class="muted">Choose up to 5 of each from things on the site. Your top 5 shows on your public page, and every member's picks make up the <a href="/best/${year}">Best of ${year}</a>. You can also pick from an item's own page.</p>
+${error ? `<p class="notice error">${e(error)}</p>` : ""}
+${groups || '<p class="muted">There are no Best of categories yet.</p>'}`;
+}
+
+// A member's top 5 on their public page (nothing if they have none).
+export function memberTopFive({ year, sections, picks }) {
+  if (!picks.length) return "";
+  return `<section class="member-top"><h2>Top 5 of ${year}</h2>
+${topFive({ year, sections: sections.filter((s) => s.category && picks.some((p) => p.category_id === s.category.id)), mine: picks })}</section>`;
 }
 
 // "Best of <year>": each section a numbered top 5 of members' picks, and,
@@ -183,6 +212,8 @@ export function bestOfPage({ year, sections, mine = null }) {
     .join("\n");
   return `<h1>Best of ${year}</h1>
 <p class="muted">Members each pick up to 5 TV shows, books, films and albums. The most picked come first, then the most recommended during ${year}.</p>
-${mine ? yourPicks({ year, sections, mine }) : ""}
+${mine ? `<section class="your-picks"><h2>Your top 5</h2>
+${mine.length ? topFive({ year, sections, mine }) : '<p class="muted">You haven\'t picked anything yet.</p>'}
+<p><a class="button" href="/my-top-5">${mine.length ? "Edit your top 5" : "Choose your top 5"}</a></p></section>` : ""}
 ${body}`;
 }

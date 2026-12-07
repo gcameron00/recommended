@@ -353,8 +353,8 @@ async function unpickItem(ctx) {
   const item = await catalog.loadItem(ctx.env.DB, ctx.params.id);
   if (!item) return notFound(ctx, "item");
   await best.unpick(ctx.env, ctx.member, item.id);
-  // From the Best of page, go back to it.
-  const back = (await form(ctx.request)).back === "best" ? `/best/${best.pickYear()}` : `/items/${item.id}`;
+  // From "My top 5", go back to it.
+  const back = (await form(ctx.request)).back === "mine" ? "/my-top-5" : `/items/${item.id}`;
   return redirect(back);
 }
 

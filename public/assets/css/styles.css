@@ -986,7 +986,21 @@ ol.ranked li::before {
   line-height: 1.2;
 }
 
-/* "Your picks" on the Best of page: Remove sits after the name. */
-.your-picks li form {
+/* A member's top 5: Remove sits after the name. */
+ol.picks li form {
   margin-left: 0.5rem;
+}
+
+ol.picks {
+  margin: 0.5rem 0 1rem;
+  padding-left: 1.5rem;
+}
+
+ol.picks li {
+  padding: 0.35rem 0;
+}
+
+.add-pick select {
+  min-width: 0;
+  flex: 1;
 }

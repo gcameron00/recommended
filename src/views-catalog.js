@@ -547,7 +547,7 @@ function followButton(member, viewer, isFollowing) {
     : `<form method="post" action="/members/${e(member.id)}/follow" class="inline"><button>Follow</button></form>`;
 }
 
-export function memberPage({ member, photo, recommendations, viewer, isFollowing = false }) {
+export function memberPage({ member, photo, recommendations, viewer, isFollowing = false, topFive = "" }) {
   const list = recommendations
     .map(
       (r) => `<li class="rec">
@@ -563,7 +563,8 @@ export function memberPage({ member, photo, recommendations, viewer, isFollowing
   ${followButton(member, viewer, isFollowing)}</div>
 </div>
 ${member.bio ? `<p class="bio">${e(member.bio)}</p>` : ""}
-${viewer?.id === member.id ? '<p class="muted small">This is how other people see you. <a href="/me">Edit your profile</a></p>' : ""}
+${viewer?.id === member.id ? '<p class="muted small">This is how other people see you. <a href="/me">Edit your profile</a> · <a href="/my-top-5">Edit your top 5</a></p>' : ""}
+${topFive}
 <h2>${recommendations.length ? `Recommends ${recommendations.length} ${recommendations.length === 1 ? "thing" : "things"}` : "No recommendations yet"}</h2>
 ${list ? `<ul class="rec-list">${list}</ul>` : ""}`;
 }

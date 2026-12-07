@@ -98,6 +98,20 @@ export async function memberPicks(env, memberId, year) {
   return results;
 }
 
+// Items a member can still add in a category: not already picked that year,
+// by name. A long list is fine at this site's size.
+export async function pickOptions(env, categoryId, memberId, year, limit = 500) {
+  const { results } = await env.DB.prepare(
+    `SELECT i.id, i.name FROM items i
+      WHERE i.category_id = ? AND NOT EXISTS (
+            SELECT 1 FROM best_picks p WHERE p.item_id = i.id AND p.member_id = ? AND p.year = ?)
+      ORDER BY i.name COLLATE NOCASE LIMIT ?`,
+  )
+    .bind(categoryId, memberId, year, limit)
+    .all();
+  return results;
+}
+
 export async function isPicked(env, memberId, itemId, year) {
   if (!memberId) return false;
   return !!(await env.DB.prepare("SELECT 1 FROM best_picks WHERE member_id = ? AND item_id = ? AND year = ?").bind(memberId, itemId, year).first());

@@ -124,7 +124,7 @@ Visitors can view items as:
 
 - **Most recommended**: the items with the most recommendations;
 - **Trending**: items gaining recommendations recently;
-- **Best of the year** (`/best/<year>`, from 2026): each member picks up to 5 TV shows, books, films and albums from items on the site (from an item's page); the page ranks the most picked, then the most recommended that year.
+- **Best of the year** (`/best/<year>`, from 2026): each member enters their own top 5 TV shows, books, films and albums from items on the site (on "My top 5" or from an item's page), shown on their public page; the page ranks the most picked, then the most recommended that year.
 
 A recommendation is member submitted. Either manually entered, or via a submitted URL which the site attempts to scan to propose what is being recommended. Adding an item counts as recommending it. A member can edit their note at any time, or withdraw their recommendation.
 

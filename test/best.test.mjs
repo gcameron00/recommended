@@ -73,7 +73,7 @@ test("2026 from the seed: the sample series is picked by Sam and Robin", async (
   assert.match(section(html, "TV shows"), /The Sample Detective \(sample\)<\/a>\s*<span class="muted small">Picked by Sam, Robin/);
 });
 
-test("members pick from an item page, up to 5 per category, and remove on the Best of page", async () => {
+test("members pick from an item page, up to 5 per category", async () => {
   const env = makeEnv();
   const cookie = await login(env, "member2@example.com"); // Robin
   for (let n = 1; n <= 6; n++) await addItem(env, `tv${n}`, "tv-series", `Show ${n}`);
@@ -87,31 +87,53 @@ test("members pick from an item page, up to 5 per category, and remove on the Be
   // Robin's seeded 2026 pick counts towards the limit only in 2026.
   const already = YEAR === 2026 ? 1 : 0;
   for (let n = 1; n <= 5 - already; n++) {
-    const res = await call(env, `/items/tv${n}/pick`, { method: "POST", cookie });
-    assert.equal(res.status, 303);
+    assert.equal((await call(env, `/items/tv${n}/pick`, { method: "POST", cookie })).status, 303);
   }
   const full = await call(env, "/items/tv6/pick", { method: "POST", cookie });
   assert.equal(full.status, 400);
   assert.match(await full.text(), /already picked 5 tv shows/);
+  assert.match(await (await call(env, "/items/tv1", { cookie })).text(), new RegExp(`In your <a href="/best/${YEAR}">Best of ${YEAR}</a>`));
 
-  const page = await (await call(env, "/items/tv1", { cookie })).text();
-  assert.match(page, new RegExp(`In your <a href="/best/${YEAR}">Best of ${YEAR}</a>`));
-
+  // The Best of page shows a summary with a link to edit.
   const best = await (await call(env, `/best/${YEAR}`, { cookie })).text();
-  const mine = best.slice(best.indexOf("<h2>Your picks</h2>"), best.indexOf("</section>", best.indexOf("<h2>Your picks</h2>")));
-  assert.match(mine, /5 of 5/);
-  assert.match(mine, /action="\/items\/tv1\/unpick"/);
+  assert.match(best, /<h2>Your top 5<\/h2>/);
+  assert.match(best, /href="\/my-top-5">Edit your top 5/);
+});
 
-  const removed = await call(env, "/items/tv1/unpick", { method: "POST", form: { back: "best" }, cookie });
-  assert.equal(removed.headers.get("Location"), `/best/${YEAR}`);
-  assert.equal((await call(env, "/items/tv6/pick", { method: "POST", cookie })).status, 303, "room again");
+test("'My top 5': add from a list, remove, and it shows on the member's page", async () => {
+  const env = makeEnv();
+  const cookie = await login(env, "member2@example.com"); // Robin
+  await addItem(env, "tvA", "tv-series", "Show A");
+  await addItem(env, "tvB", "tv-series", "Show B");
+
+  assert.equal((await call(env, "/my-top-5")).headers.get("Location"), "/login", "members only");
+  const mine = await (await call(env, "/my-top-5", { cookie })).text();
+  assert.match(mine, new RegExp(`<h1>My top 5 of ${YEAR}</h1>`));
+  assert.match(mine, /<option value="tvA">Show A<\/option>/);
+  assert.doesNotMatch(mine, /<option value="seed-item-trattoria">/, "only Best of categories");
+
+  const added = await call(env, "/my-top-5", { method: "POST", form: { item: "tvA" }, cookie });
+  assert.equal(added.headers.get("Location"), "/my-top-5");
+  const after = await (await call(env, "/my-top-5", { cookie })).text();
+  assert.match(after, /action="\/items\/tvA\/unpick"/);
+  assert.doesNotMatch(after, /<option value="tvA">/, "not offered twice");
+  assert.equal((await call(env, "/my-top-5", { method: "POST", form: { item: "seed-item-trattoria" }, cookie })).status, 400);
+  assert.equal((await call(env, "/my-top-5", { method: "POST", form: { item: "nope" }, cookie })).status, 400);
+
+  const page = await (await call(env, "/members/seed-member-2")).text();
+  assert.match(page, new RegExp(`<h2>Top 5 of ${YEAR}</h2>`));
+  assert.match(page, /Show A/);
+
+  const removed = await call(env, "/items/tvA/unpick", { method: "POST", form: { back: "mine" }, cookie });
+  assert.equal(removed.headers.get("Location"), "/my-top-5");
+  assert.doesNotMatch(await (await call(env, "/members/seed-member-2")).text(), /Show A/);
 });
 
 test("visitors see the ranking but no 'Your picks'", async () => {
   const env = makeEnv();
   const html = await (await call(env, `/best/${YEAR}`)).text();
   assert.match(html, new RegExp(`<h1>Best of ${YEAR}</h1>`));
-  assert.doesNotMatch(html, /Your picks/);
+  assert.doesNotMatch(html, /Your top 5/);
 });
 
 test("other years: 404 before 2026 and after this year; /best goes to this year", async () => {
