@@ -957,3 +957,31 @@ blockquote.quote {
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
+
+/* "Best of <year>": a numbered top 5 per category. */
+ol.ranked {
+  list-style: none;
+  counter-reset: rank;
+  padding: 0;
+  margin: 1rem 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+ol.ranked li {
+  counter-increment: rank;
+  display: grid;
+  grid-template-columns: 2rem 1fr;
+  column-gap: 0.25rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+ol.ranked li::before {
+  content: counter(rank);
+  grid-row: span 2;
+  font-weight: 700;
+  font-size: 1.25rem;
+  line-height: 1.2;
+}

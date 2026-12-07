@@ -10,10 +10,15 @@ import * as browse from "../browse.js";
 import * as catalog from "../catalog.js";
 import * as people from "../people.js";
 import * as v from "../views-browse.js";
+import * as best from "../best.js";
+import { redirect } from "../lib/http.js";
+import { notFound } from "../app.js";
 
 export const homeRoutes = [
   ["GET", "/", home],
   ["GET", "/search", searchAll],
+  ["GET", "/best", (ctx) => redirect(`/best/${new Date().getUTCFullYear()}`)],
+  ["GET", "/best/:year", bestOfYear],
 ];
 
 // "Only people I follow": ?following=1, for members only.
@@ -45,4 +50,14 @@ async function searchAll(ctx) {
   const results = q ? await browse.search(ctx.env, { q, sort: "recommended", following }) : [];
   const categories = await catalog.listCategories(ctx.env.DB);
   return page(ctx, q ? `Search: ${q}` : "Search", v.searchPage({ q, results, categories, member: ctx.member, following: !!following }));
+}
+
+// "Best of <year>": the top 5 TV shows, books, films and albums, by
+// recommendations made that year. Open to visitors, like Browse.
+async function bestOfYear(ctx) {
+  const year = best.validYear(ctx.params.year);
+  if (!year) return notFound(ctx);
+  const categories = await catalog.listCategories(ctx.env.DB);
+  const sections = await best.bestOf(ctx.env, categories, year);
+  return page(ctx, `Best of ${year}`, v.bestOfPage({ year, sections, picks: best.PICKS[year] ?? null }));
 }

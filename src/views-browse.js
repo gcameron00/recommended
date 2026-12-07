@@ -61,6 +61,7 @@ export function homePage({ member, trending, recommended, newest, categories, fe
   return `<h1>Hello, ${e(member.display_name)}</h1>
 ${searchBox("", { member, following })}
 <nav class="chips" aria-label="Categories">${cats}</nav>
+<p class="small"><a href="/best/${new Date().getUTCFullYear()}">Best of ${new Date().getUTCFullYear()}</a>: the year's top TV shows, books, films and albums</p>
 <section><h2>From people you follow</h2>${fromFollowed}
 ${followsAnyone ? '<p class="small"><a href="/following">People you follow</a></p>' : ""}</section>
 ${toggle}
@@ -127,4 +128,53 @@ ${member ? `<p><a class="button" href="/items/new/${e(category.id)}">Add a ${e(c
 </form>
 <p class="muted small">${items.length} ${items.length === 1 ? "result" : "results"}</p>
 ${itemList(items, { showCategory: false, empty: following ? "Nothing here from the people you follow. Try everyone." : active ? "Nothing matches. Try fewer filters." : "Nothing here yet." })}`;
+}
+
+// A hand-picked list: each entry links out (in a new tab), with a short
+// note such as where to watch it or who wrote it.
+function picksSection(picks) {
+  const rows = picks.items
+    .map(
+      (p) => `<li><a href="${e(p.url)}" target="_blank" rel="noopener noreferrer">${e(p.name)}</a>
+  <span class="muted small">${e(p.where)} · ${e(p.link ?? picks.link)} ↗</span></li>`,
+    )
+    .join("");
+  return `<section class="picks"><h2>${e(picks.title)}</h2><ol class="ranked">${rows}</ol></section>`;
+}
+
+// "Best of <year>": four sections, each a numbered top 5.
+export function bestOfPage({ year, sections, picks = null }) {
+  // The ranked sections, by name ("books, films and albums"), unless a
+  // hand-picked list replaces one.
+  const ranked = sections.filter((s) => !picks?.[s.title]?.replaces).map((s) => s.title.toLowerCase());
+  const names = ranked.length > 1 ? `${ranked.slice(0, -1).join(", ")} and ${ranked.at(-1)}` : ranked[0];
+  const intro = `The top 5 ${names}, by how many members recommended them during ${year}${picks ? ", plus Kris's own picks" : ""}.`;
+  const body = sections
+    .map((s) => {
+      let content;
+      if (!s.category) {
+        content = `<p class="muted">There's no ${e(s.noun)} category yet, so nothing to rank.</p>`;
+      } else if (!s.items.length) {
+        content = `<p class="muted">Nothing recommended in ${year} yet.</p>`;
+      } else {
+        const rows = s.items
+          .map(
+            (i) => `<li><a href="/items/${e(i.id)}">${e(i.name)}</a>
+  <span class="muted small">${i.year_count} ${i.year_count === 1 ? "recommendation" : "recommendations"} in ${year}</span></li>`,
+          )
+          .join("");
+        content = `<ol class="ranked">${rows}</ol>`;
+      }
+      const more = s.category && s.items.length ? `<p class="small"><a href="/categories/${e(s.category.id)}">See all in ${e(s.category.name)}</a></p>` : "";
+      const section = `<section><h2>${e(s.title)}</h2>${content}${more}</section>`;
+      // Hand-picked lists go straight after the members' ranking, or
+      // replace it.
+      const pick = picks?.[s.title];
+      if (!pick) return section;
+      return pick.replaces ? picksSection(pick) : `${section}\n${picksSection(pick)}`;
+    })
+    .join("\n");
+  return `<h1>Best of ${year}</h1>
+<p class="muted">${intro}</p>
+${body}`;
 }
