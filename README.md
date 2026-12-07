@@ -40,7 +40,8 @@ and browsing) and 4 (people and conversation) are done: members recommend
 things with notes, see what's trending and most recommended, search and
 filter, suggest pick-list values, follow each other (and filter to only
 people they follow), comment on items and save things for later. A **Best of 2026** page
-(`/best/2026`) ranks the year's top 5 TV shows, books, films and albums. Phase 5
+(`/best/2026`) ranks the year's top 5 TV shows, books, films and albums from
+members' picks (each member picks up to 5 per section from item pages). Phase 5
 (URL scanning) is under way: members can fill in the add form from a link,
 with AI filling gaps from the page's text; tuning for more sites comes next.
 Phase 6 (moderation) has started: members report content, moderators and

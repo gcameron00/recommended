@@ -53,11 +53,13 @@ async function searchAll(ctx) {
 }
 
 // "Best of <year>": the top 5 TV shows, books, films and albums, by
-// recommendations made that year. Open to visitors, like Browse.
+// members' picks, then recommendations made that year. Open to visitors,
+// like Browse; a member sees their own picks for the current year to edit.
 async function bestOfYear(ctx) {
   const year = best.validYear(ctx.params.year);
   if (!year) return notFound(ctx);
   const categories = await catalog.listCategories(ctx.env.DB);
   const sections = await best.bestOf(ctx.env, categories, year);
-  return page(ctx, `Best of ${year}`, v.bestOfPage({ year, sections, picks: best.PICKS[year] ?? null }));
+  const mine = ctx.member && year === best.pickYear() ? await best.memberPicks(ctx.env, ctx.member.id, year) : null;
+  return page(ctx, `Best of ${year}`, v.bestOfPage({ year, sections, mine }));
 }

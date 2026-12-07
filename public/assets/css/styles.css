@@ -985,3 +985,8 @@ ol.ranked li::before {
   font-size: 1.25rem;
   line-height: 1.2;
 }
+
+/* "Your picks" on the Best of page: Remove sits after the name. */
+.your-picks li form {
+  margin-left: 0.5rem;
+}

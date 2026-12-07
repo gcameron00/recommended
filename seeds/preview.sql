@@ -77,3 +77,9 @@ INSERT OR IGNORE INTO flags (id, target_type, target_id, item_id, author_id, rea
   ('seed-flag-1', 'item',           'seed-item-stuebli',   'seed-item-stuebli',   'seed-admin'    , 'expired', 'I think it closed in November.', 'seed-member-2', '2026-12-01T10:00:00.000Z'),
   ('seed-flag-2', 'comment',        'seed-comment-3',      'seed-item-detective', 'seed-moderator', 'wrong',     'No date announced yet as far as I know.', 'seed-member-1', '2026-12-02T10:00:00.000Z'),
   ('seed-flag-3', 'recommendation', 'seed-admin',          'seed-item-trattoria', 'seed-admin',     'spam',      NULL, 'seed-member-2', '2026-12-03T10:00:00.000Z');
+
+-- Best of 2026 picks (migration 0010): Sam and Robin both pick the series,
+-- so it tops TV shows.
+INSERT OR IGNORE INTO best_picks (member_id, item_id, year, created_at) VALUES
+  ('seed-member-1', 'seed-item-detective', 2026, '2026-12-01T10:00:00.000Z'),
+  ('seed-member-2', 'seed-item-detective', 2026, '2026-12-02T10:00:00.000Z');
