@@ -44,8 +44,8 @@ test("launch categories are made of groups plus their own attributes", async () 
 test("anyone can browse categories and items", async () => {
   const env = makeEnv();
   const browse = await (await call(env, "/categories")).text();
-  assert.match(browse, /Restaurant<\/strong><\/a>\s*<span class="muted small">2 items/);
-  assert.match(browse, /TV Series<\/strong><\/a>\s*<span class="muted small">1 item</);
+  assert.match(browse, /<strong>Restaurant<\/strong><span class="muted small">2 things<\/span><span class="tile-desc">Somewhere to eat\.<\/span>/);
+  assert.match(browse, /<strong>TV Series<\/strong><span class="muted small">1 thing</);
 
   const list = await (await call(env, "/categories/restaurant")).text();
   assert.match(list, /Trattoria Esempio/);

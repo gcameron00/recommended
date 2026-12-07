@@ -110,6 +110,11 @@ async function ownUnusedImage(env, member, imageId) {
 
 // ---- Browsing --------------------------------------------------------------
 
+// The category page's own parameters: q, sort, following and f:… filters.
+function* pageParams(searchParams) {
+  for (const [k, v] of searchParams) if (k === "q" || k === "sort" || k === "following" || k.startsWith("f:")) yield [k, v];
+}
+
 async function browse(ctx) {
   const categories = await catalog.listCategories(ctx.env.DB);
   return page(ctx, "Browse", v.categoriesPage({ categories, member: ctx.member }));
@@ -126,7 +131,17 @@ async function browseCategory(ctx) {
   const following = followingScope(ctx);
   const items = await lists.search(ctx.env, { categoryId: category.id, q, filters, chosen, sort, following });
   await people.addFaces(ctx.env, items, ctx.member?.id, { onlyFollowed: !!following });
-  return page(ctx, category.name, categoryPage({ category, items, member: ctx.member, filters, chosen, q, sort, following: !!following }));
+  const categories = await catalog.listCategories(ctx.env.DB);
+  // Only the parameters the page understands are carried into its links.
+  const kept = new URLSearchParams([...pageParams(ctx.url.searchParams)]);
+  return page(
+    ctx,
+    category.name,
+    categoryPage({ category, categories, items, member: ctx.member, filters, chosen, q, sort, following: !!following, params: kept }),
+    200,
+    {},
+    '<script defer src="/assets/js/browse.js"></script>',
+  );
 }
 
 // ---- Items -----------------------------------------------------------------

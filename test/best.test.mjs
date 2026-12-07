@@ -145,5 +145,5 @@ test("other years: 404 before 2026 and after this year; /best goes to this year"
 
 test("Browse links to the page", async () => {
   const env = makeEnv();
-  assert.match(await (await call(env, "/categories")).text(), new RegExp(`href="/best/${YEAR}">Best of ${YEAR}`));
+  assert.match(await (await call(env, "/categories")).text(), new RegExp(`class="promo" href="/best/${YEAR}">[\\s\\S]*?<strong>Best of ${YEAR}</strong>`));
 });

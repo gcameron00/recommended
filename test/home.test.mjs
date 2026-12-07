@@ -55,7 +55,7 @@ test("things without a picture get an illustration; approved pictures show", asy
   const env = makeEnv();
   const cookie = await login(env, "member1@example.com");
   const before = await page(env, "/categories/restaurant", cookie);
-  assert.match(before, /<span class="row-pic art hue-\d" aria-hidden="true"><svg class="art-icon"/);
+  assert.match(before, /<span class="card-pic art hue-\d" aria-hidden="true"><svg class="art-icon"/);
 
   await env.DB.prepare(
     "INSERT INTO images (id, r2_key, content_type, bytes, uploaded_by, status) VALUES ('img-1', 'images/img-1.jpg', 'image/jpeg', 100, 'seed-member-1', 'approved'), ('img-2', 'images/img-2.jpg', 'image/jpeg', 100, 'seed-member-1', 'pending')",
@@ -63,7 +63,7 @@ test("things without a picture get an illustration; approved pictures show", asy
   await env.DB.prepare("UPDATE items SET image_id = 'img-1' WHERE id = 'seed-item-trattoria'").run();
   await env.DB.prepare("UPDATE items SET image_id = 'img-2' WHERE id = 'seed-item-stuebli'").run();
   const after = await page(env, "/categories/restaurant", cookie);
-  assert.match(after, /<span class="row-pic"><img src="\/images\/img-1\.jpg"/);
+  assert.match(after, /<span class="card-pic"><img src="\/images\/img-1\.jpg"/);
   assert.doesNotMatch(after, /img-2/, "pending pictures stay out of lists");
 });
 
