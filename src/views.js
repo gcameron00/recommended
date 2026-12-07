@@ -104,7 +104,7 @@ ${saved ? notice("Saved.") : ""}${notice(error, "error")}
   <button>Save</button>
 </form>
 <p class="muted small"><a href="/members/${e(member.id)}">See your public page</a>: your name, photo, about you and recommendations. Never your email.</p>
-<p class="small"><a href="/following">People you follow</a> · <a href="/saved">Saved for later</a></p>
+<p class="small"><a href="/following">People you follow</a> · <a href="/saved">Saved for later</a> · <a href="/my-top-5">My top 5 of the year</a></p>
 <dl class="facts">
   <dt>Email</dt><dd>${e(member.email)} <span class="muted">(private)</span></dd>
   <dt>Role</dt><dd>${e(ROLE_LABELS[member.role])}</dd>

@@ -336,7 +336,7 @@ ${item ? "" : '<script defer src="/assets/js/similar.js"></script>'}`;
 
 export function itemPage({
   suggested = false, item, category, canEdit, image = null, viewer = null, recommendations = [], photos = {}, recError = null,
-  comments = [], commentError = null, commentDraft = "", saved = false, followedIds = new Set(),
+  comments = [], commentError = null, commentDraft = "", saved = false, followedIds = new Set(), bestPick = null,
 }) {
   const rows = category.attributes
     .map((a) => {
@@ -367,21 +367,28 @@ ${link}
 ${rows ? `<dl class="facts">${rows}</dl>` : ""}
 ${maps}
 <p class="muted small">Added by <a href="/members/${e(item.created_by)}">${e(item.created_by_name)}</a> on ${e(item.created_at.slice(0, 10))}</p>
-${itemActions({ item, canEdit, viewer, saved })}
+${itemActions({ item, canEdit, viewer, saved, bestPick })}
 ${recommendationsSection({ item, recommendations, photos, viewer, recError, followedIds })}
 ${commentsSection({ item, comments, photos, viewer, commentError, commentDraft })}`;
 }
 
-// Edit (for whoever may) and save for later (for members).
-function itemActions({ item, canEdit, viewer, saved }) {
+// Edit (for whoever may), save for later and pick for Best of the year
+// (for members).
+function itemActions({ item, canEdit, viewer, saved, bestPick = null }) {
   const edit = canEdit ? `<a class="button secondary" href="/items/${e(item.id)}/edit">Edit</a>` : "";
   const save = !viewer
     ? ""
     : saved
       ? `<form method="post" action="/items/${e(item.id)}/unsave" class="inline"><span class="saved-mark">Saved for later</span> <button class="link">Remove</button></form>`
       : `<form method="post" action="/items/${e(item.id)}/save" class="inline"><button class="secondary">Save for later</button></form>`;
+  const pick = !viewer || !bestPick
+    ? ""
+    : bestPick.picked
+      ? `<form method="post" action="/items/${e(item.id)}/unpick" class="inline"><span class="saved-mark">★ In your <a href="/best/${bestPick.year}">Best of ${bestPick.year}</a></span> <button class="link">Remove</button></form>`
+      : `<form method="post" action="/items/${e(item.id)}/pick" class="inline"><button class="secondary">☆ Pick for Best of ${bestPick.year}</button></form>`;
   const report = viewer && viewer.id !== item.created_by ? `<a class="small report-link" href="/items/${e(item.id)}/report">Report</a>` : "";
-  return edit || save || report ? `<div class="row-buttons item-actions">${edit}${save}${report}</div>` : "";
+  const actions = edit || save || pick || report ? `<div class="row-buttons item-actions">${edit}${save}${pick}${report}</div>` : "";
+  return `${notice(bestPick?.error, "error")}${actions}`;
 }
 
 function commentsSection({ item, comments, photos, viewer, commentError, commentDraft }) {
@@ -540,7 +547,7 @@ function followButton(member, viewer, isFollowing) {
     : `<form method="post" action="/members/${e(member.id)}/follow" class="inline"><button>Follow</button></form>`;
 }
 
-export function memberPage({ member, photo, recommendations, viewer, isFollowing = false }) {
+export function memberPage({ member, photo, recommendations, viewer, isFollowing = false, topFive = "" }) {
   const list = recommendations
     .map(
       (r) => `<li class="rec">
@@ -556,7 +563,8 @@ export function memberPage({ member, photo, recommendations, viewer, isFollowing
   ${followButton(member, viewer, isFollowing)}</div>
 </div>
 ${member.bio ? `<p class="bio">${e(member.bio)}</p>` : ""}
-${viewer?.id === member.id ? '<p class="muted small">This is how other people see you. <a href="/me">Edit your profile</a></p>' : ""}
+${viewer?.id === member.id ? '<p class="muted small">This is how other people see you. <a href="/me">Edit your profile</a> · <a href="/my-top-5">Edit your top 5</a></p>' : ""}
+${topFive}
 <h2>${recommendations.length ? `Recommends ${recommendations.length} ${recommendations.length === 1 ? "thing" : "things"}` : "No recommendations yet"}</h2>
 ${list ? `<ul class="rec-list">${list}</ul>` : ""}`;
 }

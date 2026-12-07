@@ -10,6 +10,9 @@ import * as people from "../people.js";
 import { isActive } from "../auth.js";
 import { memberPage, savedPage, followingPage } from "../views-catalog.js";
 import { messagePage } from "../views.js";
+import * as best from "../best.js";
+import * as catalog from "../catalog.js";
+import { memberTopFive } from "../views-browse.js";
 
 export const memberRoutes = [
   ["GET", "/members/:id", showMember],
@@ -22,12 +25,17 @@ export const memberRoutes = [
 async function showMember(ctx) {
   const member = await ctx.env.DB.prepare("SELECT * FROM members WHERE id = ?").bind(ctx.params.id).first();
   if (!member || !isActive(member)) return notFound(ctx, "member");
-  const [photo, recommendations, isFollowing] = await Promise.all([
+  const year = best.pickYear();
+  const [photo, recommendations, isFollowing, picks, categories] = await Promise.all([
     images.loadImage(ctx.env, member.photo_id),
     recs.byMember(ctx.env, member.id),
     people.isFollowing(ctx.env, ctx.member?.id, member.id),
+    best.memberPicks(ctx.env, member.id, year),
+    catalog.listCategories(ctx.env.DB),
   ]);
-  return page(ctx, member.display_name, memberPage({ member, photo, recommendations, viewer: ctx.member, isFollowing }));
+  const sections = best.SECTIONS.map((s) => ({ ...s, category: best.matchCategory(s, categories) }));
+  const topFive = memberTopFive({ year, sections, picks });
+  return page(ctx, member.display_name, memberPage({ member, photo, recommendations, viewer: ctx.member, isFollowing, topFive }));
 }
 
 async function followMember(ctx) {

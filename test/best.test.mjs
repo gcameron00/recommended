@@ -1,23 +1,32 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv, call } from "./helpers.mjs";
-import { validYear, matchCategory, SECTIONS } from "../src/best.js";
+import { makeEnv, call, login } from "./helpers.mjs";
+import { validYear, matchCategory, sectionFor, SECTIONS } from "../src/best.js";
 
+const YEAR = new Date().getUTCFullYear();
 const MEMBERS = ["seed-admin", "seed-moderator", "seed-member-1", "seed-member-2", "seed-reviewer"];
+const now = () => new Date().toISOString();
 
 async function run(env, sql, ...binds) {
   await env.DB.prepare(sql).bind(...binds).run();
 }
 
-// An item with `inYear` recommendations dated in 2026 and `before` dated in
-// 2025, from different members.
-async function item(env, id, category, name, inYear, before = 0) {
+async function addItem(env, id, category, name) {
   await run(env, "INSERT INTO items (id, category_id, name, created_by, created_at) VALUES (?, ?, ?, 'seed-admin', '2025-06-01T00:00:00.000Z')", id, category, name);
-  const dates = [...Array(inYear).fill("2026-03-01T00:00:00.000Z"), ...Array(before).fill("2025-12-31T23:59:59.000Z")];
-  for (const [n, date] of dates.entries()) {
-    await run(env, "INSERT INTO recommendations (item_id, member_id, created_at, updated_at) VALUES (?, ?, ?, ?)", id, MEMBERS[n], date, date);
-  }
 }
+
+// `picks` members pick it this year; `recs` members recommend it this year.
+async function item(env, id, category, name, { picks = 0, recs = 0 } = {}) {
+  await addItem(env, id, category, name);
+  for (const m of MEMBERS.slice(0, picks)) await run(env, "INSERT INTO best_picks (member_id, item_id, year) VALUES (?, ?, ?)", m, id, YEAR);
+  for (const m of MEMBERS.slice(0, recs)) await run(env, "INSERT INTO recommendations (item_id, member_id, created_at, updated_at) VALUES (?, ?, ?, ?)", id, m, now(), now());
+}
+
+const section = (html, title) => {
+  const start = html.indexOf(`<h2>${title}</h2>`);
+  return start < 0 ? "" : html.slice(start, html.indexOf("</section>", start));
+};
+const names = (html) => [...html.matchAll(/<li><a href="\/items\/[^"]+">([^<]+)</g)].map((m) => m[1]);
 
 test("finds categories by id or name, ignoring case, spaces and plurals", () => {
   const [tv, books, films] = SECTIONS;
@@ -25,77 +34,116 @@ test("finds categories by id or name, ignoring case, spaces and plurals", () => 
   assert.equal(matchCategory(books, [{ id: "reading", name: "Books" }])?.id, "reading");
   assert.equal(matchCategory(films, [{ id: "movie", name: "Movie" }])?.id, "movie");
   assert.equal(matchCategory(films, [{ id: "restaurant", name: "Restaurant" }]), null);
+  assert.equal(sectionFor({ id: "restaurant", name: "Restaurant" }), null);
+  assert.equal(sectionFor({ id: "album", name: "Album" })?.title, "Albums");
 });
 
 test("the page exists from 2026 to this year", () => {
-  const now = new Date("2027-03-01T00:00:00Z");
-  assert.equal(validYear("2026", now), 2026);
-  assert.equal(validYear("2027", now), 2027);
-  assert.equal(validYear("2028", now), null);
-  assert.equal(validYear("2025", now), null);
-  assert.equal(validYear("abcd", now), null);
+  const at = new Date("2027-03-01T00:00:00Z");
+  assert.equal(validYear("2026", at), 2026);
+  assert.equal(validYear("2027", at), 2027);
+  assert.equal(validYear("2028", at), null);
+  assert.equal(validYear("2025", at), null);
+  assert.equal(validYear("abcd", at), null);
 });
 
-test("best of 2026: top 5 per category by that year's recommendations", async () => {
+test("ranks by members' picks, then that year's recommendations; top 5 only", async () => {
   const env = makeEnv();
   await run(env, "INSERT INTO categories (id, name, position) VALUES ('film', 'Film', 3), ('album', 'Album', 4)");
-  // Films: six, so one drops off. "Old Favourite" has the most overall, but
-  // most of them came before 2026.
-  await item(env, "f1", "film", "Film One", 5);
-  await item(env, "f2", "film", "Film Two", 4);
-  await item(env, "f3", "film", "Film Three", 3);
-  await item(env, "f4", "film", "Film Four", 2);
-  await item(env, "f5", "film", "Film Five", 1, 1);
-  await item(env, "f6", "film", "Old Favourite", 1, 4);
-  await item(env, "f7", "film", "Only Last Year", 0, 5);
+  await item(env, "f1", "film", "Most Picked", { picks: 3 });
+  await item(env, "f2", "film", "Picked Twice", { picks: 2, recs: 1 });
+  await item(env, "f3", "film", "Picked Once", { picks: 1 });
+  await item(env, "f4", "film", "Much Recommended", { recs: 4 });
+  await item(env, "f5", "film", "Recommended Twice", { recs: 2 });
+  await item(env, "f6", "film", "Recommended Once", { recs: 1 });
+  await addItem(env, "f7", "film", "Neither");
 
-  const res = await call(env, "/best/2026");
-  assert.equal(res.status, 200);
-  const html = await res.text();
-  assert.match(html, /<h1>Best of 2026<\/h1>/);
-  const section = (title) => html.slice(html.indexOf(`<h2>${title}</h2>`), html.indexOf("</section>", html.indexOf(`<h2>${title}</h2>`)));
+  const html = await (await call(env, `/best/${YEAR}`)).text();
+  const films = section(html, "Films");
+  assert.deepEqual(names(films), ["Most Picked", "Picked Twice", "Picked Once", "Much Recommended", "Recommended Twice"]);
+  assert.match(films, /Picked by Ada \(admin\), Mo \(moderator\), Sam/);
+  assert.match(films, /Picked by [^<]+ · 1 recommendation in /);
+  assert.match(section(html, "Books"), /no Book category yet/);
+  assert.match(section(html, "Albums"), /Nobody has picked or recommended any albums/);
+});
 
-  const films = section("Films");
-  const names = [...films.matchAll(/href="\/items\/[^"]+">([^<]+)</g)].map((m) => m[1]);
-  assert.deepEqual(names, ["Film One", "Film Two", "Film Three", "Film Four", "Old Favourite"], "ties go to most recommended overall; only 5");
-  assert.match(films, /5 recommendations in 2026/);
-  assert.match(films, /1 recommendation in 2026/);
+test("2026 from the seed: the sample series is picked by Sam and Robin", async () => {
+  const env = makeEnv();
+  const html = await (await call(env, "/best/2026")).text();
+  assert.match(section(html, "TV shows"), /The Sample Detective \(sample\)<\/a>\s*<span class="muted small">Picked by Sam, Robin/);
+});
 
-  assert.doesNotMatch(html, /<h2>TV shows<\/h2>/, "2026's TV ranking is replaced by Kris's picks");
-  assert.match(section("Books"), /no Book category yet/);
-  assert.match(section("Albums"), /Nothing recommended in 2026 yet/);
+test("members pick from an item page, up to 5 per category", async () => {
+  const env = makeEnv();
+  const cookie = await login(env, "member2@example.com"); // Robin
+  for (let n = 1; n <= 6; n++) await addItem(env, `tv${n}`, "tv-series", `Show ${n}`);
+
+  // Visitors see no pick button; members do, on TV but not on restaurants.
+  assert.doesNotMatch(await (await call(env, "/items/tv1")).text(), /Pick for Best of/);
+  assert.match(await (await call(env, "/items/tv1", { cookie })).text(), new RegExp(`☆ Pick for Best of ${YEAR}`));
+  assert.doesNotMatch(await (await call(env, "/items/seed-item-trattoria", { cookie })).text(), /Pick for Best of/);
+  assert.equal((await call(env, "/items/seed-item-trattoria/pick", { method: "POST", cookie })).status, 400);
+
+  // Robin's seeded 2026 pick counts towards the limit only in 2026.
+  const already = YEAR === 2026 ? 1 : 0;
+  for (let n = 1; n <= 5 - already; n++) {
+    assert.equal((await call(env, `/items/tv${n}/pick`, { method: "POST", cookie })).status, 303);
+  }
+  const full = await call(env, "/items/tv6/pick", { method: "POST", cookie });
+  assert.equal(full.status, 400);
+  assert.match(await full.text(), /already picked 5 tv shows/);
+  assert.match(await (await call(env, "/items/tv1", { cookie })).text(), new RegExp(`In your <a href="/best/${YEAR}">Best of ${YEAR}</a>`));
+
+  // The Best of page shows a summary with a link to edit.
+  const best = await (await call(env, `/best/${YEAR}`, { cookie })).text();
+  assert.match(best, /<h2>Your top 5<\/h2>/);
+  assert.match(best, /href="\/my-top-5">Edit your top 5/);
+});
+
+test("'My top 5': add from a list, remove, and it shows on the member's page", async () => {
+  const env = makeEnv();
+  const cookie = await login(env, "member2@example.com"); // Robin
+  await addItem(env, "tvA", "tv-series", "Show A");
+  await addItem(env, "tvB", "tv-series", "Show B");
+
+  assert.equal((await call(env, "/my-top-5")).headers.get("Location"), "/login", "members only");
+  const mine = await (await call(env, "/my-top-5", { cookie })).text();
+  assert.match(mine, new RegExp(`<h1>My top 5 of ${YEAR}</h1>`));
+  assert.match(mine, /<option value="tvA">Show A<\/option>/);
+  assert.doesNotMatch(mine, /<option value="seed-item-trattoria">/, "only Best of categories");
+
+  const added = await call(env, "/my-top-5", { method: "POST", form: { item: "tvA" }, cookie });
+  assert.equal(added.headers.get("Location"), "/my-top-5");
+  const after = await (await call(env, "/my-top-5", { cookie })).text();
+  assert.match(after, /action="\/items\/tvA\/unpick"/);
+  assert.doesNotMatch(after, /<option value="tvA">/, "not offered twice");
+  assert.equal((await call(env, "/my-top-5", { method: "POST", form: { item: "seed-item-trattoria" }, cookie })).status, 400);
+  assert.equal((await call(env, "/my-top-5", { method: "POST", form: { item: "nope" }, cookie })).status, 400);
+
+  const page = await (await call(env, "/members/seed-member-2")).text();
+  assert.match(page, new RegExp(`<h2>Top 5 of ${YEAR}</h2>`));
+  assert.match(page, /Show A/);
+
+  const removed = await call(env, "/items/tvA/unpick", { method: "POST", form: { back: "mine" }, cookie });
+  assert.equal(removed.headers.get("Location"), "/my-top-5");
+  assert.doesNotMatch(await (await call(env, "/members/seed-member-2")).text(), /Show A/);
+});
+
+test("visitors see the ranking but no 'Your picks'", async () => {
+  const env = makeEnv();
+  const html = await (await call(env, `/best/${YEAR}`)).text();
+  assert.match(html, new RegExp(`<h1>Best of ${YEAR}</h1>`));
+  assert.doesNotMatch(html, /Your top 5/);
 });
 
 test("other years: 404 before 2026 and after this year; /best goes to this year", async () => {
   const env = makeEnv();
   assert.equal((await call(env, "/best/2025")).status, 404);
-  assert.equal((await call(env, `/best/${new Date().getUTCFullYear() + 1}`)).status, 404);
-  const res = await call(env, "/best");
-  assert.equal(res.headers.get("Location"), `/best/${new Date().getUTCFullYear()}`);
+  assert.equal((await call(env, `/best/${YEAR + 1}`)).status, 404);
+  assert.equal((await call(env, "/best")).headers.get("Location"), `/best/${YEAR}`);
 });
 
 test("Browse links to the page", async () => {
   const env = makeEnv();
-  const year = new Date().getUTCFullYear();
-  assert.match(await (await call(env, "/categories")).text(), new RegExp(`href="/best/${year}">Best of ${year}`));
-});
-
-test("2026 starts with Kris's TV picks instead of the TV ranking, linking to Apple TV", async () => {
-  const env = makeEnv();
-  const html = await (await call(env, "/best/2026")).text();
-  const picks = html.indexOf("Kris&#39;s picks");
-  const books = html.indexOf("<h2>Books</h2>");
-  assert.ok(picks > -1 && picks < books, "first, before Books");
-  assert.doesNotMatch(html, /The Sample Detective/);
-  const list = html.slice(picks, books);
-  const names = [...list.matchAll(/rel="noopener noreferrer">([^<]+)</g)].map((m) => m[1]);
-  assert.deepEqual(names, ["For All Mankind", "Paradise", "Chad Powers", "Arcane", "The Pitt"]);
-  assert.equal([...list.matchAll(/href="https:\/\/tv\.apple\.com\/ch\/show\//g)].length, 4);
-  assert.match(list, /href="https:\/\/www\.netflix\.com\/title\/81435684"/, "Arcane links to Netflix");
-  assert.match(list, /On Netflix/);
-
-  const bookPicks = html.slice(html.indexOf("Kris&#39;s picks: books"), html.indexOf("<h2>Films</h2>"));
-  assert.match(bookPicks, /The Will of the Many/);
-  assert.match(bookPicks, /Dungeon Crawler Carl/);
-  assert.match(bookPicks, /href="https:\/\/www\.amazon\.co\.uk\/dp\//);
+  assert.match(await (await call(env, "/categories")).text(), new RegExp(`href="/best/${YEAR}">Best of ${YEAR}`));
 });

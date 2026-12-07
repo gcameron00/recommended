@@ -130,51 +130,90 @@ ${member ? `<p><a class="button" href="/items/new/${e(category.id)}">Add a ${e(c
 ${itemList(items, { showCategory: false, empty: following ? "Nothing here from the people you follow. Try everyone." : active ? "Nothing matches. Try fewer filters." : "Nothing here yet." })}`;
 }
 
-// A hand-picked list: each entry links out (in a new tab), with a short
-// note such as where to watch it or who wrote it.
-function picksSection(picks) {
-  const rows = picks.items
-    .map(
-      (p) => `<li><a href="${e(p.url)}" target="_blank" rel="noopener noreferrer">${e(p.name)}</a>
-  <span class="muted small">${e(p.where)} · ${e(p.link ?? picks.link)} ↗</span></li>`,
-    )
-    .join("");
-  return `<section class="picks"><h2>${e(picks.title)}</h2><ol class="ranked">${rows}</ol></section>`;
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+// One ranked item: picks (and who), then that year's recommendations.
+function rankedRow(i, year) {
+  const parts = [];
+  if (i.pick_count) parts.push(`Picked by ${e(i.pickers)}`);
+  if (i.year_count) parts.push(`${plural(i.year_count, "recommendation", "recommendations")} in ${year}`);
+  return `<li><a href="/items/${e(i.id)}">${e(i.name)}</a>
+  <span class="muted small">${parts.join(" · ")}</span></li>`;
 }
 
-// "Best of <year>": four sections, each a numbered top 5.
-export function bestOfPage({ year, sections, picks = null }) {
-  // The ranked sections, by name ("books, films and albums"), unless a
-  // hand-picked list replaces one.
-  const ranked = sections.filter((s) => !picks?.[s.title]?.replaces).map((s) => s.title.toLowerCase());
-  const names = ranked.length > 1 ? `${ranked.slice(0, -1).join(", ")} and ${ranked.at(-1)}` : ranked[0];
-  const intro = `The top 5 ${names}, by how many members recommended them during ${year}${picks ? ", plus Kris's own picks" : ""}.`;
+// A member's top 5 for the year, grouped by section. With `edit`, each has
+// a Remove button and a list to add from (the "My top 5" page); without,
+// it's a summary with a link there.
+function topFive({ year, sections, mine, edit = false, options = {} }) {
+  const limit = 5;
+  return sections
+    .filter((s) => s.category)
+    .map((s) => {
+      const items = mine.filter((p) => p.category_id === s.category.id);
+      const rows = items
+        .map(
+          (p) => `<li><a href="/items/${e(p.id)}">${e(p.name)}</a>${
+            edit
+              ? ` <form method="post" action="/items/${e(p.id)}/unpick" class="inline"><input type="hidden" name="back" value="mine"><button class="link">Remove</button></form>`
+              : ""
+          }</li>`,
+        )
+        .join("");
+      const choices = options[s.category.id] ?? [];
+      const add =
+        edit && items.length < limit
+          ? choices.length
+            ? `<form method="post" action="/my-top-5" class="row-form add-pick">
+  <select name="item" aria-label="Add to your ${e(s.title.toLowerCase())}" required><option value="">Choose from the site…</option>${choices.map((c) => `<option value="${e(c.id)}">${e(c.name)}</option>`).join("")}</select>
+  <button>Add</button></form>`
+            : ""
+          : "";
+      const empty = edit ? "" : '<p class="muted small">None yet.</p>';
+      return `<h3>${e(s.title)} <span class="muted small">${items.length} of ${limit}</span></h3>
+${rows ? `<ol class="list picks">${rows}</ol>` : empty}
+${add}${edit ? `<p class="muted small">Not on the site? <a href="/items/new/${e(s.category.id)}">Add it to ${e(s.category.name)}</a>, then pick it.</p>` : ""}`;
+    })
+    .join("\n");
+}
+
+// "My top 5 of <year>": where a member enters their picks.
+export function myTopPage({ year, sections, mine, options, error = null }) {
+  const groups = topFive({ year, sections, mine, edit: true, options });
+  return `<p class="muted small"><a href="/best/${year}">Best of ${year}</a> ›</p>
+<h1>My top 5 of ${year}</h1>
+<p class="muted">Choose up to 5 of each from things on the site. Your top 5 shows on your public page, and every member's picks make up the <a href="/best/${year}">Best of ${year}</a>. You can also pick from an item's own page.</p>
+${error ? `<p class="notice error">${e(error)}</p>` : ""}
+${groups || '<p class="muted">There are no Best of categories yet.</p>'}`;
+}
+
+// A member's top 5 on their public page (nothing if they have none).
+export function memberTopFive({ year, sections, picks }) {
+  if (!picks.length) return "";
+  return `<section class="member-top"><h2>Top 5 of ${year}</h2>
+${topFive({ year, sections: sections.filter((s) => s.category && picks.some((p) => p.category_id === s.category.id)), mine: picks })}</section>`;
+}
+
+// "Best of <year>": each section a numbered top 5 of members' picks, and,
+// for a member in the current year, their own picks to edit.
+export function bestOfPage({ year, sections, mine = null }) {
   const body = sections
     .map((s) => {
       let content;
       if (!s.category) {
         content = `<p class="muted">There's no ${e(s.noun)} category yet, so nothing to rank.</p>`;
       } else if (!s.items.length) {
-        content = `<p class="muted">Nothing recommended in ${year} yet.</p>`;
+        content = `<p class="muted">Nobody has picked or recommended any ${e(s.title.toLowerCase())} in ${year} yet.</p>`;
       } else {
-        const rows = s.items
-          .map(
-            (i) => `<li><a href="/items/${e(i.id)}">${e(i.name)}</a>
-  <span class="muted small">${i.year_count} ${i.year_count === 1 ? "recommendation" : "recommendations"} in ${year}</span></li>`,
-          )
-          .join("");
-        content = `<ol class="ranked">${rows}</ol>`;
+        content = `<ol class="ranked">${s.items.map((i) => rankedRow(i, year)).join("")}</ol>`;
       }
       const more = s.category && s.items.length ? `<p class="small"><a href="/categories/${e(s.category.id)}">See all in ${e(s.category.name)}</a></p>` : "";
-      const section = `<section><h2>${e(s.title)}</h2>${content}${more}</section>`;
-      // Hand-picked lists go straight after the members' ranking, or
-      // replace it.
-      const pick = picks?.[s.title];
-      if (!pick) return section;
-      return pick.replaces ? picksSection(pick) : `${section}\n${picksSection(pick)}`;
+      return `<section><h2>${e(s.title)}</h2>${content}${more}</section>`;
     })
     .join("\n");
   return `<h1>Best of ${year}</h1>
-<p class="muted">${intro}</p>
+<p class="muted">Members each pick up to 5 TV shows, books, films and albums. The most picked come first, then the most recommended during ${year}.</p>
+${mine ? `<section class="your-picks"><h2>Your top 5</h2>
+${mine.length ? topFive({ year, sections, mine }) : '<p class="muted">You haven\'t picked anything yet.</p>'}
+<p><a class="button" href="/my-top-5">${mine.length ? "Edit your top 5" : "Choose your top 5"}</a></p></section>` : ""}
 ${body}`;
 }

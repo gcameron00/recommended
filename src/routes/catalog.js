@@ -14,6 +14,7 @@ import { categoryPage } from "../views-browse.js";
 import * as sugg from "../suggestions.js";
 import * as people from "../people.js";
 import * as scanner from "../scan.js";
+import * as best from "../best.js";
 import { followingScope } from "./home.js";
 
 const ADMIN = { auth: true, admin: true };
@@ -33,6 +34,8 @@ export const catalogRoutes = [
   ["POST", "/items/:id/withdraw", withdrawItem, { auth: true }],
   ["POST", "/items/:id/save", saveItem, { auth: true }],
   ["POST", "/items/:id/unsave", unsaveItem, { auth: true }],
+  ["POST", "/items/:id/pick", pickItem, { auth: true }],
+  ["POST", "/items/:id/unpick", unpickItem, { auth: true }],
   ["POST", "/items/:id/comments", addComment, { auth: true }],
   ["GET", "/comments/:id/edit", editCommentForm, { auth: true }],
   ["POST", "/comments/:id/edit", updateComment, { auth: true }],
@@ -264,15 +267,16 @@ async function showItem(ctx) {
 
 // The item page, optionally with an error for the recommend or comment form
 // (and the comment being written, so it isn't lost).
-async function itemPageFor(ctx, item, { recError = null, commentError = null, commentDraft = "", status = 200 } = {}) {
+async function itemPageFor(ctx, item, { recError = null, commentError = null, commentDraft = "", pickError = null, status = 200 } = {}) {
   const viewerId = ctx.member?.id ?? null;
-  const [category, image, recommendations, comments, saved, followed] = await Promise.all([
+  const [category, image, recommendations, comments, saved, followed, picked] = await Promise.all([
     catalog.loadCategory(ctx.env.DB, item.category_id),
     images.loadImage(ctx.env, item.image_id),
     recs.forItem(ctx.env, item.id, viewerId),
     people.commentsFor(ctx.env, item.id),
     people.isSaved(ctx.env, viewerId, item.id),
     viewerId ? people.following(ctx.env, viewerId) : [],
+    best.isPicked(ctx.env, viewerId, item.id, best.pickYear()),
   ]);
   const photos = await images.approvedPhotos(ctx.env, [...recommendations, ...comments]);
   const body = v.itemPage({
@@ -290,6 +294,8 @@ async function itemPageFor(ctx, item, { recError = null, commentError = null, co
     commentDraft,
     saved,
     followedIds: new Set(followed.map((m) => m.id)),
+    // Best of the year: only for items in a Best of section.
+    bestPick: best.sectionFor(category) ? { year: best.pickYear(), picked, error: pickError } : null,
   });
   return page(ctx, item.name, body, status, {}, mapHead(category));
 }
@@ -329,6 +335,26 @@ async function unsaveItem(ctx) {
   await people.unsave(ctx.env, ctx.member, item.id);
   // From the saved list, go back to it.
   const back = (await form(ctx.request)).back === "saved" ? "/saved" : `/items/${item.id}`;
+  return redirect(back);
+}
+
+// ---- Best of the year picks --------------------------------------------------
+
+async function pickItem(ctx) {
+  const item = await catalog.loadItem(ctx.env.DB, ctx.params.id);
+  if (!item) return notFound(ctx, "item");
+  const category = await catalog.loadCategory(ctx.env.DB, item.category_id);
+  const result = await best.pick(ctx.env, ctx.member, item, category);
+  if (result.error) return itemPageFor(ctx, item, { pickError: result.error, status: 400 });
+  return redirect(`/items/${item.id}`);
+}
+
+async function unpickItem(ctx) {
+  const item = await catalog.loadItem(ctx.env.DB, ctx.params.id);
+  if (!item) return notFound(ctx, "item");
+  await best.unpick(ctx.env, ctx.member, item.id);
+  // From "My top 5", go back to it.
+  const back = (await form(ctx.request)).back === "mine" ? "/my-top-5" : `/items/${item.id}`;
   return redirect(back);
 }
 
