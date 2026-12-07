@@ -152,7 +152,9 @@ export function categoriesPage({ categories, member }) {
         ${c.description ? `<br><span class="muted small">${e(c.description)}</span>` : ""}</li>`,
     )
     .join("");
+  const year = new Date().getUTCFullYear();
   return `<h1>Browse</h1>
+<p><a href="/best/${year}">Best of ${year}</a> <span class="muted small">the year's top TV shows, books, films and albums</span></p>
 <ul class="cards">${cards}</ul>
 ${member ? '<p><a class="button" href="/items/new">Add something</a></p>' : ""}`;
 }

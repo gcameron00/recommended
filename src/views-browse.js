@@ -61,6 +61,7 @@ export function homePage({ member, trending, recommended, newest, categories, fe
   return `<h1>Hello, ${e(member.display_name)}</h1>
 ${searchBox("", { member, following })}
 <nav class="chips" aria-label="Categories">${cats}</nav>
+<p class="small"><a href="/best/${new Date().getUTCFullYear()}">Best of ${new Date().getUTCFullYear()}</a>: the year's top TV shows, books, films and albums</p>
 <section><h2>From people you follow</h2>${fromFollowed}
 ${followsAnyone ? '<p class="small"><a href="/following">People you follow</a></p>' : ""}</section>
 ${toggle}
@@ -127,4 +128,31 @@ ${member ? `<p><a class="button" href="/items/new/${e(category.id)}">Add a ${e(c
 </form>
 <p class="muted small">${items.length} ${items.length === 1 ? "result" : "results"}</p>
 ${itemList(items, { showCategory: false, empty: following ? "Nothing here from the people you follow. Try everyone." : active ? "Nothing matches. Try fewer filters." : "Nothing here yet." })}`;
+}
+
+// "Best of <year>": four sections, each a numbered top 5.
+export function bestOfPage({ year, sections }) {
+  const body = sections
+    .map((s) => {
+      let content;
+      if (!s.category) {
+        content = `<p class="muted">There's no ${e(s.noun)} category yet, so nothing to rank.</p>`;
+      } else if (!s.items.length) {
+        content = `<p class="muted">Nothing recommended in ${year} yet.</p>`;
+      } else {
+        const rows = s.items
+          .map(
+            (i) => `<li><a href="/items/${e(i.id)}">${e(i.name)}</a>
+  <span class="muted small">${i.year_count} ${i.year_count === 1 ? "recommendation" : "recommendations"} in ${year}</span></li>`,
+          )
+          .join("");
+        content = `<ol class="ranked">${rows}</ol>`;
+      }
+      const more = s.category && s.items.length ? `<p class="small"><a href="/categories/${e(s.category.id)}">See all in ${e(s.category.name)}</a></p>` : "";
+      return `<section><h2>${e(s.title)}</h2>${content}${more}</section>`;
+    })
+    .join("\n");
+  return `<h1>Best of ${year}</h1>
+<p class="muted">The top 5 in each category, by how many members recommended them during ${year}.</p>
+${body}`;
 }
