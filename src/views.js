@@ -3,7 +3,8 @@
 import { escape as e } from "./lib/http.js";
 import { SITE_NAME } from "./email.js";
 import { figure, ACCEPT, IMAGE_HELP } from "./views-images.js";
-import { icon, LOGO_MARK } from "./icons.js";
+import { icon, categoryIcon, LOGO_MARK } from "./icons.js";
+import { shortDate } from "./lib/dates.js";
 
 const ROLE_LABELS = { member: "Member", moderator: "Moderator", admin: "Administrator" };
 
@@ -29,9 +30,12 @@ function sectionOf(path, member) {
 // Recommend in the middle. Review and Admin appear for those roles; Log out
 // is on the profile page. The top bar's search is left off the home and
 // search pages, which have their own.
-export function layout({ title, member = null, environment, body, head = "", path = "/" }) {
+export function layout({ title, member = null, environment, body, head = "", path = "/", categories = [] }) {
   const current = sectionOf(path, member);
   const here = (id) => (id === current ? ' aria-current="page"' : "");
+  // On a category's page, the sidebar marks the category rather than Browse.
+  const inCategory = categories.find((c) => path === `/categories/${c.id}`)?.id ?? null;
+  const sideHere = (id) => (inCategory && id === "browse" ? "" : here(id));
   const year = new Date().getUTCFullYear();
   const links = member
     ? [
@@ -52,10 +56,17 @@ export function layout({ title, member = null, environment, body, head = "", pat
         ...(member.role === "admin" ? [["admin", "/admin", "Admin", "settings"]] : []),
       ]
     : [];
-  const sideLink = ([id, href, label, ic]) => `<a href="${href}"${here(id)}>${icon(ic)}<span>${e(label)}</span></a>`;
+  const sideLink = ([id, href, label, ic]) => `<a href="${href}"${sideHere(id)}>${icon(ic)}<span>${e(label)}</span></a>`;
+  const catLinks = categories
+    .map(
+      (c) =>
+        `<a href="/categories/${e(c.id)}"${c.id === inCategory ? ' aria-current="page"' : ""}>${icon(categoryIcon(c))}<span>${e(c.name)}</span><em>${c.item_count}</em></a>`,
+    )
+    .join("");
   const side = `<aside class="side" aria-label="Main">
   <a class="logo" href="/">${LOGO_MARK}<span class="logo-word">${SITE_NAME}</span></a>
   <nav class="side-nav" aria-label="Main">${links.map(sideLink).join("")}</nav>
+  ${catLinks ? `<p class="side-label side-cats-label">Categories</p><nav class="side-nav side-cats" aria-label="Categories">${catLinks}</nav>` : ""}
   ${roleLinks.length ? `<p class="side-label">Looking after the site</p><nav class="side-nav" aria-label="Moderation">${roleLinks.map(sideLink).join("")}</nav>` : ""}
   ${member ? `<a class="button accent side-add" href="/items/new"${here("add")}>${icon("plus")}<span>Recommend</span></a>` : ""}
 </aside>`;
@@ -182,7 +193,7 @@ ${saved ? notice("Saved.") : ""}${notice(error, "error")}
 <dl class="facts">
   <dt>Email</dt><dd>${e(member.email)} <span class="muted">(private)</span></dd>
   <dt>Role</dt><dd>${e(ROLE_LABELS[member.role])}</dd>
-  <dt>Member since</dt><dd>${e(member.created_at.slice(0, 10))}</dd>
+  <dt>Member since</dt><dd>${shortDate(member.created_at)}</dd>
 </dl>
 <h2>Photo</h2>
 ${notice(photoMessage)}${notice(photoError, "error")}

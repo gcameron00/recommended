@@ -125,6 +125,7 @@ async function browseCategory(ctx) {
   const sort = lists.SORTS[params.get("sort")] ? params.get("sort") : "recommended";
   const following = followingScope(ctx);
   const items = await lists.search(ctx.env, { categoryId: category.id, q, filters, chosen, sort, following });
+  await people.addFaces(ctx.env, items, ctx.member?.id, { onlyFollowed: !!following });
   return page(ctx, category.name, categoryPage({ category, items, member: ctx.member, filters, chosen, q, sort, following: !!following }));
 }
 
