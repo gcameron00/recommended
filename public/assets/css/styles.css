@@ -1483,54 +1483,106 @@ ol.list.picks li form {
 
 /* ---- Tablet: the sidebar becomes an icon rail -------------------------------- */
 
-@media (max-width: 1079px) {
-  .shell {
-    grid-template-columns: 5.5rem minmax(0, 1fr);
-  }
+/* The icon rail: the sidebar folded to its icons. It keeps the full
+   sidebar's layout and only hides the words, so every icon stays exactly
+   where it was (the words stay in the page, unseen, as the links' names).
+   It's the default on tablets, and anyone can switch it with the button at
+   the foot of the sidebar (public/assets/js/side.js sets the class before
+   the page is drawn, and remembers the choice in this browser). */
+.side-rail .shell {
+  grid-template-columns: 4.75rem minmax(0, 1fr);
+}
 
-  .side {
-    align-items: center;
-    padding: 1rem 0.5rem;
-  }
+.side-rail .side {
+  overflow-x: hidden;
+}
 
-  .side .logo {
-    margin: 0 0 1rem;
-  }
+.side-rail .side .logo,
+.side-rail .side-nav a,
+.side-rail .side-label,
+.side-rail .side-toggle {
+  overflow: hidden;
+  white-space: nowrap;
+}
 
-  .side .logo-word,
-  .side-label {
-    display: none;
-  }
+.side-rail .side .logo-word,
+.side-rail .side-nav a span,
+.side-rail .side-nav a em,
+.side-rail .side-toggle span {
+  opacity: 0;
+}
 
-  .side-nav {
-    width: 100%;
-  }
+/* The logo keeps its left margin but not its right one, so the mark has
+   room and isn't clipped. */
+.side-rail .side .logo {
+  margin-right: 0;
+}
 
-  .side-nav + .side-nav {
-    margin-top: 0.75rem;
-    padding-top: 0.75rem;
-    border-top: 1px solid var(--line);
-  }
+/* Section headings become a short line at the same height. */
+.side-rail .side-label {
+  position: relative;
+  color: transparent;
+}
 
-  .side-nav a {
-    flex-direction: column;
-    gap: 0.2rem;
-    padding: 0.55rem 0.2rem;
-    font-size: 0.68rem;
-    text-align: center;
-  }
+.side-rail .side-label::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  border-top: 1px solid var(--line);
+}
 
-  .side .side-add {
-    width: 3.5rem;
-    height: 3.5rem;
-    padding: 0;
-    border-radius: 1.1rem;
-    align-self: center;
-  }
+/* Recommend becomes a round button, its icon where it was. */
+.side-rail .side .side-add {
+  width: 2.75rem;
+  margin-left: 0.5rem;
+  padding: 0;
+}
 
-  .side .side-add span {
-    display: none;
-  }
+.side-rail .side .side-add span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The collapse / expand button, under Recommend. */
+.side-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+  margin-top: 0.75rem;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+/* Visitors have no Recommend button: the toggle goes to the foot alone. */
+.side-toggle.alone {
+  margin-top: auto;
+}
+
+.side-toggle[hidden] {
+  display: none;
+}
+
+.side-toggle:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.side-rail .side-toggle .icon {
+  transform: scaleX(-1);
 }
 
 /* ---- Phone: top bar and bottom tab bar ---------------------------------------- */
@@ -3099,11 +3151,6 @@ main.page:has(> .profile) {
 }
 
 @media (max-width: 1079px) {
-  .side-cats-label,
-  .side-cats {
-    display: none;
-  }
-
   .feature {
     aspect-ratio: 16 / 9;
   }
