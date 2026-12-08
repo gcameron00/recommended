@@ -1,5 +1,7 @@
 // Pages for categories, attribute groups, pick-lists and items.
 
+import { icon } from "./icons.js";
+import { categoryTiles, bestOfPromo } from "./views-browse.js";
 import { when, shortDate } from "./lib/dates.js";
 import { escape as e } from "./lib/http.js";
 import { TYPES, fieldName, displayValue, formValue, locationPoint } from "./catalog.js";
@@ -145,19 +147,16 @@ ${notice(error, "error")}
 
 // ---- Browsing and items ----------------------------------------------------
 
+// Browse: search everything, then a tile for each category, and Best of.
 export function categoriesPage({ categories, member }) {
-  const cards = categories
-    .map(
-      (c) => `<li><a href="/categories/${e(c.id)}"><strong>${e(c.name)}</strong></a>
-        <span class="muted small">${c.item_count} ${c.item_count === 1 ? "item" : "items"}</span>
-        ${c.description ? `<br><span class="muted small">${e(c.description)}</span>` : ""}</li>`,
-    )
-    .join("");
-  const year = new Date().getUTCFullYear();
-  return `<h1>Browse</h1>
-<p><a href="/best/${year}">Best of ${year}</a> <span class="muted small">the year's top TV shows, books, films and albums</span></p>
-<ul class="cards">${cards}</ul>
-${member ? '<p><a class="button" href="/items/new">Add something</a></p>' : ""}`;
+  return `<div class="browse-title"><h1>Browse</h1>${member ? `<a class="button accent" href="/items/new">Add something</a>` : ""}</div>
+<form method="get" action="/search" class="home-search" role="search">
+  <label class="vh" for="browse-q">Search</label>${icon("search")}
+  <input id="browse-q" type="search" name="q" placeholder="Search everything" maxlength="100">
+  <button>Search</button>
+</form>
+${categoryTiles(categories, { describe: true })}
+${bestOfPromo()}`;
 }
 
 export function categoryItemsPage({ category, items, member }) {

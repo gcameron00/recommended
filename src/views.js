@@ -76,7 +76,7 @@ export function layout({ title, member = null, environment, body, head = "", pat
   const top = `<header class="top">
   <a class="logo top-logo" href="/">${LOGO_MARK}<span class="logo-word">${SITE_NAME}</span></a>
   ${
-    path === "/" || path.startsWith("/search")
+    path === "/" || path === "/categories" || path.startsWith("/search")
       ? '<span class="top-spacer"></span>'
       : `<form class="top-search" method="get" action="/search" role="search"><label class="vh" for="top-q">Search</label>${icon("search")}<input id="top-q" type="search" name="q" placeholder="Search by name" maxlength="100"></form>`
   }

@@ -1747,6 +1747,8 @@ ol.list.picks li form {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
+  min-width: 0;
+  max-width: 100%;
   color: var(--muted);
   font-size: 0.82rem;
   font-weight: 650;
@@ -1754,6 +1756,14 @@ ol.list.picks li form {
 
 .faces {
   display: inline-flex;
+  flex: none;
+}
+
+.who-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .faces .avatar {
@@ -2161,6 +2171,290 @@ a.card:hover {
   color: inherit;
 }
 
+/* ---- Browse (redesign, part 3) -------------------------------------------------- */
+
+main.page:has(> .browse-head),
+main.page:has(> .browse-title) {
+  max-width: 78rem;
+}
+
+.browse-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.browse-title h1 {
+  margin: 0;
+}
+
+.browse-title .button .icon {
+  margin-right: 0.3rem;
+}
+
+.browse-head > .muted {
+  margin: 0 0 0.5rem;
+}
+
+.cat-switch {
+  display: flex;
+  gap: 0.4rem;
+  margin: 0.25rem 0 1rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.cat-switch a {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.5rem;
+  padding: 0 0.95rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.cat-switch a[aria-current] {
+  background: var(--ink);
+  color: var(--bg);
+}
+
+/* The filter bar stays under the top bar while the grid scrolls. */
+.filter-bar {
+  position: sticky;
+  top: 3.9rem;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0 calc(-1 * var(--gutter)) 0.25rem;
+  padding: 0.5rem var(--gutter);
+  background: var(--bg);
+}
+
+.filters-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.filters-btn .count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.4rem;
+  height: 1.4rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.75rem;
+}
+
+.chips.quick {
+  flex: 1;
+  flex-wrap: nowrap;
+  min-width: 0;
+  margin: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.chips.quick a.chip {
+  flex: none;
+  gap: 0.3rem;
+  white-space: nowrap;
+}
+
+a.chip.on {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.results-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin: 0.25rem 0 1rem;
+}
+
+.results-head p {
+  margin: 0;
+}
+
+.results-head .sort {
+  margin-left: auto;
+}
+
+.results-head select {
+  width: auto;
+  min-height: 2.5rem;
+  padding-block: 0.3rem;
+  border-radius: 999px;
+  font-weight: 650;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14.5rem, 1fr));
+  gap: 1.25rem;
+}
+
+.empty {
+  padding: 3rem 1rem;
+  text-align: center;
+}
+
+/* The Filters drawer: from the right on computers, from the bottom on
+   phones. Browsers without popovers show it under the results instead. */
+.drawer {
+  padding: 1.25rem 1.5rem;
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.drawer:popover-open {
+  width: min(26rem, 100vw);
+  height: 100dvh;
+  max-height: none;
+  margin: 0 0 0 auto;
+  border: 0;
+  border-radius: 0;
+  overflow-y: auto;
+  box-shadow: 0 0 40px rgb(0 0 0 / 0.25);
+}
+
+.drawer::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
+
+.drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+}
+
+.drawer-head h2 {
+  margin: 0;
+}
+
+.drawer-close {
+  display: inline-grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.filter-form {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.filter-form fieldset {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.filter-form legend {
+  margin-bottom: 0.5rem;
+  padding: 0;
+}
+
+.opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+/* Options look like chips; the checkbox is there for keyboards and screen
+   readers. */
+.opt {
+  position: relative;
+  display: inline-flex;
+}
+
+.opt input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.opt span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0 0.95rem;
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+
+.opt input:checked + span {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.opt input:focus-visible + span {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.drawer-actions {
+  position: sticky;
+  bottom: -1.25rem;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0 -1.5rem -1.25rem;
+  padding: 1rem 1.5rem;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.drawer-actions > * {
+  flex: 1;
+  text-align: center;
+  justify-content: center;
+}
+
+/* Browse: bigger tiles with the category's description. */
+.tiles.big {
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+}
+
+.tiles.big .tile {
+  min-height: 11rem;
+}
+
+.tile-desc {
+  margin-top: 0.25rem;
+  font-size: 0.9rem;
+}
+
 @media (prefers-color-scheme: dark) {
   .art {
     background:
@@ -2239,5 +2533,36 @@ a.card:hover {
   .tile,
   .feature-pic img {
     transition: none;
+  }
+}
+
+@media (max-width: 719px) {
+  .filter-bar {
+    top: 3.4rem;
+  }
+
+  .grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+  }
+
+  .grid .card-body {
+    padding: 0.65rem 0.75rem 0.8rem;
+  }
+
+  .grid .card-body strong {
+    font-size: 0.95rem;
+  }
+
+  .grid .card-note {
+    display: none;
+  }
+
+  .drawer:popover-open {
+    width: 100%;
+    height: auto;
+    max-height: 88dvh;
+    margin: auto 0 0;
+    border-radius: 1.25rem 1.25rem 0 0;
   }
 }

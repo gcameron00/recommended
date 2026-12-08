@@ -53,19 +53,30 @@ function feature(item) {
   ${faces(item)}</span></a>`;
 }
 
-// Category tiles, with how many things each has.
-function tiles(categories, following) {
-  return `<section class="shelf"><div class="shelf-head"><h2>Browse by category</h2></div>
-<nav class="tiles" aria-label="Categories">${categories
+// Category tiles, with how many things each has (and, on the Browse page,
+// each category's description).
+export function categoryTiles(categories, { following = false, describe = false } = {}) {
+  return `<nav class="tiles${describe ? " big" : ""}" aria-label="Categories">${categories
     .map(
       (c) => `<a class="tile ${hue(c.id)}" href="/categories/${e(c.id)}${following ? "?following=1" : ""}">${icon(categoryIcon(c), "tile-icon")}
-  <strong>${e(c.name)}</strong><span class="muted small">${c.item_count} ${c.item_count === 1 ? "thing" : "things"}</span></a>`,
+  <strong>${e(c.name)}</strong><span class="muted small">${c.item_count} ${c.item_count === 1 ? "thing" : "things"}</span>${
+    describe && c.description ? `<span class="tile-desc">${e(c.description)}</span>` : ""
+  }</a>`,
     )
-    .join("")}</nav></section>`;
+    .join("")}</nav>`;
+}
+
+function tiles(categories, following) {
+  return `<section class="shelf"><div class="shelf-head"><h2>Browse by category</h2></div>
+${categoryTiles(categories, { following })}</section>`;
+}
+
+export function bestOfPromo() {
+  const year = new Date().getUTCFullYear();
+  return `<a class="promo" href="/best/${year}">${icon("trophy")}<span><strong>Best of ${year}</strong><span class="muted">The year's top TV shows, books, films and albums, picked by members</span></span>${icon("chevron", "icon tiny")}</a>`;
 }
 
 export function homePage({ member, trending, recommended, newest, categories, feed = [], followsAnyone = false, following = false, town = null, around = [] }) {
-  const year = new Date().getUTCFullYear();
   const scope = `<nav class="scope" aria-label="Whose recommendations">
   <a href="/"${following ? "" : ' aria-current="page"'}>Everyone</a><a href="/?following=1"${following ? ' aria-current="page"' : ""}>People I follow</a></nav>`;
   const none = following ? "Nothing from the people you follow yet." : null;
@@ -99,7 +110,7 @@ ${town && around.length ? shelf({ title: `Around ${town}`, hint: "Because you re
 ${shelf({ title: "Most recommended", cards: recommended.map((i) => card(i)), empty: none ?? "No recommendations yet." })}
 ${shelf({ title: "Recently added", cards: newest.map((i) => card(i)), empty: none ?? "Nothing added yet." })}
 ${tiles(categories, following)}
-<a class="promo" href="/best/${year}">${icon("trophy")}<span><strong>Best of ${year}</strong><span class="muted">The year's top TV shows, books, films and albums, picked by members</span></span>${icon("chevron", "icon tiny")}</a>`;
+${bestOfPromo()}`;
 }
 
 export function searchPage({ q, results, categories, member = null, following = false }) {
@@ -112,6 +123,61 @@ ${q ? `<p class="muted small">Narrow down by category, with filters: ${cats}</p>
 ${q ? itemList(results, { empty }) : ""}`;
 }
 
+// The address of the category page with some parameters changed: `drop`
+// removes one name=value pair (or every value of a name, without a value),
+// `add` adds pairs.
+function withParams(base, params, { drop = [], add = [] } = {}) {
+  const next = new URLSearchParams();
+  for (const [k, v] of params) {
+    if (drop.some(([dk, dv]) => dk === k && (dv === undefined || dv === v))) continue;
+    next.append(k, v);
+  }
+  for (const [k, v] of add) next.append(k, v);
+  const qs = next.toString();
+  return qs ? `${base}?${qs}` : base;
+}
+
+// Quick filters above the results: what's chosen (tap to remove), then a
+// few more options to tap, taken from each filter in turn, up to eight in
+// all. Everything else is in the Filters drawer.
+function quickChips({ base, params, filters, chosen, q, member, following }) {
+  const on = [];
+  const off = []; // one list of options per filter
+  const chip = (label, href, pressed) =>
+    `<a class="chip${pressed ? " on" : ""}" href="${e(href)}"${pressed ? ' aria-pressed="true"' : ""}>${pressed ? icon("check", "icon tiny") : ""}${e(label)}${
+      pressed ? `<span class="vh"> (remove)</span>` : ""
+    }</a>`;
+  if (member) {
+    on.push(following ? chip("People I follow", withParams(base, params, { drop: [["following"]] }), true) : "");
+    if (!following) off.push([chip("People I follow", withParams(base, params, { add: [["following", "1"]] }), false)]);
+  }
+  if (q) on.push(chip(`“${q}”`, withParams(base, params, { drop: [["q"]] }), true));
+  for (const f of filters) {
+    const key = `f:${f.attribute.id}`;
+    const value = chosen[f.attribute.id];
+    if (f.kind === "range") {
+      if (value?.min !== undefined) on.push(chip(`${f.attribute.label} from ${value.min}`, withParams(base, params, { drop: [[`${key}:min`]] }), true));
+      if (value?.max !== undefined) on.push(chip(`${f.attribute.label} to ${value.max}`, withParams(base, params, { drop: [[`${key}:max`]] }), true));
+      continue;
+    }
+    const picked = new Set(value ?? []);
+    const offered = [];
+    off.push(offered);
+    for (const o of f.options) {
+      // Yes/no filters offer the yes, named after the attribute.
+      const label = f.kind === "boolean" ? (o.value === "1" ? f.attribute.label : `Not ${f.attribute.label.toLowerCase()}`) : o.label;
+      if (picked.has(o.value)) on.push(chip(label, withParams(base, params, { drop: [[key, o.value]] }), true));
+      else if (f.kind !== "boolean" || o.value === "1") offered.push(chip(label, withParams(base, params, { add: [[key, o.value]] }), false));
+    }
+  }
+  const chosenChips = on.filter(Boolean);
+  const more = [];
+  for (let i = 0; off.some((list) => i < list.length); i++) for (const list of off) if (i < list.length) more.push(list[i]);
+  const chips = [...chosenChips, ...more.slice(0, Math.max(0, 8 - chosenChips.length))];
+  return chips.length ? `<nav class="chips quick" aria-label="Quick filters">${chips.join("")}</nav>` : "";
+}
+
+// Every filter, in the drawer.
 function filterControls(filters, chosen) {
   return filters
     .map((f) => {
@@ -125,38 +191,56 @@ function filterControls(filters, chosen) {
       }
       const picked = new Set(chosen[id] ?? []);
       const boxes = f.options
-        .map((o) => `<label class="check"><input type="checkbox" name="f:${e(id)}" value="${e(o.value)}"${picked.has(o.value) ? " checked" : ""}> ${e(o.label)}</label>`)
+        .map((o) => `<label class="opt"><input type="checkbox" name="f:${e(id)}" value="${e(o.value)}"${picked.has(o.value) ? " checked" : ""}><span>${e(o.label)}</span></label>`)
         .join("");
-      return `<fieldset><legend>${label}</legend><div class="checks">${boxes}</div></fieldset>`;
+      return `<fieldset><legend>${label}</legend><div class="opts">${boxes}</div></fieldset>`;
     })
     .join("");
 }
 
-export function categoryPage({ category, items, member, filters, chosen, q, sort, following = false }) {
+// A category: other categories to switch to, the count, quick filter
+// chips, a Filters drawer with everything, sort, and a grid of cards.
+export function categoryPage({ category, categories = [], items, member, filters, chosen, q, sort, following = false, params = new URLSearchParams() }) {
+  const base = `/categories/${category.id}`;
   const active = Object.keys(chosen).length + (q ? 1 : 0) + (following ? 1 : 0);
   const sorts = Object.entries(SORTS)
     .map(([k, label]) => `<option value="${k}"${k === sort ? " selected" : ""}>${label}</option>`)
     .join("");
-  return `<p class="muted small"><a href="/categories">Browse</a> ›</p>
-<h1>${e(category.name)}</h1>
+  const switcher = categories.length > 1
+    ? `<nav class="cat-switch" aria-label="Categories">${categories
+        .map((c) => `<a href="/categories/${e(c.id)}"${c.id === category.id ? ' aria-current="page"' : ""}>${icon(categoryIcon(c), "icon tiny")}${e(c.name)}</a>`)
+        .join("")}</nav>`
+    : `<p class="muted small"><a href="/categories">Browse</a> ›</p>`;
+  const empty = following ? "Nothing here from the people you follow. Try everyone." : active ? "Nothing matches. Try fewer filters." : "Nothing here yet.";
+  const results = items.length
+    ? `<div class="grid">${items.map((i) => card(i, { note: i.top_note, showCategory: false })).join("")}</div>`
+    : `<p class="muted empty">${e(empty)}</p>`;
+  return `<header class="browse-head">
+${switcher}
+<div class="browse-title"><h1>${e(category.name)}</h1>
+${member ? `<a class="button accent" href="/items/new/${e(category.id)}">${icon("plus", "icon tiny")}Add a ${e(category.name.toLowerCase())}</a>` : ""}</div>
 ${category.description ? `<p class="muted">${e(category.description)}</p>` : ""}
-${member ? `<p><a class="button" href="/items/new/${e(category.id)}">Add a ${e(category.name.toLowerCase())}</a></p>` : ""}
-<form method="get" action="/categories/${e(category.id)}" class="filters">
-  <div class="row-form">
-    <input type="search" name="q" value="${e(q)}" placeholder="Search by name" aria-label="Search by name" maxlength="100">
-    <select name="sort" aria-label="Sort by">${sorts}</select>
-  </div>
-  ${followingBox(member, following)}
-  ${
-    filters.length
-      ? `<details${active ? " open" : ""}><summary>Filters${active ? ` (${active})` : ""}</summary>
-  <div class="stack">${filterControls(filters, chosen)}</div></details>`
-      : ""
-  }
-  <div class="row-buttons"><button>Show</button>${active ? ` <a href="/categories/${e(category.id)}">Clear</a>` : ""}</div>
-</form>
-<p class="muted small">${items.length} ${items.length === 1 ? "result" : "results"}</p>
-${itemList(items, { showCategory: false, empty: following ? "Nothing here from the people you follow. Try everyone." : active ? "Nothing matches. Try fewer filters." : "Nothing here yet." })}`;
+</header>
+<div class="filter-bar">
+  <button type="button" class="secondary filters-btn" popovertarget="filters">${icon("filter", "icon tiny")}Filters${active ? ` <span class="count">${active}</span>` : ""}</button>
+  ${quickChips({ base, params, filters, chosen, q, member, following })}
+</div>
+<div class="results-head">
+  <p class="muted small" role="status">${items.length} ${items.length === 1 ? "result" : "results"}</p>
+  ${active ? `<a class="small" href="${base}">Clear all</a>` : ""}
+  <label class="sort"><span class="vh">Sort by</span><select name="sort" form="filter-form" data-autosubmit aria-label="Sort by">${sorts}</select></label>
+  <noscript><button form="filter-form" class="secondary">Sort</button></noscript>
+</div>
+${results}
+<div id="filters" popover class="drawer">
+  <div class="drawer-head"><h2>Filters</h2><button type="button" class="drawer-close" popovertarget="filters" popovertargetaction="hide" aria-label="Close">${icon("close")}</button></div>
+  <form id="filter-form" method="get" action="${base}" class="filter-form">
+    <fieldset><legend>Name</legend><input type="search" name="q" value="${e(q)}" placeholder="Search by name" aria-label="Search by name" maxlength="100"></fieldset>
+    ${member ? `<fieldset><legend>Recommended by</legend>${followingBox(member, following)}</fieldset>` : ""}
+    ${filterControls(filters, chosen)}
+    <div class="drawer-actions"><a class="button secondary" href="${base}">Clear all</a><button class="accent">Show results</button></div>
+  </form>
+</div>`;
 }
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
