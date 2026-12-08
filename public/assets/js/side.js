@@ -1,4 +1,4 @@
-// The sidebar can be full (icons and words) or an icon rail. Tablets start
+// The sidebar can be full (icons and words) or folded to its icons. Tablets start
 // with the rail and computers with the full sidebar; the button at its foot
 // switches, and the choice is kept in this browser (localStorage, never sent
 // to the site). Loaded in <head>, not deferred, so the page is drawn the
@@ -30,6 +30,12 @@
       button.setAttribute("aria-label", rail ? "Expand the menu" : "Collapse the menu");
       button.title = rail ? "Expand the menu" : "Collapse the menu";
       if (label) label.textContent = rail ? "Expand" : "Collapse";
+      // Folded, the words are hidden: show each one as a tooltip instead.
+      for (const link of document.querySelectorAll(".side-nav a, .side .side-add")) {
+        const word = link.querySelector("span")?.textContent ?? "";
+        if (rail) link.title = word;
+        else link.removeAttribute("title");
+      }
     };
     show();
     button.hidden = false;
