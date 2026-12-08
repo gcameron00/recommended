@@ -64,12 +64,13 @@ export function layout({ title, member = null, environment, body, head = "", pat
         `<a href="/categories/${e(c.id)}"${c.id === inCategory ? ' aria-current="page"' : ""}>${icon(categoryIcon(c))}<span>${e(c.name)}</span><em>${c.item_count}</em></a>`,
     )
     .join("");
-  const side = `<aside class="side" aria-label="Main">
+  const side = `<aside class="side" id="side" aria-label="Main">
   <a class="logo" href="/">${LOGO_MARK}<span class="logo-word">${SITE_NAME}</span></a>
   <nav class="side-nav" aria-label="Main">${links.map(sideLink).join("")}</nav>
   ${catLinks ? `<p class="side-label side-cats-label">Categories</p><nav class="side-nav side-cats" aria-label="Categories">${catLinks}</nav>` : ""}
   ${roleLinks.length ? `<p class="side-label">Looking after the site</p><nav class="side-nav" aria-label="Moderation">${roleLinks.map(sideLink).join("")}</nav>` : ""}
   ${member ? `<a class="button accent side-add" href="/items/new"${here("add")}>${icon("plus")}<span>Recommend</span></a>` : ""}
+  <button type="button" class="side-toggle${member ? "" : " alone"}" aria-controls="side" aria-expanded="true" data-side-toggle hidden>${icon("collapse")}<span>Collapse</span></button>
 </aside>`;
   const me = member
     ? `<a class="top-me" href="/members/${e(encodeURIComponent(member.id))}" aria-label="Your profile" title="${e(member.display_name)}"><span class="avatar avatar-initial ${hue(member.id)}" aria-hidden="true">${e((member.display_name.trim()[0] ?? "?").toUpperCase())}</span></a>`
@@ -114,6 +115,7 @@ export function layout({ title, member = null, environment, body, head = "", pat
 <title>${e(title)} · ${SITE_NAME}</title>
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/assets/css/styles.css">
+<script src="/assets/js/side.js"></script>
 ${member ? '<script defer src="/assets/js/image-upload.js"></script>' : ""}
 ${head}
 </head>

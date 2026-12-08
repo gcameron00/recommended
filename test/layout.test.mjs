@@ -72,3 +72,13 @@ test("the home and search pages don't repeat the search box in the top bar", asy
   assert.doesNotMatch(await page(env, "/search?q=pizza", cookie), /class="top-search"/);
   assert.doesNotMatch(await page(env, "/", cookie), /class="top-search"/);
 });
+
+test("the sidebar can collapse to icons: a button, and the script that remembers it", async () => {
+  const env = makeEnv();
+  const html = await page(env, "/", await login(env, "member1@example.com"));
+  assert.match(html, /<script src="\/assets\/js\/side.js"><\/script>/, "in the head, not deferred, so there's no flash");
+  assert.ok(html.indexOf("side.js") < html.indexOf("</head>"));
+  assert.match(sidebar(html), /<button type="button" class="side-toggle" aria-controls="side" aria-expanded="true" data-side-toggle hidden>/, "hidden until the script runs");
+  assert.match(html, /<aside class="side" id="side" aria-label="Main">/);
+  assert.match(sidebar(await page(env, "/categories")), /class="side-toggle alone"/, "visitors too");
+});

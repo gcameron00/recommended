@@ -56,7 +56,8 @@ picture grid with filter chips, a filter drawer and sort; part 4 puts an
 item's picture beside its facts, with one-tap Recommend, note cards, a map
 with directions and more from the category; part 5 makes adding a link-first
 three-step flow with a live preview of the card; part 6, the last, gives
-profiles a colour band and a picture grid with tabs by category. Visitors still see a holding page at
+profiles a colour band and a picture grid with tabs by category. The sidebar
+also folds to icons on tablets and computers, and remembers the choice. Visitors still see a holding page at
 <https://goodshout.club> (a temporary domain; it will move before launch);
 members log in at `/login`. Email is sent with Cloudflare Email Service (see
 the plan's [decisions](docs/plan.md#decisions-made)).
