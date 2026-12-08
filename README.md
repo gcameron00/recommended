@@ -46,7 +46,7 @@ every member's own top 5 (entered at `/my-top-5`). Phase 5
 with AI filling gaps from the page's text; tuning for more sites comes next.
 Phase 6 (moderation) has started: members report content, moderators and
 administrators resolve or dismiss reports, and every action goes into an audit
-log. A redesign ("Gallery") is under way, in six parts:
+log. The "Gallery" redesign is done, in six parts:
 part 1 gives every page a new layout (a sidebar on computers, a tab bar on
 phones) and new styles in light and dark; part 2 brings picture cards with
 recommenders' faces, a home page of shelves (trending, people you follow,
@@ -55,7 +55,8 @@ ago"; part 3 turns Browse into category tiles, and each category into a
 picture grid with filter chips, a filter drawer and sort; part 4 puts an
 item's picture beside its facts, with one-tap Recommend, note cards, a map
 with directions and more from the category; part 5 makes adding a link-first
-three-step flow with a live preview of the card. Visitors still see a holding page at
+three-step flow with a live preview of the card; part 6, the last, gives
+profiles a colour band and a picture grid with tabs by category. Visitors still see a holding page at
 <https://goodshout.club> (a temporary domain; it will move before launch);
 members log in at `/login`. Email is sent with Cloudflare Email Service (see
 the plan's [decisions](docs/plan.md#decisions-made)).

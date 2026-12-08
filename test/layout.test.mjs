@@ -24,7 +24,9 @@ test("the current section is marked in the navigation", async () => {
   assert.match(tabbar(await page(env, "/", cookie)), /href="\/" aria-current="page"/);
   assert.match(tabbar(await page(env, "/saved", cookie)), /href="\/saved" aria-current="page"/);
   assert.match(tabbar(await page(env, "/categories", cookie)), /href="\/categories" aria-current="page"/);
-  assert.match(tabbar(await page(env, "/following", cookie)), /href="\/me" aria-current="page"/);
+  assert.match(tabbar(await page(env, "/following", cookie)), /href="\/members\/seed-member-1" aria-current="page"/);
+  assert.match(tabbar(await page(env, "/members/seed-member-1", cookie)), /href="\/members\/seed-member-1" aria-current="page"/, "Me is your own page");
+  assert.match(tabbar(await page(env, "/me", cookie)), /href="\/members\/seed-member-1" aria-current="page"/);
   assert.match(tabbar(await page(env, "/items/new", cookie)), /class="tab-add" href="\/items\/new" aria-current="page"/);
   assert.doesNotMatch(tabbar(await page(env, "/members/seed-admin", cookie)), /aria-current/, "someone else's page is no section");
 });

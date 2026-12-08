@@ -169,7 +169,9 @@ export async function unsave(env, member, itemId) {
 // since recommended each one.
 export async function savedItems(env, memberId) {
   const { results } = await env.DB.prepare(
-    `SELECT i.id, i.name, i.category_id, c.name AS category_name, s.created_at AS saved_at,
+    `SELECT i.id, i.name, i.category_id, c.name AS category_name, s.created_at AS saved_at, i.image_id,
+            (SELECT im.content_type FROM images im
+              WHERE im.id = i.image_id AND im.status = 'approved' AND im.r2_key IS NOT NULL) AS image_type,
             (SELECT count(*) FROM recommendations r WHERE r.item_id = i.id) AS rec_count,
             EXISTS (SELECT 1 FROM recommendations r WHERE r.item_id = i.id AND r.member_id = s.member_id) AS recommended,
             (SELECT v.value FROM item_values v JOIN attributes a ON a.id = v.attribute_id

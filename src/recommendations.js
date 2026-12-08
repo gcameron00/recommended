@@ -2,6 +2,7 @@
 // One per member per item; withdrawing deletes it. Adding an item counts as
 // recommending it. See docs/plan.md, decisions.
 
+import { IMAGE_TYPE, TOWN } from "./browse.js";
 import { nowIso } from "./lib/http.js";
 import { isStaff } from "./images.js";
 
@@ -59,8 +60,9 @@ export async function forItem(env, itemId, viewerId = null) {
 
 export async function byMember(env, memberId) {
   const { results } = await env.DB.prepare(
-    `SELECT r.*, i.name AS item_name, i.category_id, c.name AS category_name,
-            (SELECT count(*) FROM recommendations x WHERE x.item_id = r.item_id) AS count
+    `SELECT r.*, i.name AS item_name, i.category_id, c.name AS category_name, i.image_id,
+            (SELECT count(*) FROM recommendations x WHERE x.item_id = r.item_id) AS count,
+            ${IMAGE_TYPE} AS image_type, ${TOWN} AS town
        FROM recommendations r JOIN items i ON i.id = r.item_id JOIN categories c ON c.id = i.category_id
       WHERE r.member_id = ? ORDER BY r.created_at DESC LIMIT 200`,
   )

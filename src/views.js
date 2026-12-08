@@ -5,6 +5,7 @@ import { SITE_NAME } from "./email.js";
 import { figure, ACCEPT, IMAGE_HELP } from "./views-images.js";
 import { icon, categoryIcon, LOGO_MARK } from "./icons.js";
 import { shortDate } from "./lib/dates.js";
+import { hue } from "./views-cards.js";
 
 const ROLE_LABELS = { member: "Member", moderator: "Moderator", admin: "Administrator" };
 
@@ -43,7 +44,7 @@ export function layout({ title, member = null, environment, body, head = "", pat
         ["browse", "/categories", "Browse", "browse"],
         ["saved", "/saved", "Saved", "bookmark"],
         ["best", `/best/${year}`, `Best of ${year}`, "trophy"],
-        ["me", "/me", "Profile", "user"],
+        ["me", `/members/${encodeURIComponent(member.id)}`, "Profile", "user"],
       ]
     : [
         ["browse", "/categories", "Browse", "browse"],
@@ -71,7 +72,7 @@ export function layout({ title, member = null, environment, body, head = "", pat
   ${member ? `<a class="button accent side-add" href="/items/new"${here("add")}>${icon("plus")}<span>Recommend</span></a>` : ""}
 </aside>`;
   const me = member
-    ? `<a class="top-me" href="/me" aria-label="Your profile" title="${e(member.display_name)}"><span class="avatar avatar-initial" aria-hidden="true">${e((member.display_name.trim()[0] ?? "?").toUpperCase())}</span></a>`
+    ? `<a class="top-me" href="/members/${e(encodeURIComponent(member.id))}" aria-label="Your profile" title="${e(member.display_name)}"><span class="avatar avatar-initial ${hue(member.id)}" aria-hidden="true">${e((member.display_name.trim()[0] ?? "?").toUpperCase())}</span></a>`
     : `<a class="button top-login" href="/login">Log in</a>`;
   const top = `<header class="top">
   <a class="logo top-logo" href="/">${LOGO_MARK}<span class="logo-word">${SITE_NAME}</span></a>
@@ -90,7 +91,7 @@ export function layout({ title, member = null, environment, body, head = "", pat
         ["browse", "/categories", "Browse", "browse"],
         ["add", "/items/new", "Recommend", "plus"],
         ["saved", "/saved", "Saved", "bookmark"],
-        ["me", "/me", "Me", "user"],
+        ["me", `/members/${encodeURIComponent(member.id)}`, "Me", "user"],
       ]
     : [
         ["browse", "/categories", "Browse", "browse"],
