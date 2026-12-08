@@ -632,43 +632,75 @@ function followButton(member, viewer, isFollowing) {
     : `<form method="post" action="/members/${e(member.id)}/follow" class="inline"><button>Follow</button></form>`;
 }
 
-export function memberPage({ member, photo, recommendations, viewer, isFollowing = false, topFive = "" }) {
-  const list = recommendations
-    .map(
-      (r) => `<li class="rec">
-  <div><a href="/items/${e(r.item_id)}"><strong>${e(r.item_name)}</strong></a> <span class="muted small">${e(r.category_name)} · <span class="nowrap">${when(r.created_at)}</span></span> ${stars(r.count)}
-  ${r.note ? `<p class="note">${e(r.note)}</p>` : ""}</div>
-</li>`,
+// A member's public page: a colour band, their photo (or initial), name,
+// bio, top 5, then everything they recommend as a picture grid with a tab
+// per category. On your own page: Edit profile, Saved, People you follow.
+export function memberPage({ member, photo, recommendations, viewer, isFollowing = false, topFive = "", tab = null }) {
+  const own = viewer?.id === member.id;
+  const pic = canSee(photo, viewer)
+    ? `<img class="profile-avatar" src="${e(imageUrl(photo))}" alt="Photo of ${e(member.display_name)}">`
+    : `<span class="profile-avatar avatar-initial ${hue(member.id)}" aria-hidden="true">${e((member.display_name.trim()[0] ?? "?").toUpperCase())}</span>`;
+  const n = recommendations.length;
+  // Tabs: All, then each category they recommend in, by how many.
+  const counts = new Map();
+  for (const r of recommendations) {
+    const c = counts.get(r.category_id) ?? { id: r.category_id, name: r.category_name, n: 0 };
+    c.n += 1;
+    counts.set(r.category_id, c);
+  }
+  const cats = [...counts.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
+  const current = cats.some((c) => c.id === tab) ? tab : null;
+  const base = `/members/${encodeURIComponent(member.id)}`;
+  const tabs =
+    cats.length > 1
+      ? `<nav class="ptabs" aria-label="Categories"><a href="${e(base)}#recs"${current ? "" : ' aria-current="page"'}>All <span>${n}</span></a>${cats
+          .map((c) => `<a href="${e(`${base}?c=${encodeURIComponent(c.id)}`)}#recs"${c.id === current ? ' aria-current="page"' : ""}>${icon(categoryIcon(c), "icon tiny")}${e(c.name)} <span>${c.n}</span></a>`)
+          .join("")}</nav>`
+      : "";
+  const shown = current ? recommendations.filter((r) => r.category_id === current) : recommendations;
+  const cards = shown
+    .map((r) =>
+      card(
+        { id: r.item_id, name: r.item_name, category_id: r.category_id, category_name: r.category_name, town: r.town, image_id: r.image_id, image_type: r.image_type },
+        { note: r.note, showCategory: !current },
+      ),
     )
     .join("");
-  return `<div class="member-head">
-  ${figure(photo, viewer, { alt: `Photo of ${member.display_name}`, className: "profile-photo" })}
-  <div><h1>${e(member.display_name)}</h1>
-  <p class="muted small">Member since ${shortDate(member.created_at)}</p>
-  ${followButton(member, viewer, isFollowing)}</div>
-</div>
-${member.bio ? `<p class="bio">${e(member.bio)}</p>` : ""}
-${viewer?.id === member.id ? '<p class="muted small">This is how other people see you. <a href="/me">Edit your profile</a> · <a href="/my-top-5">Edit your top 5</a></p>' : ""}
+  const actions = own
+    ? `<a class="button secondary" href="/me">Edit profile</a>`
+    : followButton(member, viewer, isFollowing);
+  return `<header class="profile">
+  <div class="cover ${hue(member.id)}"></div>
+  <div class="profile-row">
+    ${pic}
+    <div class="profile-id"><h1>${e(member.display_name)}</h1>
+    <p class="muted small">Member since ${shortDate(member.created_at)}</p></div>
+    ${actions ? `<div class="profile-act">${actions}</div>` : ""}
+  </div>
+  ${member.bio ? `<p class="bio">${e(member.bio)}</p>` : ""}
+  ${own ? `<nav class="profile-links" aria-label="Yours"><a href="/saved">${icon("bookmark", "icon tiny")}Saved for later</a><a href="/following">${icon("user", "icon tiny")}People you follow</a><a href="/my-top-5">${icon("trophy", "icon tiny")}Your top 5</a></nav>
+  <p class="muted small">This is how other people see you, except these links. Your email is never shown.</p>` : ""}
+</header>
 ${topFive}
-<h2>${recommendations.length ? `Recommends ${recommendations.length} ${recommendations.length === 1 ? "thing" : "things"}` : "No recommendations yet"}</h2>
-${list ? `<ul class="rec-list">${list}</ul>` : ""}`;
+<section id="recs" class="profile-recs">
+<h2>${n ? `Recommends ${n} ${n === 1 ? "thing" : "things"}` : "No recommendations yet"}</h2>
+${tabs}
+${cards ? `<div class="grid">${cards}</div>` : own ? '<p class="muted">Nothing yet. <a href="/items/new">Recommend something</a>.</p>' : ""}
+</section>`;
 }
 
 // Saved for later: private to the member.
 export function savedPage({ items }) {
-  const rows = items
-    .map((i) => {
-      const meta = [i.category_name, i.town].filter(Boolean).map(e).join(" · ");
-      return `<li class="saved-row">
-  <div><a href="/items/${e(i.id)}"><strong>${e(i.name)}</strong></a> ${stars(i.rec_count)}
-  <span class="muted small">${meta}${i.recommended ? " · you recommend it" : ""}</span></div>
-  <form method="post" action="/items/${e(i.id)}/unsave" class="inline"><input type="hidden" name="back" value="saved"><button class="link">Remove</button></form>
-</li>`;
-    })
+  const cards = items
+    .map(
+      (i) => `<div class="saved-card">${card(i)}
+  <div class="saved-foot"><span class="muted small">${i.recommended ? "You recommend it" : `Saved ${when(i.saved_at)}`}</span>
+  <form method="post" action="/items/${e(i.id)}/unsave" class="inline"><input type="hidden" name="back" value="saved"><button class="link">Remove</button></form></div></div>`,
+    )
     .join("");
   return `<h1>Saved for later</h1>
 <p class="muted">Things you want to try. Only you can see this list. Saving isn't recommending: once you've tried something and liked it, recommend it.</p>
-${rows ? `<ul class="saved-list">${rows}</ul>` : '<p>Nothing saved yet. Use “Save for later” on anything you want to try.</p>'}`;
+${cards ? `<div class="grid saved-grid">${cards}</div>` : '<p>Nothing saved yet. Use “Save for later” on anything you want to try.</p>'}`;
 }
 
 // The members you follow: private to you.

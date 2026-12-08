@@ -2912,6 +2912,174 @@ h2.form-step:first-child {
   }
 }
 
+/* ---- Profile (redesign, part 6) ------------------------------------------------ */
+
+main.page:has(> .profile) {
+  max-width: 78rem;
+}
+
+.profile {
+  margin-bottom: 1.5rem;
+}
+
+.cover {
+  height: clamp(7rem, 16vw, 11rem);
+  border-radius: calc(var(--radius) * 1.4);
+  background:
+    radial-gradient(circle at 80% 20%, hsl(calc(var(--hue) + 60) 85% 75% / 0.8), transparent 55%),
+    linear-gradient(120deg, hsl(var(--hue) 80% 66%), hsl(calc(var(--hue) + 40) 80% 74%));
+}
+
+.profile-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem 1.25rem;
+  margin: 0 0 0 clamp(1rem, 3vw, 1.75rem);
+}
+
+/* Only the photo overlaps the colour band. */
+.profile-avatar {
+  flex: none;
+  width: 7rem;
+  height: 7rem;
+  margin-top: -3.5rem;
+  border: 5px solid var(--bg);
+  border-radius: 50%;
+  object-fit: cover;
+  font-size: 2.6rem;
+}
+
+.profile-id {
+  flex: 1;
+  min-width: 12rem;
+  padding-bottom: 0.35rem;
+}
+
+.profile-id h1 {
+  margin: 0 0 0.15rem;
+  font-size: clamp(1.9rem, 4vw, 2.7rem);
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+}
+
+.profile-id p {
+  margin: 0;
+}
+
+.profile-act {
+  padding: 0 clamp(0rem, 2vw, 1rem) 0.5rem 0;
+}
+
+.profile .bio {
+  max-width: 42rem;
+  margin: 1rem 0 0 clamp(1rem, 3vw, 1.75rem);
+  color: var(--ink-2);
+  font-size: 1.1rem;
+}
+
+.profile-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1.25rem 0 0.4rem clamp(1rem, 3vw, 1.75rem);
+}
+
+.profile-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.5rem;
+  padding: 0 1rem;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.profile-links + .muted {
+  margin: 0.5rem 0 0 clamp(1rem, 3vw, 1.75rem);
+}
+
+.profile-recs {
+  margin-top: 2rem;
+  scroll-margin-top: 5rem;
+}
+
+.ptabs {
+  display: flex;
+  gap: 0.4rem;
+  margin: 0 0 1.25rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.ptabs a {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.5rem;
+  padding: 0 1rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.ptabs a span {
+  font-weight: 600;
+  opacity: 0.75;
+}
+
+.ptabs a[aria-current] {
+  background: var(--ink);
+  color: var(--bg);
+}
+
+/* Saved: cards with when it was saved and Remove underneath. */
+.saved-card {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.saved-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0 0.25rem;
+}
+
+@media (max-width: 719px) {
+  .profile-row {
+    margin-left: 0.75rem;
+  }
+
+  .profile-avatar {
+    width: 5.5rem;
+    height: 5.5rem;
+    margin-top: -2.75rem;
+    font-size: 2rem;
+  }
+
+  .profile-id {
+    min-width: 0;
+    flex-basis: 100%;
+  }
+
+  .profile .bio,
+  .profile-links,
+  .profile-links + .muted {
+    margin-left: 0;
+  }
+}
+
 @media (prefers-color-scheme: dark) {
   .art {
     background:

@@ -35,7 +35,7 @@ async function showMember(ctx) {
   ]);
   const sections = best.SECTIONS.map((s) => ({ ...s, category: best.matchCategory(s, categories) }));
   const topFive = memberTopFive({ year, sections, picks });
-  return page(ctx, member.display_name, memberPage({ member, photo, recommendations, viewer: ctx.member, isFollowing, topFive }));
+  return page(ctx, member.display_name, memberPage({ member, photo, recommendations, viewer: ctx.member, isFollowing, topFive, tab: ctx.url.searchParams.get("c") }));
 }
 
 async function followMember(ctx) {
@@ -57,5 +57,7 @@ async function showFollowing(ctx) {
 }
 
 async function showSaved(ctx) {
-  return page(ctx, "Saved for later", savedPage({ items: await people.savedItems(ctx.env, ctx.member.id) }));
+  const items = await people.savedItems(ctx.env, ctx.member.id);
+  await people.addFaces(ctx.env, items, ctx.member.id);
+  return page(ctx, "Saved for later", savedPage({ items }));
 }
