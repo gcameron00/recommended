@@ -1512,6 +1512,12 @@ ol.list.picks li form {
   opacity: 0;
 }
 
+/* The logo keeps its left margin but not its right one, so the mark has
+   room and isn't clipped. */
+.side-rail .side .logo {
+  margin-right: 0;
+}
+
 /* Section headings become a short line at the same height. */
 .side-rail .side-label {
   position: relative;
