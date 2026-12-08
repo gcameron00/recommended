@@ -295,7 +295,11 @@ async function itemPageFor(ctx, item, { recError = null, commentError = null, co
     best.isPicked(ctx.env, viewerId, item.id, best.pickYear()),
   ]);
   const photos = await images.approvedPhotos(ctx.env, [...recommendations, ...comments]);
+  // More from the category, most recommended first.
+  const more = (await lists.search(ctx.env, { categoryId: category.id, sort: "recommended", limit: 9 })).filter((i) => i.id !== item.id).slice(0, 8);
+  await people.addFaces(ctx.env, more, viewerId);
   const body = v.itemPage({
+    more,
     suggested: ctx.url.searchParams.has("suggested"),
     item,
     category,
