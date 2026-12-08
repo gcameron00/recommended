@@ -317,7 +317,7 @@ test("scanning is for members, and the add pages offer it", async () => {
   assert.equal((await call(env, "/items/scan", { method: "POST", form: { url: "https://trattoria-uno.example.ch/" } })).headers.get("Location"), "/login");
   assert.equal(env.SCAN_FETCH.calls.length, 0);
   const cookie = await login(env, "member1@example.com");
-  assert.match(await (await call(env, "/items/new", { cookie })).text(), /Start from a link/);
+  assert.match(await (await call(env, "/items/new", { cookie })).text(), /Paste a link/);
   const form = await (await call(env, "/items/new/restaurant", { cookie })).text();
   assert.match(form, /Have a link\? Fill this in from it/);
   assert.match(form, /name="category" value="restaurant"/);

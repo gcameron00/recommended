@@ -2738,6 +2738,180 @@ main.page:has(> .item-page) {
   }
 }
 
+/* ---- Adding (redesign, part 5) ------------------------------------------------- */
+
+main.page:has(.add-layout) {
+  max-width: 68rem;
+}
+
+.add-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin-bottom: 1rem;
+}
+
+.add-head h1 {
+  margin: 0;
+}
+
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.1rem;
+  margin: 0;
+  padding: 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+  font-weight: 700;
+  list-style: none;
+}
+
+.steps li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.steps li span {
+  display: inline-grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 50%;
+  background: var(--surface-2);
+  font-size: 0.78rem;
+}
+
+.steps li[aria-current] {
+  color: var(--ink);
+}
+
+.steps li[aria-current] span {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.steps li.done span {
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.scan-form.hero {
+  gap: 0.75rem;
+  margin: 0.5rem 0 2rem;
+  padding: clamp(1.25rem, 4vw, 2rem);
+  border: 0;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 22%, var(--surface)), var(--surface));
+  box-shadow: var(--shadow);
+}
+
+.scan-form.hero .label-text {
+  font-size: clamp(1.3rem, 3vw, 1.7rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.scan-form.hero input {
+  min-height: 3.25rem;
+  font-size: 1.05rem;
+}
+
+h2.add-or {
+  margin: 0 0 1rem;
+  font-size: 1.1rem;
+}
+
+.choose-scan {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 1rem;
+  margin: 1rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.choose-scan button.tile {
+  width: 100%;
+  min-height: 8.5rem;
+  border: 0;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* The form, with the preview card beside it on computers (below the
+   steps' headings on phones, it comes first). */
+.add-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 17rem;
+  gap: clamp(1.25rem, 4vw, 3rem);
+  align-items: start;
+}
+
+.add-preview {
+  position: sticky;
+  top: 5rem;
+}
+
+.add-preview > p {
+  margin: 0 0 0.5rem;
+  font-weight: 700;
+}
+
+.card.preview .card-pic img {
+  aspect-ratio: 4 / 3;
+}
+
+h2.form-step {
+  margin: 1rem 0 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+  font-size: 1.15rem;
+}
+
+h2.form-step:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.add-submit {
+  justify-self: start;
+  min-height: 3.1rem;
+  padding-inline: 1.5rem;
+  font-size: 1.02rem;
+}
+
+.add-submit .icon {
+  margin-right: 0.4rem;
+  fill: currentColor;
+}
+
+@media (max-width: 900px) {
+  .add-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .add-preview {
+    position: static;
+    order: -1;
+    max-width: 22rem;
+  }
+
+  .add-preview .card {
+    flex-direction: row;
+  }
+
+  .add-preview .card-pic {
+    flex: none;
+    width: 6.5rem;
+    aspect-ratio: auto;
+  }
+}
+
 @media (prefers-color-scheme: dark) {
   .art {
     background:

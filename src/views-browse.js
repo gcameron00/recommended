@@ -55,11 +55,12 @@ function feature(item) {
 
 // Category tiles, with how many things each has (and, on the Browse page,
 // each category's description).
-export function categoryTiles(categories, { following = false, describe = false } = {}) {
+export function categoryTiles(categories, { following = false, describe = false, href = null, counts = true } = {}) {
+  const link = (c) => (href ? href(c) : `/categories/${c.id}${following ? "?following=1" : ""}`);
   return `<nav class="tiles${describe ? " big" : ""}" aria-label="Categories">${categories
     .map(
-      (c) => `<a class="tile ${hue(c.id)}" href="/categories/${e(c.id)}${following ? "?following=1" : ""}">${icon(categoryIcon(c), "tile-icon")}
-  <strong>${e(c.name)}</strong><span class="muted small">${c.item_count} ${c.item_count === 1 ? "thing" : "things"}</span>${
+      (c) => `<a class="tile ${hue(c.id)}" href="${e(link(c))}">${icon(categoryIcon(c), "tile-icon")}
+  <strong>${e(c.name)}</strong>${counts ? `<span class="muted small">${c.item_count} ${c.item_count === 1 ? "thing" : "things"}</span>` : ""}${
     describe && c.description ? `<span class="tile-desc">${e(c.description)}</span>` : ""
   }</a>`,
     )
