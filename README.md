@@ -54,7 +54,8 @@ recommenders' faces, a home page of shelves (trending, people you follow,
 ago"; part 3 turns Browse into category tiles, and each category into a
 picture grid with filter chips, a filter drawer and sort; part 4 puts an
 item's picture beside its facts, with one-tap Recommend, note cards, a map
-with directions and more from the category. Visitors still see a holding page at
+with directions and more from the category; part 5 makes adding a link-first
+three-step flow with a live preview of the card. Visitors still see a holding page at
 <https://goodshout.club> (a temporary domain; it will move before launch);
 members log in at `/login`. Email is sent with Cloudflare Email Service (see
 the plan's [decisions](docs/plan.md#decisions-made)).

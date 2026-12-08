@@ -1,6 +1,6 @@
 // Pages for categories, attribute groups, pick-lists and items.
 
-import { avatar as cardAvatar, card, picture, shelf } from "./views-cards.js";
+import { avatar as cardAvatar, card, hue, picture, shelf } from "./views-cards.js";
 import { icon, categoryIcon } from "./icons.js";
 import { categoryTiles, bestOfPromo } from "./views-browse.js";
 import { when, shortDate } from "./lib/dates.js";
@@ -8,7 +8,7 @@ import { escape as e } from "./lib/http.js";
 import { TYPES, fieldName, displayValue, formValue, locationPoint } from "./catalog.js";
 import { adminNav } from "./views.js";
 import { imageField, figure } from "./views-images.js";
-import { imageUrl } from "./images.js";
+import { imageUrl, canSee } from "./images.js";
 import { NOTE_MAX } from "./recommendations.js";
 import { COMMENT_MAX } from "./people.js";
 import { fieldFor as suggestField } from "./suggestions.js";
@@ -174,16 +174,25 @@ ${list ? `<ul class="list">${list}</ul>` : '<p class="muted">Nothing here yet.</
 // "Fill in from a link": a member pastes a link and gets the add form filled
 // in from the page. On a category's form it keeps that category.
 function scanForm({ category = null, url = "", error = null, compact = false }) {
-  return `<form method="post" action="/items/scan" class="scan-form${compact ? " compact" : ""}">
+  return `<form method="post" action="/items/scan" class="scan-form${compact ? " compact" : " hero"}">
   ${category ? `<input type="hidden" name="category" value="${e(category.id)}">` : ""}
-  <label for="scan-url"><span class="label-text">${compact ? "Have a link? Fill this in from it" : "Start from a link"}</span>
+  <label for="scan-url"><span class="label-text">${compact ? "Have a link? Fill this in from it" : "Paste a link"}</span>
     <span class="muted small">A web page about it: its website, Google Maps, IMDb or a streaming service. You check everything before it's added.</span></label>
   <div class="row-form">
     <input id="scan-url" type="url" name="url" value="${e(url)}" maxlength="500" placeholder="https://" required>
-    <button${compact ? ' class="secondary"' : ""}>Fill in</button>
+    <button class="${compact ? "secondary" : "accent"}">Fill in</button>
   </div>
   ${error ? `<p class="field-error">${e(error)}</p>` : ""}
 </form>`;
+}
+
+// Where adding something is up to: 1 link, 2 check the details,
+// 3 recommend it.
+export function addSteps(current) {
+  const names = ["Link", "Check the details", "Recommend"];
+  return `<ol class="steps" aria-label="Steps">${names
+    .map((n, i) => `<li${i + 1 === current ? ' aria-current="step"' : i + 1 < current ? ' class="done"' : ""}><span>${i + 1}</span>${n}</li>`)
+    .join("")}</ol>`;
 }
 
 export function chooseCategoryPage({ categories, scanned = null, scanError = null, scanUrl = "" }) {
@@ -193,19 +202,19 @@ export function chooseCategoryPage({ categories, scanned = null, scanError = nul
     const buttons = categories
       .map(
         (c) => `<li><form method="post" action="/items/scan"><input type="hidden" name="url" value="${e(scanned.url)}">
-  <input type="hidden" name="category" value="${e(c.id)}"><button class="secondary">${e(c.name)}</button></form></li>`,
+  <input type="hidden" name="category" value="${e(c.id)}"><button class="tile ${hue(c.id)}">${icon(categoryIcon(c), "tile-icon")}<strong>${e(c.name)}</strong></button></form></li>`,
       )
       .join("");
-    return `<h1>Add something</h1>
+    return `<div class="add-head"><h1>Add something</h1>${addSteps(1)}</div>
 ${scanned.problem ? notice(`We couldn't read that page: ${scanned.problem} You can still fill in the details yourself.`) : ""}
 <p>${scanned.name ? `Found <strong>${e(scanned.name)}</strong>. ` : ""}What kind of thing is it?</p>
-<ul class="cards choose-scan">${buttons}</ul>
+<ul class="choose-scan">${buttons}</ul>
 <p class="muted small"><a href="/items/new">Start again</a></p>`;
   }
-  const links = categories.map((c) => `<li><a href="/items/new/${e(c.id)}">${e(c.name)}</a></li>`).join("");
-  return `<h1>Add something</h1>
+  return `<div class="add-head"><h1>Add something</h1>${addSteps(1)}</div>
 ${scanForm({ url: scanUrl, error: scanError })}
-<p>Or fill it in yourself. What kind of thing is it?</p><ul class="cards">${links}</ul>`;
+<h2 class="add-or">Or fill it in yourself. What kind of thing is it?</h2>
+${categoryTiles(categories, { href: (c) => `/items/new/${c.id}`, counts: false })}`;
 }
 
 // Above a form filled in from a link: what was filled in, and a reminder to
@@ -305,12 +314,25 @@ export function itemFormPage({ category, item = null, data = null, errors = {}, 
   const name = data ? data.get("name") : (item?.name ?? "");
   const url = data ? data.get("url") : (item?.url ?? "");
   const action = item ? `/items/${item.id}/edit` : `/items/new/${category.id}`;
+  const note = data?.get("note") ?? "";
+  const preview = item
+    ? ""
+    : `<aside class="add-preview" aria-label="Preview">
+  <p class="muted small">How it will look</p>
+  <div class="card preview" data-preview>
+    ${image && canSee(image, viewer) ? `<span class="card-pic"><img src="${e(imageUrl(image))}" alt="" data-preview-img></span>` : `<span class="card-pic art ${hue(category.id)}" data-preview-art>${icon(categoryIcon(category), "art-icon")}</span>`}
+    <span class="card-body"><strong data-preview-name>${e(name || `Your ${category.name.toLowerCase()}`)}</strong><span class="card-sub">${e(category.name)}</span>
+    <span class="card-note" data-preview-note${note ? "" : " hidden"}>“${e(note)}”</span>
+    <span class="who">${cardAvatar({ id: viewer?.id, display_name: viewer?.display_name ?? "You" }, "xs")}<span class="who-text">You</span></span></span>
+  </div></aside>`;
   return `<p class="muted small"><a href="/categories/${e(category.id)}">${e(category.name)}</a> ›</p>
-<h1>${item ? `Edit ${e(item.name)}` : `Add a ${e(category.name.toLowerCase())}`}</h1>
+<div class="add-head"><h1>${item ? `Edit ${e(item.name)}` : `Add a ${e(category.name.toLowerCase())}`}</h1>${item ? "" : addSteps(2)}</div>
 ${item || scanned ? "" : scanForm({ category, compact: true, error: errors.scan })}
 ${scannedNotice(scanned)}
 ${Object.keys(errors).some((k) => k !== "scan") ? notice("Some details need fixing: see below.", "error") : ""}
-<form method="post" action="${e(action)}" class="stack" enctype="multipart/form-data">
+<div class="${item ? "" : "add-layout"}">
+<form method="post" action="${e(action)}" class="stack" enctype="multipart/form-data"${item ? "" : " data-add-form"}>
+  ${item ? "" : '<h2 class="form-step">Check the details</h2>'}
   <label for="f-name">Name<input id="f-name" name="name" value="${e(name)}" maxlength="120" required${item ? "" : " data-similar-name"}>${errors.name ? `<span class="field-error">${e(errors.name)}</span>` : ""}</label>
   ${item ? "" : `<div class="similar-hint" data-similar data-category="${e(category.id)}" role="status" hidden></div>`}
   <label for="f-url"><span class="label-text">Link <span class="muted">(optional)</span></span><span class="muted small">The best page about it</span><input id="f-url" type="url" name="url" value="${e(url)}" maxlength="500">${errors.url ? `<span class="field-error">${e(errors.url)}</span>` : ""}</label>
@@ -324,15 +346,18 @@ ${Object.keys(errors).some((k) => k !== "scan") ? notice("Some details need fixi
   ${
     item
       ? ""
-      : `<label for="f-note"><span class="label-text">Why do you recommend it? <span class="muted">(optional)</span></span>
+      : `<h2 class="form-step">Recommend it</h2>
+    <label for="f-note"><span class="label-text">Why do you recommend it? <span class="muted">(optional)</span></span>
     <span class="muted small">Adding it counts as your recommendation. Other members see your note.</span>
-    <textarea id="f-note" name="note" rows="3" maxlength="${NOTE_MAX}">${e(data?.get("note") ?? "")}</textarea>
+    <textarea id="f-note" name="note" rows="3" maxlength="${NOTE_MAX}" data-note>${e(note)}</textarea>
     ${errors.note ? `<span class="field-error">${e(errors.note)}</span>` : ""}</label>`
   }
   ${errors.limit ? `<p class="notice error">${e(errors.limit)}</p>` : ""}
-  <button>${item ? "Save" : "Add"}</button>
+  <button${item ? "" : ' class="accent add-submit"'}>${item ? "Save" : `${icon("star", "icon tiny")}Add and recommend`}</button>
 </form>
-${item ? "" : '<script defer src="/assets/js/similar.js"></script>'}`;
+${preview}
+</div>
+${item ? "" : '<script defer src="/assets/js/similar.js"></script><script defer src="/assets/js/add-preview.js"></script>'}`;
 }
 
 export function itemPage({
