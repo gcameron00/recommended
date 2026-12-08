@@ -1,6 +1,7 @@
 // Pages for categories, attribute groups, pick-lists and items.
 
-import { icon } from "./icons.js";
+import { avatar as cardAvatar, card, picture, shelf } from "./views-cards.js";
+import { icon, categoryIcon } from "./icons.js";
 import { categoryTiles, bestOfPromo } from "./views-browse.js";
 import { when, shortDate } from "./lib/dates.js";
 import { escape as e } from "./lib/http.js";
@@ -336,14 +337,16 @@ ${item ? "" : '<script defer src="/assets/js/similar.js"></script>'}`;
 
 export function itemPage({
   suggested = false, item, category, canEdit, image = null, viewer = null, recommendations = [], photos = {}, recError = null,
-  comments = [], commentError = null, commentDraft = "", saved = false, followedIds = new Set(), bestPick = null,
+  comments = [], commentError = null, commentDraft = "", saved = false, followedIds = new Set(), bestPick = null, more = [],
 }) {
+  const town = category.attributes.find((a) => a.derived && a.id.endsWith(".town"));
+  const townName = town ? item.values[town.id] : null;
   const rows = category.attributes
     .map((a) => {
       const shown = displayValue(a, item.values[a.id], category.allChoices[a.id]);
       if (shown == null) return "";
       const value = typeof shown === "object" ? `<a href="${e(shown.href)}" rel="nofollow noopener">${e(shown.text)}</a>` : e(shown);
-      return `<dt>${e(a.label)}</dt><dd>${value}</dd>`;
+      return `<div><dt>${e(a.label)}</dt><dd>${value}</dd></div>`;
     })
     .join("");
   const maps = category.attributes
@@ -352,29 +355,84 @@ export function itemPage({
       const point = locationPoint(item.values[a.id]);
       if (!point) return "";
       const osm = `https://www.openstreetmap.org/?mlat=${point.lat}&mlon=${point.lon}#map=17/${point.lat}/${point.lon}`;
-      return `<div class="map" data-map data-lat="${e(point.lat)}" data-lon="${e(point.lon)}" role="img" aria-label="Map showing ${e(item.name)}"></div>
-<p class="muted small"><a href="${e(osm)}" rel="noopener">Open in OpenStreetMap</a></p>`;
+      const directions = `https://www.google.com/maps/dir/?api=1&destination=${point.lat},${point.lon}`;
+      const address = item.values[a.id] ? displayValue(a, item.values[a.id]) : null;
+      return `<div class="map-card">
+  <div class="map" data-map data-lat="${e(point.lat)}" data-lon="${e(point.lon)}" role="img" aria-label="Map showing ${e(item.name)}"></div>
+  <div class="map-text">${address && typeof address === "string" ? `<p><strong>${e(address)}</strong></p>` : ""}
+  <p class="map-links"><a class="button accent" href="${e(directions)}" rel="noopener">${icon("pin", "icon tiny")}Directions</a>
+  <a class="small" href="${e(osm)}" rel="noopener">Open in OpenStreetMap</a></p></div>
+</div>`;
     })
     .join("");
   const link = item.url
-    ? `<p><a href="${e(item.url)}" rel="nofollow noopener">${e(item.url.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</a></p>`
+    ? `<p class="item-link"><a href="${e(item.url)}" rel="nofollow noopener">${e(item.url.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</a></p>`
     : "";
-  return `<p class="muted small"><a href="/categories">Browse</a> › <a href="/categories/${e(category.id)}">${e(category.name)}</a></p>
-<h1>${e(item.name)}</h1>
-${suggested ? '<p class="notice">Thanks: your suggested value has gone to an administrator. Once approved, it\'s added here.</p>' : ""}
-${figure(image, viewer, { alt: item.name })}
-${link}
-${rows ? `<dl class="facts">${rows}</dl>` : ""}
-${maps}
-<p class="muted small">Added by <a href="/members/${e(item.created_by)}">${e(item.created_by_name)}</a> ${when(item.created_at)}</p>
-${itemActions({ item, canEdit, viewer, saved, bestPick })}
-${recommendationsSection({ item, recommendations, photos, viewer, recError, followedIds })}
-${commentsSection({ item, comments, photos, viewer, commentError, commentDraft })}`;
+  const media = figure(image, viewer, { alt: item.name }) || picture({ id: item.id, category_id: category.id }, { cls: "item-art" });
+  const more_ = more.length
+    ? shelf({
+        title: `More in ${category.name}`,
+        cards: more.map((i) => card(i, { showCategory: false })),
+        more: { href: `/categories/${category.id}`, label: "See all" },
+      })
+    : "";
+  return `<article class="item-page">
+<div class="item-top">
+  <div class="item-media">${media}</div>
+  <div class="item-panel">
+    <p class="crumbs"><a href="/categories/${e(category.id)}">${icon(categoryIcon(category), "icon tiny")}${e(category.name)}</a>${townName ? ` · ${e(townName)}` : ""}</p>
+    <h1>${e(item.name)}</h1>
+    ${suggested ? '<p class="notice">Thanks: your suggested value has gone to an administrator. Once approved, it\'s added here.</p>' : ""}
+    ${whoRecommends({ recommendations, photos, viewer, followedIds })}
+    ${itemActions({ item, canEdit, viewer, saved, bestPick, recommended: !!viewer && recommendations.some((r) => r.member_id === viewer.id) })}
+    ${link}
+    ${rows ? `<dl class="facts">${rows}</dl>` : ""}
+  </div>
+</div>
+<div class="item-cols">
+  <div class="item-main">
+    ${recommendationsSection({ item, recommendations, photos, viewer, recError, followedIds })}
+    ${commentsSection({ item, comments, photos, viewer, commentError, commentDraft })}
+  </div>
+  <aside class="item-side">
+    ${maps}
+    <p class="muted small">Added by <a href="/members/${e(item.created_by)}">${e(item.created_by_name)}</a> ${when(item.created_at)}</p>
+  </aside>
+</div>
+${more_}
+</article>`;
 }
 
-// Edit (for whoever may), save for later and pick for Best of the year
-// (for members).
-function itemActions({ item, canEdit, viewer, saved, bestPick = null }) {
+// Faces of the people who recommend it, and how many, naming people the
+// viewer follows.
+function whoRecommends({ recommendations, photos, viewer, followedIds }) {
+  const n = recommendations.length;
+  if (!n) return `<p class="who-big muted">Nobody has recommended this yet.</p>`;
+  const faces = recommendations
+    .slice(0, 5)
+    .map((r) => cardAvatar({ id: r.member_id, display_name: r.display_name, photo: photos[r.photo_id] ? imageUrl(photos[r.photo_id]) : null }, "sm"))
+    .join("");
+  const followed = viewer ? recommendations.filter((r) => followedIds.has(r.member_id)) : [];
+  const names = followed.slice(0, 2).map((r) => e(r.display_name));
+  const extra = followed.length - names.length;
+  const including = followed.length
+    ? `including ${names.join(" and ")}${extra > 0 ? ` and ${extra} more you follow` : ""}`
+    : viewer
+      ? "Nobody you follow yet"
+      : "";
+  return `<div class="who-big"><span class="faces">${faces}</span><p><a href="#recommendations"><strong>${n} ${n === 1 ? "member recommends" : "members recommend"} this</strong></a>${
+    including ? `<br><span class="muted small">${including}</span>` : ""
+  }</p></div>`;
+}
+
+// Recommend, save for later and pick for Best of the year (for members),
+// edit (for whoever may) and report.
+function itemActions({ item, canEdit, viewer, saved, bestPick = null, recommended = false }) {
+  const rec = !viewer
+    ? `<a class="button accent" href="/login">${icon("star", "icon tiny")}Log in to recommend</a>`
+    : recommended
+      ? `<a class="button secondary recommended" href="#rec-note">${icon("star", "icon tiny")}Recommended</a>`
+      : `<form method="post" action="/items/${e(item.id)}/recommend" class="inline"><button class="accent">${icon("star", "icon tiny")}Recommend</button></form>`;
   const edit = canEdit ? `<a class="button secondary" href="/items/${e(item.id)}/edit">Edit</a>` : "";
   const save = !viewer
     ? ""
@@ -387,7 +445,7 @@ function itemActions({ item, canEdit, viewer, saved, bestPick = null }) {
       ? `<form method="post" action="/items/${e(item.id)}/unpick" class="inline"><span class="saved-mark">★ In your <a href="/best/${bestPick.year}">Best of ${bestPick.year}</a></span> <button class="link">Remove</button></form>`
       : `<form method="post" action="/items/${e(item.id)}/pick" class="inline"><button class="secondary">☆ Pick for Best of ${bestPick.year}</button></form>`;
   const report = viewer && viewer.id !== item.created_by ? `<a class="small report-link" href="/items/${e(item.id)}/report">Report</a>` : "";
-  const actions = edit || save || pick || report ? `<div class="row-buttons item-actions">${edit}${save}${pick}${report}</div>` : "";
+  const actions = `<div class="row-buttons item-actions">${rec}${save}${pick}${edit}${report}</div>`;
   return `${notice(bestPick?.error, "error")}${actions}`;
 }
 
@@ -402,7 +460,7 @@ function commentsSection({ item, comments, photos, viewer, commentError, comment
           ? `<p class="small comment-actions"><a class="report-link" href="/comments/${e(c.id)}/report">Report</a></p>`
           : "";
       return `<li class="rec" id="comment-${e(c.id)}">
-  ${avatar(photos[c.photo_id], c.display_name)}
+  ${avatar(photos[c.photo_id], c.display_name, c.member_id)}
   <div><a href="/members/${e(c.member_id)}"><strong>${e(c.display_name)}</strong></a> <span class="muted small nowrap">${when(c.created_at)}</span>${edited}
   <p class="note">${e(c.body)}</p>${own}</div>
 </li>`;
@@ -441,21 +499,23 @@ function stars(n) {
   return n ? `<span class="stars" title="${n} ${n === 1 ? "recommendation" : "recommendations"}">★ ${n}</span>` : "";
 }
 
-function avatar(photo, name) {
-  return photo
-    ? `<img class="avatar" src="${e(imageUrl(photo))}" alt="" loading="lazy">`
-    : `<span class="avatar avatar-initial" aria-hidden="true">${e((name.trim()[0] ?? "?").toUpperCase())}</span>`;
+function avatar(photo, name, id = name) {
+  return cardAvatar({ id, display_name: name, photo: photo ? imageUrl(photo) : null }, "sm");
 }
 
 function recommendationsSection({ item, recommendations, photos, viewer, recError, followedIds = new Set() }) {
   const n = recommendations.length;
   const mine = viewer && recommendations.find((r) => r.member_id === viewer.id);
+  // As cards: people the viewer follows first, then notes (see
+  // recs.forItem). Recommendations without a note are smaller.
   const list = recommendations
     .map(
-      (r) => `<li class="rec" id="rec-${e(r.member_id)}">
-  ${avatar(photos[r.photo_id], r.display_name)}
-  <div><a href="/members/${e(r.member_id)}"><strong>${e(r.display_name)}</strong></a>${followedIds.has(r.member_id) ? ' <span class="badge">following</span>' : ""} <span class="muted small nowrap">${when(r.created_at)}</span>
-  ${r.note ? `<p class="note">${e(r.note)}</p>` : ""}${viewer && viewer.id !== r.member_id ? `<p class="small comment-actions"><a class="report-link" href="/items/${e(item.id)}/recommendations/${e(r.member_id)}/report">Report</a></p>` : ""}</div>
+      (r) => `<li class="note-card${r.note ? "" : " no-note"}" id="rec-${e(r.member_id)}">
+  ${r.note ? `<blockquote class="note">${e(r.note)}</blockquote>` : ""}
+  <div class="note-by">${avatar(photos[r.photo_id], r.display_name, r.member_id)}
+  <span class="note-who"><a href="/members/${e(r.member_id)}"><strong>${e(r.display_name)}</strong></a>${followedIds.has(r.member_id) ? ' <span class="badge">following</span>' : ""}
+  <span class="muted small nowrap">${when(r.created_at)}</span></span>
+  ${viewer && viewer.id !== r.member_id ? `<a class="report-link small" href="/items/${e(item.id)}/recommendations/${e(r.member_id)}/report">Report</a>` : ""}</div>
 </li>`,
     )
     .join("");
@@ -464,7 +524,7 @@ function recommendationsSection({ item, recommendations, photos, viewer, recErro
     action = `<p><a href="/login">Log in</a> to recommend it.</p>`;
   } else {
     action = `<form method="post" action="/items/${e(item.id)}/recommend" class="stack">
-  <label for="rec-note"><span class="label-text">${mine ? "Your note" : "Recommend it"} <span class="muted">(note optional)</span></span>
+  <label for="rec-note"><span class="label-text">${mine ? "Your note" : "Recommend it with a note"} <span class="muted">(optional)</span></span>
     <textarea id="rec-note" name="note" rows="3" maxlength="${NOTE_MAX}" placeholder="Why do you recommend it?">${e(mine?.note ?? "")}</textarea></label>
   ${recError ? `<p class="notice error">${e(recError)}</p>` : ""}
   <button${mine ? "" : ' class="accent"'}>${mine ? "Save note" : "★ Recommend"}</button>
@@ -473,7 +533,7 @@ ${mine ? `<form method="post" action="/items/${e(item.id)}/withdraw"><button cla
   }
   return `<section id="recommendations" class="recs">
 <h2>${n ? `★ Recommended by ${n} ${n === 1 ? "member" : "members"}` : "Not recommended yet"}</h2>
-${list ? `<ul class="rec-list">${list}</ul>` : ""}
+${list ? `<ul class="note-grid">${list}</ul>` : ""}
 ${action}
 </section>`;
 }

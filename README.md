@@ -52,7 +52,9 @@ phones) and new styles in light and dark; part 2 brings picture cards with
 recommenders' faces, a home page of shelves (trending, people you follow,
 "Around …" your town), category counts in the sidebar, and dates like "3 days
 ago"; part 3 turns Browse into category tiles, and each category into a
-picture grid with filter chips, a filter drawer and sort. Visitors still see a holding page at
+picture grid with filter chips, a filter drawer and sort; part 4 puts an
+item's picture beside its facts, with one-tap Recommend, note cards, a map
+with directions and more from the category. Visitors still see a holding page at
 <https://goodshout.club> (a temporary domain; it will move before launch);
 members log in at `/login`. Email is sent with Cloudflare Email Service (see
 the plan's [decisions](docs/plan.md#decisions-made)).
