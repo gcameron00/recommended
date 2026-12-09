@@ -1459,6 +1459,67 @@ ol.list.picks li form {
   margin-left: auto;
 }
 
+/* "My top 5": ↑, ↓ and Remove on the right; a drag handle on the left. */
+ol.list.picks .pick-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: auto;
+}
+
+ol.list.picks .pick-actions form {
+  margin-left: 0;
+}
+
+ol.list.picks button.move {
+  min-width: 2rem;
+  min-height: 2rem;
+  padding: 0;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font-weight: 700;
+  line-height: 1;
+}
+
+ol.list.picks button.move:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+ol.list.picks .pick-actions button.link {
+  margin-left: 0.4rem;
+}
+
+ol.list.picks .drag-handle {
+  order: -1;
+  margin: -0.4rem -0.4rem -0.4rem -0.6rem;
+  padding: 0.4rem;
+  color: var(--muted);
+  font-size: 1.2rem;
+  line-height: 1;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+ol.list.picks li.dragging {
+  position: relative;
+  z-index: 1;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow), 0 6px 20px rgb(0 0 0 / 0.18);
+}
+
+ol.list.picks li.dragging .drag-handle {
+  cursor: grabbing;
+}
+
+ol.list.picks li > a {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .add-pick select {
   flex: 1;
   min-width: 0;

@@ -255,6 +255,13 @@ function rankedRow(i, year) {
   <span class="muted small">${parts.join(" · ")}</span></li>`;
 }
 
+// Up or Down on "My top 5": a form, so it works without the script; the
+// script moves the row at once and saves the order instead.
+function moveButton(p, direction, disabled) {
+  const label = `Move ${p.name} ${direction}`;
+  return `<form method="post" action="/my-top-5/move" class="inline"><input type="hidden" name="item" value="${e(p.id)}"><input type="hidden" name="direction" value="${direction}"><button class="move" data-move="${direction}" aria-label="${e(label)}" title="Move ${direction}"${disabled ? " disabled" : ""}>${direction === "up" ? "↑" : "↓"}</button></form>`;
+}
+
 // A member's top 5 for the year, grouped by section. With `edit`, each has
 // a Remove button and a list to add from (the "My top 5" page); without,
 // it's a summary with a link there.
@@ -265,12 +272,11 @@ function topFive({ year, sections, mine, edit = false, options = {} }) {
     .map((s) => {
       const items = mine.filter((p) => p.category_id === s.category.id);
       const rows = items
-        .map(
-          (p) => `<li><a href="/items/${e(p.id)}">${e(p.name)}</a>${
-            edit
-              ? ` <form method="post" action="/items/${e(p.id)}/unpick" class="inline"><input type="hidden" name="back" value="mine"><button class="link">Remove</button></form>`
-              : ""
-          }</li>`,
+        .map((p, n) =>
+          edit
+            ? `<li data-id="${e(p.id)}"><span class="drag-handle" aria-hidden="true" hidden>⠿</span><a href="/items/${e(p.id)}">${e(p.name)}</a>
+  <span class="pick-actions">${moveButton(p, "up", n === 0)}${moveButton(p, "down", n === items.length - 1)}<form method="post" action="/items/${e(p.id)}/unpick" class="inline"><input type="hidden" name="back" value="mine"><button class="link">Remove</button></form></span></li>`
+            : `<li><a href="/items/${e(p.id)}">${e(p.name)}</a></li>`,
         )
         .join("");
       const choices = options[s.category.id] ?? [];
@@ -284,7 +290,7 @@ function topFive({ year, sections, mine, edit = false, options = {} }) {
           : "";
       const empty = edit ? "" : '<p class="muted small">None yet.</p>';
       return `<h3>${e(s.title)} <span class="muted small">${items.length} of ${limit}</span></h3>
-${rows ? `<ol class="list picks">${rows}</ol>` : empty}
+${rows ? `<ol class="list picks"${edit ? ` data-reorder="${e(s.category.id)}" aria-label="Your ${e(s.title.toLowerCase())}, in order"` : ""}>${rows}</ol>` : empty}
 ${add}${edit ? `<p class="muted small">Not on the site? <a href="/items/new/${e(s.category.id)}">Add it to ${e(s.category.name)}</a>, then pick it.</p>` : ""}`;
     })
     .join("\n");
@@ -295,7 +301,7 @@ export function myTopPage({ year, sections, mine, options, error = null }) {
   const groups = topFive({ year, sections, mine, edit: true, options });
   return `<p class="muted small"><a href="/best/${year}">Best of ${year}</a> ›</p>
 <h1>My top 5 of ${year}</h1>
-<p class="muted">Choose up to 5 of each from things on the site. Your top 5 shows on your public page, and every member's picks make up the <a href="/best/${year}">Best of ${year}</a>. You can also pick from an item's own page.</p>
+<p class="muted">Choose up to 5 of each from things on the site, then drag them (or use ↑ and ↓) into your order, your number one first. Your top 5 shows on your public page, and every member's picks make up the <a href="/best/${year}">Best of ${year}</a>. You can also pick from an item's own page.</p>
 ${error ? `<p class="notice error">${e(error)}</p>` : ""}
 ${groups || '<p class="muted">There are no Best of categories yet.</p>'}`;
 }

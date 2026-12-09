@@ -147,3 +147,52 @@ test("Browse links to the page", async () => {
   const env = makeEnv();
   assert.match(await (await call(env, "/categories")).text(), new RegExp(`class="promo" href="/best/${YEAR}">[\\s\\S]*?<strong>Best of ${YEAR}</strong>`));
 });
+
+test("'My top 5': members put their picks in order", async () => {
+  const env = makeEnv();
+  const cookie = await login(env, "member2@example.com"); // Robin
+  // Start from no TV picks (Robin's seeded 2026 pick is TV).
+  await run(env, "DELETE FROM best_picks WHERE member_id = 'seed-member-2'");
+  for (const n of ["A", "B", "C"]) {
+    await addItem(env, `tv${n}`, "tv-series", `Show ${n}`);
+    assert.equal((await call(env, "/my-top-5", { method: "POST", form: { item: `tv${n}` }, cookie })).status, 303);
+  }
+  const shows = async (path = "/my-top-5") => [...(await (await call(env, path, { cookie })).text()).matchAll(/<a href="\/items\/tv\w">(Show \w)</g)].map((m) => m[1]);
+  assert.deepEqual(await shows(), ["Show A", "Show B", "Show C"], "in the order picked");
+
+  const page = await (await call(env, "/my-top-5", { cookie })).text();
+  assert.match(page, /<ol class="list picks" data-reorder="tv-series"/);
+  assert.match(page, /aria-label="Move Show A up" title="Move up" disabled/, "the first can't go up");
+  assert.match(page, /aria-label="Move Show C down" title="Move down" disabled/, "the last can't go down");
+  assert.match(page, /src="\/assets\/js\/reorder.js"/);
+
+  // Drag and drop sends the whole order (the script asks for JSON).
+  const json = { Accept: "application/json" };
+  const saved = await call(env, "/my-top-5/order", { method: "POST", form: { category: "tv-series", order: "tvC,tvA,tvB" }, cookie, headers: json });
+  assert.equal(saved.status, 204);
+  assert.deepEqual(await shows(), ["Show C", "Show A", "Show B"]);
+  assert.deepEqual(await shows("/members/seed-member-2"), ["Show C", "Show A", "Show B"], "the public page follows it");
+
+  // A stale or foreign order changes nothing.
+  for (const order of ["tvC,tvA", "tvC,tvA,tvB,seed-item-detective", "tvC,tvC,tvA"]) {
+    const res = await call(env, "/my-top-5/order", { method: "POST", form: { category: "tv-series", order }, cookie, headers: json });
+    assert.equal(res.status, 409, order);
+  }
+  assert.deepEqual(await shows(), ["Show C", "Show A", "Show B"]);
+
+  // Without the script: the ↑ and ↓ forms.
+  const up = await call(env, "/my-top-5/move", { method: "POST", form: { item: "tvB", direction: "up" }, cookie });
+  assert.equal(up.headers.get("Location"), "/my-top-5");
+  assert.deepEqual(await shows(), ["Show C", "Show B", "Show A"]);
+  await call(env, "/my-top-5/move", { method: "POST", form: { item: "tvC", direction: "up" }, cookie });
+  assert.deepEqual(await shows(), ["Show C", "Show B", "Show A"], "the first stays first");
+  assert.equal((await call(env, "/my-top-5/move", { method: "POST", form: { item: "seed-item-detective", direction: "up" }, cookie })).status, 400);
+
+  // A new pick goes to the end; removing one keeps the rest in order.
+  await addItem(env, "tvD", "tv-series", "Show D");
+  await call(env, "/my-top-5", { method: "POST", form: { item: "tvD" }, cookie });
+  await call(env, "/items/tvB/unpick", { method: "POST", form: { back: "mine" }, cookie });
+  assert.deepEqual(await shows(), ["Show C", "Show A", "Show D"]);
+
+  assert.equal((await call(env, "/my-top-5/order", { method: "POST", form: { category: "tv-series", order: "tvA" } })).headers.get("Location"), "/login", "members only");
+});

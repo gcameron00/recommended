@@ -86,12 +86,14 @@ export async function bestOf(env, categories, year) {
 
 // ---- A member's picks --------------------------------------------------------
 
-// A member's picks for a year, in the order picked, with each item's category.
+// A member's picks for a year, in their order: those they've placed first
+// (by position), then the rest in the order picked; each with its category.
 export async function memberPicks(env, memberId, year) {
   const { results } = await env.DB.prepare(
     `SELECT i.id, i.name, i.category_id, c.name AS category_name
        FROM best_picks p JOIN items i ON i.id = p.item_id JOIN categories c ON c.id = i.category_id
-      WHERE p.member_id = ? AND p.year = ? ORDER BY p.created_at, i.name`,
+      WHERE p.member_id = ? AND p.year = ?
+      ORDER BY p.position IS NULL, p.position, p.created_at, i.name`,
   )
     .bind(memberId, year)
     .all();
@@ -141,4 +143,33 @@ export async function pick(env, member, item, category, year = pickYear()) {
 
 export async function unpick(env, member, itemId, year = pickYear()) {
   await env.DB.prepare("DELETE FROM best_picks WHERE member_id = ? AND item_id = ? AND year = ?").bind(member.id, itemId, year).run();
+}
+
+// Puts a member's picks in one category in the order given (item ids, their
+// number one first). `ids` must be exactly their picks in that category, so
+// a stale page can't drop or add one. Returns { error } otherwise.
+export async function reorder(env, member, categoryId, ids, year = pickYear()) {
+  const current = (await memberPicks(env, member.id, year)).filter((p) => p.category_id === categoryId).map((p) => p.id);
+  const same = ids.length === current.length && new Set(ids).size === ids.length && ids.every((id) => current.includes(id));
+  if (!same) return { error: "Your top 5 changed in the meantime. Try again." };
+  if (!ids.length) return {};
+  await env.DB.batch(
+    ids.map((id, n) =>
+      env.DB.prepare("UPDATE best_picks SET position = ? WHERE member_id = ? AND year = ? AND item_id = ?").bind(n + 1, member.id, year, id),
+    ),
+  );
+  return {};
+}
+
+// Moves one pick up or down a place within its category.
+export async function move(env, member, itemId, direction, year = pickYear()) {
+  const picks = await memberPicks(env, member.id, year);
+  const pick = picks.find((p) => p.id === itemId);
+  if (!pick) return { error: "That isn't in your top 5." };
+  const ids = picks.filter((p) => p.category_id === pick.category_id).map((p) => p.id);
+  const from = ids.indexOf(itemId);
+  const to = direction === "up" ? from - 1 : direction === "down" ? from + 1 : -1;
+  if (to < 0 || to >= ids.length) return {};
+  [ids[from], ids[to]] = [ids[to], ids[from]];
+  return reorder(env, member, pick.category_id, ids, year);
 }
