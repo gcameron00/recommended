@@ -46,7 +46,14 @@ every member's own top 5 (entered and put in order at `/my-top-5`). Phase 5
 with AI filling gaps from the page's text; tuning for more sites comes next.
 Phase 6 (moderation) has started: members report content, moderators and
 administrators resolve or dismiss reports, and every action goes into an audit
-log. The "Gallery" redesign is done, in six parts:
+log. Phase 7's privacy part is in: a public privacy page (`/privacy`), and
+"Your data" (`/me/data`), where members see what the site holds about them,
+download all of it as JSON, and delete their account (after an emailed code).
+Shared links show a preview card: each item gets one drawn with its name,
+category, town or year, recommendation count and photo; other pages use the
+site's card. Saved to a phone's home screen, the site has its own icon and
+opens like an app.
+The "Gallery" redesign is done, in six parts:
 part 1 gives every page a new layout (a sidebar on computers, a tab bar on
 phones) and new styles in light and dark; part 2 brings picture cards with
 recommenders' faces, a home page of shelves (trending, people you follow,
@@ -101,7 +108,11 @@ src/lib/fetch.js   fetching members' links safely
 src/routes/        route modules (catalog.js: browsing, items, catalogue admin)
 src/views.js       server-rendered pages (layout, login, profile, admin)
 src/views-catalog.js  pages for categories, items and catalogue admin
-test/              node:test tests (no dependencies); test/d1.mjs is a D1 stand-in
+src/privacy.js     a member's own data: summary, download, deleting an account
+src/og.js          sharing previews: page tags and what goes on an item's card
+src/og/            drawing cards (SVG) and turning them into PNG (resvg); fonts
+scripts/make-images.mjs   makes the site card and home-screen icons in public/
+test/              node:test tests; test/d1.mjs is a D1 stand-in
 wrangler.toml      Worker config: production at the top, Previews in [previews]
 wrangler.preview-migrations.toml   used by npm run preview to migrate the preview database
 .github/workflows/ci.yml   runs npm test on PRs and pushes to main
@@ -219,7 +230,8 @@ above. Local dev: a `.dev.vars` file (git-ignored).
 npm install
 npm run db:local   # create a local database: migrations + preview seed
 npm run dev        # http://localhost:8787
-npm test           # Node 22.5+, no install needed
+npm test           # Node 22.5+; needs npm install (for resvg, used by the card tests)
+npm run make-images   # redraw public/assets/og-card.png and the icons
 npm run test-server   # http://localhost:8791 with test data and fakes, no Cloudflare
 ```
 

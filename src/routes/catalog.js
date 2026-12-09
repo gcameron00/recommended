@@ -16,6 +16,8 @@ import * as people from "../people.js";
 import * as scanner from "../scan.js";
 import * as best from "../best.js";
 import { followingScope } from "./home.js";
+import * as og from "../og.js";
+import { SITE_NAME } from "../email.js";
 
 const ADMIN = { auth: true, admin: true };
 
@@ -317,6 +319,14 @@ async function itemPageFor(ctx, item, { recError = null, commentError = null, co
     // Best of the year: only for items in a Best of section.
     bestPick: best.sectionFor(category) ? { year: best.pickYear(), picked, error: pickError } : null,
   });
+  const card = await og.cardFor({ item, category, count: recommendations.length, image });
+  ctx.og = {
+    title: item.name,
+    description: og.itemDescription(card, recommendations.find((r) => r.note)?.note ?? null),
+    image: og.cardPath(item, card),
+    imageAlt: `${item.name}${card.kicker ? `, ${card.kicker}` : ""}, on ${SITE_NAME}`,
+    type: "article",
+  };
   return page(ctx, item.name, body, status, {}, mapHead(category));
 }
 

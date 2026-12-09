@@ -8,11 +8,13 @@ import { imageUrl } from "./images.js";
 
 // A stable colour for a member or an item, as one of eight classes (the
 // site's Content-Security-Policy doesn't allow inline styles).
-export function hue(id) {
+export function hueIndex(id) {
   let h = 0;
   for (const ch of String(id ?? "")) h = (h * 31 + ch.codePointAt(0)) >>> 0;
-  return `hue-${h % 8}`;
+  return h % 8;
 }
+
+export const hue = (id) => `hue-${hueIndex(id)}`;
 
 export const initial = (name) => (String(name ?? "").trim()[0] ?? "?").toUpperCase();
 

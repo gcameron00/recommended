@@ -188,6 +188,7 @@ export const ACTIONS = {
   image_approved: "Approved an image",
   image_rejected: "Rejected an image",
   role_changed: "Changed a member's role",
+  account_deleted: "Deleted their own account",
 };
 
 // A statement adding one entry, to run in the same batch as the action.

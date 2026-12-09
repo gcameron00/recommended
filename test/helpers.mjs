@@ -63,7 +63,7 @@ export function fakeR2() {
     },
     async get(key) {
       const o = objects.get(key);
-      return o ? { body: o.bytes, httpMetadata: { contentType: o.contentType } } : null;
+      return o ? { body: o.bytes, httpMetadata: { contentType: o.contentType }, arrayBuffer: async () => o.bytes.slice().buffer } : null;
     },
     async delete(key) {
       objects.delete(key);
@@ -106,6 +106,9 @@ export function makeEnv({ environment = "production", seed = true, allowed = nul
     DB: createTestDb({ seed }),
     EMAIL: fakeEmail({ allowed }),
     ASSETS: { fetch: async () => new Response("asset", { status: 200 }) },
+    // Sharing cards: a stand-in that records the SVG (test/og.test.mjs also
+    // renders for real with test/og-node.mjs).
+    OG_RENDER: fakeRender(),
   };
 }
 
@@ -154,4 +157,14 @@ export async function login(env, email) {
   const cookie = sessionFrom(verified);
   if (!cookie) throw new Error(`login failed for ${email}: ${verified.status}`);
   return cookie;
+}
+
+export function fakeRender() {
+  const svgs = [];
+  const render = async (svg) => {
+    svgs.push(svg);
+    return new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
+  };
+  render.svgs = svgs;
+  return render;
 }

@@ -10,9 +10,13 @@
     "preview": "wrangler d1 migrations apply PREVIEW_DB --remote --config wrangler.preview-migrations.toml && wrangler d1 execute PREVIEW_DB --remote --config wrangler.preview-migrations.toml --file seeds/preview.sql && wrangler preview",
     "db:local": "wrangler d1 migrations apply DB --local && wrangler d1 execute DB --local --file seeds/preview.sql",
     "test": "node --disable-warning=ExperimentalWarning --test \"test/*.test.mjs\"",
-    "test-server": "node --disable-warning=ExperimentalWarning scripts/test-server.mjs"
+    "test-server": "node --disable-warning=ExperimentalWarning scripts/test-server.mjs",
+    "make-images": "node scripts/make-images.mjs"
   },
   "devDependencies": {
     "wrangler": "^4.149.0"
+  },
+  "dependencies": {
+    "@resvg/resvg-wasm": "2.6.2"
   }
 }

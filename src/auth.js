@@ -55,6 +55,7 @@ export async function currentMember(request, env) {
 }
 
 export function isActive(member) {
+  if (member.deleted_at) return false;
   if (member.status === "active") return true;
   return member.status === "suspended" && member.suspended_until != null && member.suspended_until <= nowIso();
 }

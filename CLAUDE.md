@@ -30,7 +30,8 @@
 - The Worker `name` in `wrangler.toml` must match the Worker in the dashboard.
 - Static files live in `public/`; anything outside it is not served.
 - Preview URLs are public unless Access is enabled for them.
-- Tests: `npm test` (node:test). CI runs it on PRs; keep it green.
+- Tests: `npm test` (node:test), after `npm ci` (resvg, for the sharing-card
+  tests). CI runs both on PRs; keep it green.
 - Plain JavaScript by default. Never commit secrets or `.dev.vars`.
 
 ## Lessons and working notes
