@@ -22,6 +22,8 @@ export const homeRoutes = [
   ["GET", "/best/:year", bestOfYear],
   ["GET", "/my-top-5", myTopFive, { auth: true }],
   ["POST", "/my-top-5", addToTopFive, { auth: true }],
+  ["POST", "/my-top-5/order", reorderTopFive, { auth: true }],
+  ["POST", "/my-top-5/move", moveInTopFive, { auth: true }],
 ];
 
 // "Only people I follow": ?following=1, for members only.
@@ -84,7 +86,14 @@ async function myTopFive(ctx, { error = null, status = 200 } = {}) {
   for (const s of sections.filter((x) => x.category)) {
     options[s.category.id] = await best.pickOptions(ctx.env, s.category.id, ctx.member.id, year);
   }
-  return page(ctx, `My top 5 of ${year}`, v.myTopPage({ year, sections, mine, options, error }), status);
+  return page(
+    ctx,
+    `My top 5 of ${year}`,
+    v.myTopPage({ year, sections, mine, options, error }),
+    status,
+    {},
+    '<script defer src="/assets/js/reorder.js"></script>',
+  );
 }
 
 async function addToTopFive(ctx) {
@@ -93,6 +102,28 @@ async function addToTopFive(ctx) {
   if (!item) return myTopFive(ctx, { error: "Choose something to add.", status: 400 });
   const category = await catalog.loadCategory(ctx.env.DB, item.category_id);
   const result = await best.pick(ctx.env, ctx.member, item, category);
+  if (result.error) return myTopFive(ctx, { error: result.error, status: 400 });
+  return redirect("/my-top-5");
+}
+
+// Drag and drop on "My top 5" sends a category's new order: `category` and
+// `order` (item ids, comma-separated, number one first). Answers 204 to the
+// page's script, or goes back to the page.
+async function reorderTopFive(ctx) {
+  const { category, order } = await form(ctx.request);
+  const ids = String(order ?? "").split(",").filter(Boolean);
+  const result = await best.reorder(ctx.env, ctx.member, String(category ?? ""), ids);
+  const script = (ctx.request.headers.get("Accept") ?? "").includes("application/json");
+  if (result.error) {
+    return script ? Response.json({ error: result.error }, { status: 409 }) : myTopFive(ctx, { error: result.error, status: 409 });
+  }
+  return script ? new Response(null, { status: 204 }) : redirect("/my-top-5");
+}
+
+// The Up and Down buttons, which work without the script too.
+async function moveInTopFive(ctx) {
+  const { item, direction } = await form(ctx.request);
+  const result = await best.move(ctx.env, ctx.member, String(item ?? ""), direction);
   if (result.error) return myTopFive(ctx, { error: result.error, status: 400 });
   return redirect("/my-top-5");
 }

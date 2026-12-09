@@ -113,8 +113,8 @@ export function previewEnv() {
   return makeEnv({ environment: "preview", allowed: ["review@goodshout.club"] });
 }
 
-export async function call(env, path, { method = "GET", form, multipart, cookie, origin = ORIGIN } = {}) {
-  const headers = {};
+export async function call(env, path, { method = "GET", form, multipart, cookie, origin = ORIGIN, headers: extra = {} } = {}) {
+  const headers = { ...extra };
   if (cookie) headers.Cookie = cookie;
   if (method === "POST" && origin) headers.Origin = origin;
   let body;
