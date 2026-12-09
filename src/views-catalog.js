@@ -421,7 +421,7 @@ export function itemPage({
   </div>
   <aside class="item-side">
     ${maps}
-    <p class="muted small">Added by <a href="/members/${e(item.created_by)}">${e(item.created_by_name)}</a> ${when(item.created_at)}</p>
+    <p class="muted small">Added by ${item.created_by_deleted ? "a former member" : `<a href="/members/${e(item.created_by)}">${e(item.created_by_name)}</a>`} ${when(item.created_at)}</p>
   </aside>
 </div>
 ${more_}

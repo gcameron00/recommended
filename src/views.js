@@ -129,6 +129,7 @@ ${top}
 <main id="main" class="page">
 ${body}
 </main>
+<footer class="page-foot"><a href="/privacy">Privacy</a> · No ads, no tracking</footer>
 </div>
 </div>
 ${tabbar}
@@ -146,7 +147,8 @@ ${notice(error, "error")}
   <label>Email address <input type="email" name="email" value="${e(email)}" autocomplete="email" required autofocus></label>
   <button>Send me a code</button>
 </form>
-<p class="muted">${SITE_NAME} is invite-only for now. New members join from an invite link.</p>`;
+<p class="muted">${SITE_NAME} is invite-only for now. New members join from an invite link.</p>
+<p class="muted small">Logging in sets one cookie, to keep you logged in. <a href="/privacy">Privacy</a></p>`;
 }
 
 // The "enter your code" page, after login or joining. In a Preview, when the
@@ -177,7 +179,7 @@ ${notice(error, "error")}
 <form method="post" action="/join/${e(token)}" class="stack">
   <label>Display name <input name="display_name" value="${e(displayName)}" maxlength="50" required autofocus></label>
   <label>Email address <input type="email" name="email" value="${e(email)}" autocomplete="email" required></label>
-  <p class="muted">Your email address is never shown to other members.</p>
+  <p class="muted">Your email address is never shown to other members. <a href="/privacy">Privacy</a></p>
   <button>Send me a code</button>
 </form>`;
 }
@@ -209,7 +211,9 @@ ${figure(photo, member, { alt: `Photo of ${member.display_name}`, className: "pr
   <button>Upload</button>
 </form>
 ${photo ? '<form method="post" action="/me/photo/remove"><button class="link">Remove your photo</button></form>' : ""}
-<h2>Log out</h2>
+<h2>Your data and privacy</h2>
+<p><a href="/me/data">Your data</a>: see everything we hold about you, download it, or delete your account. <a href="/privacy">How we handle it</a>.</p>
+<h2 id="logout">Log out</h2>
 <div class="row-buttons">
   <form method="post" action="/logout"><button class="secondary">Log out</button></form>
   <form method="post" action="/logout/all"><button class="secondary">Log out everywhere</button></form>

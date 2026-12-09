@@ -46,7 +46,10 @@ every member's own top 5 (entered and put in order at `/my-top-5`). Phase 5
 with AI filling gaps from the page's text; tuning for more sites comes next.
 Phase 6 (moderation) has started: members report content, moderators and
 administrators resolve or dismiss reports, and every action goes into an audit
-log. The "Gallery" redesign is done, in six parts:
+log. Phase 7's privacy part is in: a public privacy page (`/privacy`), and
+"Your data" (`/me/data`), where members see what the site holds about them,
+download all of it as JSON, and delete their account (after an emailed code).
+The "Gallery" redesign is done, in six parts:
 part 1 gives every page a new layout (a sidebar on computers, a tab bar on
 phones) and new styles in light and dark; part 2 brings picture cards with
 recommenders' faces, a home page of shelves (trending, people you follow,

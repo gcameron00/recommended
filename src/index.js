@@ -23,6 +23,7 @@ import { homeRoutes } from "./routes/home.js";
 import { loadImage } from "./images.js";
 import { logStatement } from "./moderation.js";
 import { moderationRoutes } from "./routes/moderation.js";
+import { privacyRoutes } from "./routes/privacy.js";
 
 const INVITE_DAYS = 14;
 const ROLES = ["member", "moderator", "admin"];
@@ -84,6 +85,7 @@ const ROUTES = [
   ...memberRoutes,
   ...homeRoutes,
   ...moderationRoutes,
+  ...privacyRoutes,
 ];
 
 function matchRoute(method, path) {
@@ -326,7 +328,7 @@ async function revokeInvite(ctx) {
 async function listMembers(env) {
   const { results } = await env.DB.prepare(
     `SELECT m.*, i.display_name AS invited_by_name FROM members m LEFT JOIN members i ON i.id = m.invited_by
-      ORDER BY m.created_at`,
+      WHERE m.deleted_at IS NULL ORDER BY m.created_at`,
   ).all();
   return results;
 }

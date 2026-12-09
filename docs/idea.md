@@ -166,7 +166,9 @@ Members can:
 
 - see and edit what the site thinks they are interested in;
 - turn personalisation off and use the general feed;
-- export their data and delete their account, in line with Swiss data protection law and GDPR.
+- see everything the site holds about them, download it, and delete their account, in line with Swiss data protection law and GDPR. Deleting removes their profile and everything personal (recommendations, comments, lists, follows); things they added stay on the site credited to "a former member", so other members' recommendations of them aren't lost.
+
+A public privacy page says, in plain words, what the site keeps, why, where and who else handles it.
 
 Visitors (not logged in) see the general feed (most recommended and trending) with no tracking and no cookies beyond what the site needs to work.
 

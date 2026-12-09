@@ -139,7 +139,7 @@ export async function loadGroup(db, id) {
 export async function loadItem(db, id) {
   const item = await db
     .prepare(
-      `SELECT i.*, m.display_name AS created_by_name FROM items i JOIN members m ON m.id = i.created_by WHERE i.id = ?`,
+      `SELECT i.*, m.display_name AS created_by_name, m.deleted_at AS created_by_deleted FROM items i JOIN members m ON m.id = i.created_by WHERE i.id = ?`,
     )
     .bind(id)
     .first();
