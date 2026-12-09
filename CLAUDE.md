@@ -94,5 +94,7 @@ Learned while building Phases 0–3. Keep this list short and current.
 - For browser checks: `npm run test-server` (http://localhost:8791), then
   Playwright (pre-installed) at 390 px wide; check `scrollWidth` and console
   errors. Map tiles can't load in a session: stub them with `context.route`.
+  Also try a short window (e.g. 820×600, logged in as an admin, whose
+  sidebar is longest): the sidebar must scroll, never squash.
 - When editing files with Python heredocs, `"\n"` inside JavaScript strings
   becomes a real newline: check `node -e "import('./src/index.js')"` loads.
