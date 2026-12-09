@@ -25,6 +25,8 @@ const { default: worker } = await import(join(repo, "src/index.js"));
 const { previewEnv } = await import(join(repo, "test/helpers.mjs"));
 
 const env = previewEnv();
+// Draw sharing cards for real (the tests' stand-in only records them).
+env.OG_RENDER = (await import(join(repo, "test/og-node.mjs"))).renderNode;
 const TYPES = {
   ".css": "text/css",
   ".svg": "image/svg+xml",

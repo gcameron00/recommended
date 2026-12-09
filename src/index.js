@@ -24,6 +24,7 @@ import { loadImage } from "./images.js";
 import { logStatement } from "./moderation.js";
 import { moderationRoutes } from "./routes/moderation.js";
 import { privacyRoutes } from "./routes/privacy.js";
+import { ogRoutes } from "./routes/og.js";
 
 const INVITE_DAYS = 14;
 const ROLES = ["member", "moderator", "admin"];
@@ -86,6 +87,7 @@ const ROUTES = [
   ...homeRoutes,
   ...moderationRoutes,
   ...privacyRoutes,
+  ...ogRoutes,
 ];
 
 function matchRoute(method, path) {

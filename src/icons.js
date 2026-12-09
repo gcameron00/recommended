@@ -30,6 +30,9 @@ const PATHS = {
   tag: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8" r="1.5"/>',
 };
 
+// The inner SVG of an icon, for drawing it elsewhere (Open Graph cards).
+export const iconPaths = (name) => PATHS[name] ?? PATHS.tag;
+
 export function icon(name, cls = "icon") {
   return `<svg class="${cls}" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${PATHS[name] ?? ""}</svg>`;
 }

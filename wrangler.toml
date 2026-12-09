@@ -17,6 +17,13 @@ routes = [
   { pattern = "goodshout.club", custom_domain = true }
 ]
 
+# The fonts for sharing cards (src/og/) are bundled as ArrayBuffers. This is
+# build configuration, shared by production and Previews.
+[[rules]]
+type = "Data"
+globs = ["**/*.ttf"]
+fallthrough = true
+
 # Files in ./public are served directly. The Worker only runs for paths that
 # don't match a file (e.g. /api/*). Set run_worker_first = true if every
 # request must reach the Worker first (e.g. to check Access on all paths).

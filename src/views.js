@@ -114,6 +114,11 @@ export function layout({ title, member = null, environment, body, head = "", pat
 <meta name="color-scheme" content="light dark">
 <title>${e(title)} · ${SITE_NAME}</title>
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="${SITE_NAME}">
+<meta name="theme-color" content="#f5f5f2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c0c0d" media="(prefers-color-scheme: dark)">
 <link rel="stylesheet" href="/assets/css/styles.css">
 <script src="/assets/js/side.js"></script>
 ${member ? '<script defer src="/assets/js/image-upload.js"></script>' : ""}

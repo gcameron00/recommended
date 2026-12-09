@@ -16,6 +16,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      # Tests use node:test and need no dependencies. Add `npm ci` (with a
-      # committed lockfile) once the project has runtime or test dependencies.
+      # Tests use node:test. The sharing-card tests need resvg (a dependency).
+      - run: npm ci
       - run: npm test
