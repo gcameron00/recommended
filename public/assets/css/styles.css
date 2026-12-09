@@ -191,6 +191,13 @@ body:not(.app) footer a {
   border-right: 1px solid var(--line);
 }
 
+/* Nothing in the sidebar shrinks when the window is short (as when
+   Safari's bars come and go on an iPad): it scrolls instead. Without
+   this, the folded sidebar squashed the logo and links, which clip. */
+.side > * {
+  flex-shrink: 0;
+}
+
 .logo {
   display: flex;
   align-items: center;
