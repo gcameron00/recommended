@@ -3,6 +3,13 @@
 import { escape as e } from "./lib/http.js";
 import { SITE_NAME } from "./email.js";
 
+// Who is responsible for the site's data (Swiss data protection law and the
+// GDPR ask for a real name and a way to reach them), and where to write.
+// Both addresses are forwarded by Email Routing on goodshout.club.
+export const OPERATOR = "Graham Cameron";
+export const PRIVACY_EMAIL = "privacy@goodshout.club";
+export const SECURITY_EMAIL = "security@goodshout.club";
+
 const notice = (text, kind = "info") => (text ? `<p class="notice ${kind}">${e(text)}</p>` : "");
 
 // Public. Plain words about what the site keeps, why, where, and for how
@@ -12,6 +19,9 @@ export function privacyPage({ member = null }) {
   return `<article class="prose">
 <h1>Privacy</h1>
 <p class="lede">${SITE_NAME} keeps as little about you as it can, never sells it, shows no ads and doesn't track what you look at.</p>
+
+<h2>Who runs ${SITE_NAME}</h2>
+<p>${SITE_NAME} is run by ${OPERATOR}, in Switzerland, who is responsible for your data. Questions about it, or anything on this page: <a href="mailto:${PRIVACY_EMAIL}">${PRIVACY_EMAIL}</a>.</p>
 
 <h2>If you're just looking</h2>
 <p>You can browse without an account. We set no cookies, run no analytics and keep no profile of visitors. Like any website, the server sees your network address and browser details with each request: Cloudflare, which runs the site, keeps a technical log of requests for 7 days so we can find faults, and then it's deleted.</p>
@@ -49,7 +59,11 @@ export function privacyPage({ member = null }) {
   <li><a href="/me/data">Your data</a> shows what we hold about you, where to change it, and lets you download all of it.</li>
   <li>From the same page you can delete your account. It happens straight away and can't be undone.</li>
 </ul>
+<p>For anything you can't do yourself, or to ask what we hold if you're not a member, write to <a href="mailto:${PRIVACY_EMAIL}">${PRIVACY_EMAIL}</a>.</p>
 <p>If you're unhappy with how we handle your data, you can complain to the Swiss Federal Data Protection and Information Commissioner (FDPIC), or the data protection authority where you live.</p>
+
+<h2 id="security">Reporting a security problem</h2>
+<p>If you find a security problem with the site, please tell us at <a href="mailto:${SECURITY_EMAIL}">${SECURITY_EMAIL}</a> before telling anyone else, and give us a reasonable time to fix it. Please don't access other people's data or disrupt the site while looking. (This is also in <a href="/.well-known/security.txt">security.txt</a>.)</p>
 ${member ? "" : `<p class="muted">Members: <a href="/login">log in</a> to see your data.</p>`}
 </article>`;
 }

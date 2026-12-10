@@ -49,6 +49,8 @@ administrators resolve or dismiss reports, and every action goes into an audit
 log. Phase 7's privacy part is in: a public privacy page (`/privacy`), and
 "Your data" (`/me/data`), where members see what the site holds about them,
 download all of it as JSON, and delete their account (after an emailed code).
+It names who runs the site and gives privacy@ and security@ addresses, also
+in `/.well-known/security.txt` (renew its `Expires` every December).
 Shared links show a preview card: each item gets one drawn with its name,
 category, town or year, recommendation count and photo; other pages use the
 site's card. Saved to a phone's home screen, the site has its own icon and
