@@ -16,6 +16,9 @@ test("the privacy page is public and linked from every page", async () => {
   assert.match(html, /<h1>Privacy<\/h1>/);
   assert.match(html, /__Host-session/);
   assert.match(html, /FDPIC/);
+  assert.match(html, /run by Graham Cameron, in Switzerland/);
+  assert.match(html, /<a href="mailto:privacy@goodshout\.club">/);
+  assert.match(html, /<h2 id="security">[\s\S]*mailto:security@goodshout\.club/);
   assert.match(await text(env, "/categories"), /<footer class="page-foot"><a href="\/privacy">Privacy<\/a>/);
   assert.match(readFileSync(new URL("../public/index.html", import.meta.url), "utf8"), /href="\/privacy"/);
 });
@@ -164,4 +167,13 @@ test("the preview seed brings back a seed member whose account was deleted", asy
   assert.equal(m.deleted_at, null);
   assert.equal(m.display_name, "Sam");
   assert.equal((await one(env, "SELECT count(*) AS n FROM recommendations WHERE member_id = 'seed-member-1'")).n, 2);
+});
+
+test("security.txt: contact, expiry within a year, canonical address", () => {
+  const txt = readFileSync(new URL("../public/.well-known/security.txt", import.meta.url), "utf8");
+  assert.match(txt, /^Contact: mailto:security@goodshout\.club$/m);
+  assert.match(txt, /^Canonical: https:\/\/goodshout\.club\/\.well-known\/security\.txt$/m);
+  const expires = Date.parse(txt.match(/^Expires: (.+)$/m)[1]);
+  assert.ok(expires > Date.now(), "security.txt has expired: renew Expires (docs/plan.md)");
+  assert.ok(expires < Date.now() + 400 * 24 * 60 * 60 * 1000, "Expires should be at most about a year away");
 });

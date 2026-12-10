@@ -1,0 +1,8 @@
+# Good Shout: how to report a security problem (RFC 9116).
+# Renew Expires every year (docs/plan.md), and change Canonical with the
+# final domain.
+Contact: mailto:security@goodshout.club
+Expires: 2027-12-01T00:00:00.000Z
+Preferred-Languages: en, de
+Canonical: https://goodshout.club/.well-known/security.txt
+Policy: https://goodshout.club/privacy#security
