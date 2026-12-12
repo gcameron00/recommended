@@ -67,6 +67,8 @@ export function privacyPage({ member = null }) {
 <h2 id="feedback">Feedback</h2>
 <p>When you <a href="/feedback">send feedback</a>, it goes to the people who build ${SITE_NAME}, with what it's about, the page you came from (without anything after a <code>?</code>), your browser, screen size and language. It doesn't carry your name or email address: instead it carries a code worked out from your account, which lets us see that several messages came from the same person, but not who.</p>
 <p>Feedback is kept in a separate system, behind a login, that only the site's developers can use. A summary of it may become a public issue on GitHub, where the site's code lives, written without names or contact details. The developers may use AI tools to help sort, summarise and translate feedback. Please don't put personal details in your feedback. We don't reply to feedback individually.</p>
+<p>How long we keep it: your words are deleted 5 weeks after we've dealt with your feedback. If we hold on to an idea for later, we keep them for up to 6 months; anything we haven't dealt with after 3 months is deleted too. Your browser details and the code linking your messages go at the same time. What stays is a short note of what we decided and the summary, without your words. Deleted feedback is gone from backups within 30 days after that.</p>
+<p>As the feedback doesn't say who sent it, deleting your account doesn't remove feedback you've already sent: it's deleted on the schedule above.</p>
 <p>This site keeps only the times you sent feedback, for a day, to limit it to ${DAILY_LIMIT} a day.</p>
 
 <h2 id="security">Reporting a security problem</h2>
