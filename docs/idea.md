@@ -235,6 +235,14 @@ Content added through an assistant is labelled as such ("added via assistant"), 
 - **Personal lists**: a member's own shareable lists, for example "My Laax restaurants".
 - **Notifications**: when someone you follow recommends something, or someone comments on an item you recommended.
 
+## Feedback
+
+Members can tell the people who build the site when something isn't working, suggest something, or ask a question, from a **Send feedback** link in the footer of every page, on their profile, and on "Not found" and error pages. The link carries the page they were on.
+
+The form has a type (something isn't working, a suggestion, a question, something else) and a text of up to 2,000 characters. It points elsewhere for things that have their own channel: content goes through its **Report** link (moderators), and security problems to the security address. Members are told that feedback is read but not answered individually, and that a summary may become a public GitHub issue, without their name.
+
+Feedback leaves this site. It goes through a Queue to a separate tool for the developers ([recommended-feedback](https://github.com/gcameron00/recommended-feedback)), where it is sorted with AI help and turned into GitHub issues or FAQ answers when a developer approves. It carries no name or email address: a code worked out from the member's account lets developers see several messages came from one person, but not who. This site keeps only when each member sent feedback, for a day, to limit it to 5 a day.
+
 ## Non-goals
 
 Things the site will never do:

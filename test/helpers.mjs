@@ -96,6 +96,19 @@ export function fakeAI({ scores = {}, fail = false, extract = {}, extractFail = 
   };
 }
 
+// A stand-in for a Queue producer binding: records what was sent; `fail`
+// makes sending throw.
+export function fakeQueue({ fail = false } = {}) {
+  const sent = [];
+  return {
+    sent,
+    async send(body) {
+      if (fail) throw new Error("Queue unavailable");
+      sent.push(structuredClone(body));
+    },
+  };
+}
+
 export function makeEnv({ environment = "production", seed = true, allowed = null, geo = fakeGeo(), ai = fakeAI() } = {}) {
   return {
     GEO_FETCH: geo,
@@ -109,6 +122,8 @@ export function makeEnv({ environment = "production", seed = true, allowed = nul
     // Sharing cards: a stand-in that records the SVG (test/og.test.mjs also
     // renders for real with test/og-node.mjs).
     OG_RENDER: fakeRender(),
+    FEEDBACK_QUEUE: fakeQueue(),
+    FEEDBACK_SENDER_KEY: "test-feedback-sender-key",
   };
 }
 

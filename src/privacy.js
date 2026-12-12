@@ -36,7 +36,7 @@ export async function exportData(env, member, origin) {
     ? await env.DB.prepare("SELECT display_name FROM members WHERE id = ?").bind(member.invited_by).first("display_name")
     : null;
   const photo = member.photo_id ? await env.DB.prepare("SELECT * FROM images WHERE id = ?").bind(member.photo_id).first() : null;
-  const [recommendations, itemsAdded, comments, saves, following, picks, images, sessions, reports, suggestions, invites, moderation] =
+  const [recommendations, itemsAdded, comments, saves, following, picks, images, sessions, reports, suggestions, invites, moderation, feedbackSent] =
     await Promise.all([
       all(
         `SELECT i.name AS item, c.name AS category, i.id AS item_id, r.note, r.created_at, r.updated_at
@@ -85,6 +85,8 @@ export async function exportData(env, member, origin) {
       ),
       // Moderation of the member or their content, without who did it.
       all("SELECT action, target_type, item_id, created_at FROM moderation_log WHERE member_id = ? AND actor_id <> ? ORDER BY created_at", id, id),
+      // Only when feedback was sent, kept a day; the feedback itself isn't here.
+      all("SELECT sent_at FROM feedback_sent WHERE member_id = ? ORDER BY sent_at", id),
     ]);
   const link = (path) => `${origin}${path}`;
   return {
@@ -119,6 +121,7 @@ export async function exportData(env, member, origin) {
     suggestions_made: suggestions,
     invites_created: invites,
     moderation_about_you: moderation,
+    feedback_sent_in_last_day: feedbackSent,
   };
 }
 
@@ -133,8 +136,8 @@ export async function canDelete(env, member) {
 }
 
 // Deletes an account. Their recommendations, comments, saved items, follows
-// (both ways), top picks, profile photo, unused images, logins, open reports
-// and unused invites go. Items they added stay, with their images, credited
+// (both ways), top picks, profile photo, unused images, logins, open reports,
+// feedback times and unused invites go. Items they added stay, with their images, credited
 // to a former member. The members row is kept as an anonymous tombstone so
 // closed reports, suggestions and the audit log keep their meaning.
 export async function deleteAccount(env, member) {
@@ -159,6 +162,7 @@ export async function deleteAccount(env, member) {
     env.DB.prepare("DELETE FROM sessions WHERE member_id = ?").bind(id),
     env.DB.prepare("DELETE FROM login_codes WHERE email = ?").bind(member.email),
     env.DB.prepare("DELETE FROM flags WHERE flagged_by = ? AND status = 'open'").bind(id),
+    env.DB.prepare("DELETE FROM feedback_sent WHERE member_id = ?").bind(id),
     // Invites name the person they were for: unused ones are withdrawn, and
     // every note is cleared.
     env.DB.prepare("UPDATE invites SET revoked_at = ?2 WHERE created_by = ?1 AND used_at IS NULL AND revoked_at IS NULL").bind(id, now),

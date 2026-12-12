@@ -49,6 +49,10 @@ in a Preview is meaningful and never touches real members' data.
   site's domain, which is forwarded to the reviewer's inbox. Any other address
   gets the login code shown on screen instead of an email. Personal addresses
   never go in `wrangler.toml`: the repository is public.
+- **Queues in Previews.** Previews send feedback to their own Queue
+  (`goodshout-feedback-preview`), never the production one. Nothing consumes
+  it, as Worker Previews can't: check its messages in the dashboard. The
+  feedback secret has its own preview value.
 - **Previews are protected.** Preview URLs are public by default. Turn on
   Cloudflare Access for Previews before the first Preview with login or data
   in it.
@@ -67,6 +71,7 @@ Kept deliberately small, all on Cloudflare:
 | URL scanning | Page metadata, then Workers AI to fill gaps |
 | Trending, archiving | Computed at query time, or a Cron Trigger plus an on-demand admin action |
 | MCP server (later) | Served by this Worker, using the same permissions as the website |
+| Feedback | A Cloudflare Queue to the separate feedback Worker ([recommended-feedback](https://github.com/gcameron00/recommended-feedback)) |
 
 Plain JavaScript, no framework unless a need appears.
 
@@ -213,6 +218,27 @@ launch items.
 
 That completes the first version.
 
+### Feedback
+
+Members send feedback about the site to the developers' feedback tool, a
+separate Worker and repository
+([recommended-feedback](https://github.com/gcameron00/recommended-feedback),
+whose `docs/` hold its design and plan). This site's part:
+
+- [x] "Send feedback" form, members only: type and text (2,000 characters),
+      signposts to Report links and the security address, and what's sent
+- [x] Links: footer (members), profile, "Not found" pages, and a new
+      "Something went wrong" page for errors
+- [x] The message (version 1 of the contract in recommended-feedback's
+      `docs/idea.md`) on a Queue, with the page, browser, screen size,
+      language and a pseudonymous sender; production and preview Queues
+- [x] 5 a day per member; the times kept a day, in the download, deleted with
+      the account
+- [x] Privacy page section
+- [ ] Set the `FEEDBACK_SENDER_KEY` secret for production and Previews
+- [ ] First real message through production, then discarded in the feedback
+      tool
+
 ## After the first version
 
 Roughly in this order, each re-planned here when it starts:
@@ -296,6 +322,9 @@ Roughly in this order, each re-planned here when it starts:
 | Audit log | Phase 6, part 1 | One table (`moderation_log`), rows only ever added: who, what, on which content or member, the note given, and details (for example how many reports, or a role's old and new values). Logged in the same database batch as the action. Part 1 logs closing reports, approving and rejecting images, and role changes. Administrators read it at `/admin/log`, newest first, 100 at a time. |
 | Your data | Phase 7, part 1 | "Your data" (`/me/data`, linked from the profile settings) lists everything held about the member with counts and where to change each. **Download** (`/me/export`) is one JSON file: profile (with email, who invited them, last login), recommendations, items added, comments, saved, following, top picks, images, logins (dates only), reports made, suggestions, invites sent, and moderation of them or their content (what and when, not who). Session and code hashes are left out, and so is who reported their content. The email address is changed by an administrator for now. |
 | Deleting an account | Phase 7, part 1 | Immediate, after a fresh 6-digit code emailed to the member (stored as a login code, since the codes table only knows "login" and "join"; the email says it's for deleting). Deleted at once: recommendations and notes, comments, saved, follows both ways, top picks, logins and codes, open reports they made, the profile photo and images not on any item (files too). Unused invites are withdrawn and every invite note is cleared. **Items they added stay**, with their images, even those nobody else recommends, shown as "Added by a former member". The members row stays as an anonymous tombstone (`deleted_at`, migration 0012: name "Former member", no email, bio, photo or inviter), so closed reports, suggestions and the audit log keep pointing at something; the log gets an "account deleted" entry. A tombstone has no public page, can't log in, and is left out of the admin member list; the address can be invited again. The last administrator can't delete their account. The preview seed restores a seed member deleted in a Preview. |
+| Feedback | Feedback | A form at `/feedback`, members only, linked from the footer (next to Privacy), the profile page, "Not found" pages and the new error page, carrying the page the member was on (path only). Not in the sidebar: it holds the main sections. Types: bug, suggestion, question, other; up to 2,000 characters. Content reports and security problems are pointed to their own channels. The message goes on the Queue `goodshout-feedback` (EU jurisdiction; Previews: `goodshout-feedback-preview`) in the format agreed with [recommended-feedback](https://github.com/gcameron00/recommended-feedback) (version 1): type, text, page, time, browser, window size (from a small script), the browser's first language, `source` (production or preview) and `sender`, an HMAC-SHA256 of the member id with the secret `FEEDBACK_SENDER_KEY`, so no name, email or id leaves the site. Without the Queue or the secret, the form says feedback can't be sent. **5 a day per member** (staff too), counted in `feedback_sent` (times only, rows older than a day cleared on each send), in the member's download and deleted with their account. The general new-member posting limit doesn't apply: feedback isn't a post, and a new member hitting a bug is exactly who we want to hear from. Members aren't replied to. The secret: `npx wrangler secret put FEEDBACK_SENDER_KEY` (production) and `npx wrangler preview base-config secret put FEEDBACK_SENDER_KEY` (Previews), each a long random value (for example `openssl rand -hex 32`); changing it later makes a member's old and new feedback look unrelated. |
+| Error page | Feedback | An error while answering a request now gives a "Something went wrong" page (500) with a link to send feedback, instead of Cloudflare's error. The error goes to the logs (path and stack, never form data). |
+| Footer on phones | Feedback | The footer was hidden behind the phone tab bar: the space for the bar now goes below the footer instead of below the page's content. |
 | Privacy page and cookies | Phase 7, part 1 | `/privacy`, public, linked from a small footer on every page, the login and join pages and the holding page. It covers visitors (no cookies or analytics; Cloudflare's 7-day request logs; map tiles from OpenStreetMap), members' data, the one cookie (`__Host-session`, only after logging in) and the sidebar's local storage, who handles data (Cloudflare, Workers AI, OpenStreetMap and TVmaze asked by the site), rights, and complaints to the FDPIC. A test checks visitors get no cookies. |
 | Sharing previews | Phase 7, part 2 | Every page has Open Graph and Twitter card tags. **Items get a card drawn for them** (1200×630 PNG at `/og/items/<id>.png`): site name, category and town (or year), the item's name in large type (shrunk to fit four lines, then cut with "…"), "Recommended by N members", and its photo, or its category's illustration as on the site. Only approved JPEG and PNG photos are used: resvg can't read WebP, so those items get the illustration. Drawn as SVG in plain JavaScript (text wrapped using the fonts' character widths in `src/og/metrics.js`), then turned into PNG by **resvg** (`@resvg/resvg-wasm`, MPL-2.0), the project's first runtime dependency (adds about 1 MB gzipped to the Worker; about 0.15 s CPU per card). Font: **Inter** (SIL OFL), cut down to Latin characters; others may not show. The page links the card with `?v=` (a hash of what's on it), so a changed card gets a new address; cards are kept in Cloudflare's cache and browsers for a day. Every other page uses the site card (`public/assets/og-card.png`). Both are drawn by the same code (`npm run make-images`). Previews are behind Access, so social sites can't fetch their cards; check the card's address directly. |
 | Home-screen icon | Phase 7, part 2 | `apple-touch-icon.png` (180 px, coral to the edges, as iOS rounds the corners itself) and a web app manifest (`manifest.webmanifest`) with 192 and 512 px icons and a maskable one, all made from the logo by `npm run make-images`. The manifest asks for `standalone`: saved to the home screen, the site opens without the browser's bars. The status bar and theme colour follow light and dark mode. |

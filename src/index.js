@@ -25,6 +25,7 @@ import { logStatement } from "./moderation.js";
 import { moderationRoutes } from "./routes/moderation.js";
 import { privacyRoutes } from "./routes/privacy.js";
 import { ogRoutes } from "./routes/og.js";
+import { feedbackRoutes } from "./routes/feedback.js";
 
 const INVITE_DAYS = 14;
 const ROLES = ["member", "moderator", "admin"];
@@ -57,9 +58,29 @@ export default {
     if (route.staff && member.role !== "admin" && member.role !== "moderator") {
       return page(ctx, "Not allowed", views.messagePage({ heading: "Not allowed", text: "Only moderators and administrators can see this page." }), 403);
     }
-    return route.handler(ctx);
+    try {
+      return await route.handler(ctx);
+    } catch (err) {
+      return errorPage(ctx, err);
+    }
   },
 };
+
+// Something broke while answering. The error goes to the logs (without the
+// request's form data); the member gets a page with a way to tell us.
+async function errorPage(ctx, err) {
+  console.error(JSON.stringify({ event: "unhandled_error", path: ctx.url.pathname, error: String(err?.stack ?? err).slice(0, 2000) }));
+  const body = views.messagePage({
+    heading: "Something went wrong",
+    text: "Sorry: that didn't work. Please try again in a moment.",
+    link: ctx.member ? { href: `/feedback?from=${encodeURIComponent(ctx.url.pathname)}`, label: "Tell us what happened" } : null,
+  });
+  try {
+    return await page(ctx, "Something went wrong", body, 500);
+  } catch {
+    return html(`<!doctype html><title>Something went wrong</title><h1>Something went wrong</h1><p>Please try again in a moment.</p>`, { status: 500 });
+  }
+}
 
 // ---- Routing ---------------------------------------------------------------
 
@@ -88,6 +109,7 @@ const ROUTES = [
   ...moderationRoutes,
   ...privacyRoutes,
   ...ogRoutes,
+  ...feedbackRoutes,
 ];
 
 function matchRoute(method, path) {
