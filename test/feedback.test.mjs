@@ -204,6 +204,9 @@ test("privacy: explained on the privacy page, in the download, and gone with the
   assert.match(privacy, /<h2 id="feedback">Feedback<\/h2>/);
   assert.match(privacy, /doesn't carry your name or email address/);
   assert.match(privacy, /limit it to 5 a day/);
+  assert.match(privacy, /deleted 5 weeks after we&#39;ve dealt with your feedback|deleted 5 weeks after we've dealt with your feedback/);
+  assert.match(privacy, /up to 6 months/);
+  assert.match(privacy, /gone from backups within 30 days/);
 
   const sam = await login(env, "member1@example.com");
   await send(env, sam, { type: "bug", text: "Broken" });
