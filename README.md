@@ -66,7 +66,10 @@ item's picture beside its facts, with one-tap Recommend, note cards, a map
 with directions and more from the category; part 5 makes adding a link-first
 three-step flow with a live preview of the card; part 6, the last, gives
 profiles a colour band and a picture grid with tabs by category. The sidebar
-also folds to icons on tablets and computers, and remembers the choice. Visitors still see a holding page at
+also folds to icons on tablets and computers, and remembers the choice. Members can **send feedback** about the site (footer, profile, "Not found"
+and error pages): it goes through a Cloudflare Queue to the developers'
+feedback tool ([recommended-feedback](https://github.com/gcameron00/recommended-feedback)),
+without their name. Visitors still see a holding page at
 <https://goodshout.club> (a temporary domain; it will move before launch);
 members log in at `/login`. Email is sent with Cloudflare Email Service (see
 the plan's [decisions](docs/plan.md#decisions-made)).

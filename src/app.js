@@ -14,7 +14,10 @@ export async function page(ctx, title, body, status = 200, headers = {}, head = 
 }
 
 export function notFound(ctx, what = "page") {
-  return page(ctx, "Not found", messagePage({ heading: "Not found", text: `That ${what} doesn't exist.` }), 404);
+  const link = ctx.member
+    ? { href: `/feedback?from=${encodeURIComponent(ctx.url?.pathname ?? "/")}`, label: "Expected something here? Tell us" }
+    : null;
+  return page(ctx, "Not found", messagePage({ heading: "Not found", text: `That ${what} doesn't exist.`, link }), 404);
 }
 
 export function forbidden(ctx, text = "You can't do that.") {

@@ -72,6 +72,15 @@ jurisdiction = "eu"
 [ai]
 binding = "AI"
 
+# Feedback about the site goes to the feedback Worker (repo
+# recommended-feedback) through this Queue (EU jurisdiction). The secret
+# FEEDBACK_SENDER_KEY makes the pseudonymous sender reference; without it, or
+# without this binding, the form says feedback can't be sent. The preview
+# twin is under [previews].
+[[queues.producers]]
+binding = "FEEDBACK_QUEUE"
+queue = "goodshout-feedback"
+
 # Workers Logs: one invocation log per request that reaches the Worker, plus
 # any console.log/warn/error. Static files in public/ never reach the Worker,
 # so they aren't logged. Kept 7 days. Billed by GB ingested and stored under
@@ -126,6 +135,13 @@ jurisdiction = "eu"
 
 [previews.ai]
 binding = "AI"
+
+# Previews send feedback to the preview Queue, which nothing consumes (Worker
+# Previews can't): check its messages in the dashboard (Queues >
+# goodshout-feedback-preview > Messages > List). Never the production Queue.
+[[previews.queues.producers]]
+binding = "FEEDBACK_QUEUE"
+queue = "goodshout-feedback-preview"
 
 # Logs for Previews, kept separate from production's.
 [previews.observability.logs]
