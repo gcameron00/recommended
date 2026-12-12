@@ -19,7 +19,7 @@ ${back}
     ([id, label]) => `<label class="check"><input type="radio" name="type" value="${id}"${type === id ? " checked" : ""} required> ${e(label)}</label>`,
   ).join("");
   return `<h1>Send feedback</h1>
-<p>Something not working, an idea, or a question about the site? Tell the people who build it.</p>
+<p>Something not working, an idea, or something unclear about the site? Tell the people who build it.</p>
 <ul class="small">
   <li>About a recommendation, item or comment that's wrong or offensive? Use its <strong>Report</strong> link instead, so the moderators see it.</li>
   <li>A security problem? Email <a href="mailto:${SECURITY_EMAIL}">${SECURITY_EMAIL}</a>.</li>
@@ -27,7 +27,7 @@ ${back}
 ${unavailable ? notice("Feedback can't be sent right now. Please try again later.", "error") : ""}
 ${notice(error, "error")}
 <form method="post" action="/feedback" class="stack" data-feedback-form>
-  <fieldset><legend>What is it?</legend>${options}</fieldset>
+  <fieldset class="plain"><legend>What is it?</legend>${options}</fieldset>
   <label><span class="label-text">Your feedback</span>
     <textarea name="text" rows="7" maxlength="${MAX_TEXT}" required>${e(text)}</textarea></label>
   <input type="hidden" name="from" value="${e(from ?? "")}">

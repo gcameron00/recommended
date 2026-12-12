@@ -237,9 +237,9 @@ Content added through an assistant is labelled as such ("added via assistant"), 
 
 ## Feedback
 
-Members can tell the people who build the site when something isn't working, suggest something, or ask a question, from a **Send feedback** link in the footer of every page, on their profile, and on "Not found" and error pages. The link carries the page they were on.
+Members can tell the people who build the site when something isn't working, suggest something, or say what they find unclear, from a **Send feedback** link in the footer of every page, on their profile, and on "Not found" and error pages. The link carries the page they were on.
 
-The form has a type (something isn't working, a suggestion, a question, something else) and a text of up to 2,000 characters. It points elsewhere for things that have their own channel: content goes through its **Report** link (moderators), and security problems to the security address. Members are told that feedback is read but not answered individually, and that a summary may become a public GitHub issue, without their name.
+The form has a type (something isn't working, a suggestion, something unclear or confusing, something else) and a text of up to 2,000 characters. It points elsewhere for things that have their own channel: content goes through its **Report** link (moderators), and security problems to the security address. Members are told that feedback is read but not answered individually (so the form offers "something unclear" rather than "a question"; unclear things can become help or FAQ answers), and that a summary may become a public GitHub issue, without their name.
 
 Feedback leaves this site. It goes through a Queue to a separate tool for the developers ([recommended-feedback](https://github.com/gcameron00/recommended-feedback)), where it is sorted with AI help and turned into GitHub issues or FAQ answers when a developer approves. It carries no name or email address: a code worked out from the member's account lets developers see several messages came from one person, but not who. This site keeps only when each member sent feedback, for a day, to limit it to 5 a day.
 

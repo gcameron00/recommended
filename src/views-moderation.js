@@ -25,7 +25,7 @@ export function reportPage({ target, back, action = "", error = null, data = {},
   const formHtml = closed
     ? ""
     : `<form method="post" action="${e(action)}" class="stack">
-  <fieldset><legend>What's wrong?</legend><div class="checks">${reasons}</div></fieldset>
+  <fieldset class="plain"><legend>What's wrong?</legend><div class="checks">${reasons}</div></fieldset>
   <label for="report-note"><span class="label-text">Anything a moderator should know? <span class="muted">(optional)</span></span>
     <textarea id="report-note" name="note" rows="3" maxlength="${NOTE_MAX}" placeholder="For a duplicate, say which item it duplicates.">${e(data.note ?? "")}</textarea></label>
   <button>Send report</button>
