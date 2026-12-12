@@ -52,7 +52,19 @@ test("preview: the reviewer address gets a real email and no code on screen", as
 
 test("production does not fall back to showing the code when sending fails", async () => {
   const env = makeEnv({ allowed: ["someone-else@example.com"] });
-  await assert.rejects(call(env, "/login", { method: "POST", form: { email: "member1@example.com" } }));
+  const { error } = console;
+  console.error = () => {};
+  let res;
+  try {
+    res = await call(env, "/login", { method: "POST", form: { email: "member1@example.com" } });
+  } finally {
+    console.error = error;
+  }
+  assert.equal(res.status, 500);
+  const html = await res.text();
+  assert.match(html, /Something went wrong/);
+  assert.equal(codeOnScreen(html), null);
+  assert.doesNotMatch(html, /\b\d{6}\b/);
 });
 
 test("wrong codes are counted and lock the code after five", async () => {

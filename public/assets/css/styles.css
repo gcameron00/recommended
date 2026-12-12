@@ -1708,7 +1708,7 @@ ol.list.picks li > a {
 
   main.page {
     --gutter: 1rem;
-    padding: 0.5rem var(--gutter) calc(6rem + env(safe-area-inset-bottom));
+    padding: 0.5rem var(--gutter) 2rem;
   }
 
   .tabbar {
@@ -3341,6 +3341,14 @@ main.page:has(> .profile) {
 
 .page-foot a {
   color: inherit;
+}
+
+/* Phones: the space for the fixed tab bar goes below the footer, so the
+   footer (Privacy, Send feedback) isn't hidden behind the bar. */
+@media (max-width: 719px) {
+  .page-foot {
+    padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+  }
 }
 
 .data-table .email {

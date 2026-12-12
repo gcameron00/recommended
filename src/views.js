@@ -134,7 +134,7 @@ ${top}
 <main id="main" class="page">
 ${body}
 </main>
-<footer class="page-foot"><a href="/privacy">Privacy</a> · No ads, no tracking</footer>
+<footer class="page-foot"><a href="/privacy">Privacy</a>${member && path !== "/feedback" ? ` · <a href="/feedback?from=${e(encodeURIComponent(path))}">Send feedback</a>` : ""} · No ads, no tracking</footer>
 </div>
 </div>
 ${tabbar}
@@ -218,6 +218,8 @@ ${figure(photo, member, { alt: `Photo of ${member.display_name}`, className: "pr
 ${photo ? '<form method="post" action="/me/photo/remove"><button class="link">Remove your photo</button></form>' : ""}
 <h2>Your data and privacy</h2>
 <p><a href="/me/data">Your data</a>: see everything we hold about you, download it, or delete your account. <a href="/privacy">How we handle it</a>.</p>
+<h2>Feedback</h2>
+<p>Something not working, or an idea? <a href="/feedback?from=%2Fme">Send feedback</a> to the people who build ${SITE_NAME}.</p>
 <h2 id="logout">Log out</h2>
 <div class="row-buttons">
   <form method="post" action="/logout"><button class="secondary">Log out</button></form>

@@ -2,6 +2,7 @@
 
 import { escape as e } from "./lib/http.js";
 import { SITE_NAME } from "./email.js";
+import { DAILY_LIMIT } from "./feedback.js";
 
 // Who is responsible for the site's data (Swiss data protection law and the
 // GDPR ask for a real name and a way to reach them), and where to write.
@@ -38,6 +39,7 @@ export function privacyPage({ member = null }) {
   <li><strong>Who invited you</strong>, and any invites you send (with the note you added).</li>
   <li><strong>Reports</strong> you make about content. The person reported is never told who made a report.</li>
   <li><strong>Moderation</strong>: moderators' and administrators' actions are kept in a log, which administrators can read.</li>
+  <li><strong>When you sent feedback</strong>, for a day, so we can limit how often (see <a href="#feedback">Feedback</a>).</li>
 </ul>
 <p>We don't record what you view, and we don't build a profile of you for advertising or anyone else.</p>
 
@@ -61,6 +63,11 @@ export function privacyPage({ member = null }) {
 </ul>
 <p>For anything you can't do yourself, or to ask what we hold if you're not a member, write to <a href="mailto:${PRIVACY_EMAIL}">${PRIVACY_EMAIL}</a>.</p>
 <p>If you're unhappy with how we handle your data, you can complain to the Swiss Federal Data Protection and Information Commissioner (FDPIC), or the data protection authority where you live.</p>
+
+<h2 id="feedback">Feedback</h2>
+<p>When you <a href="/feedback">send feedback</a>, it goes to the people who build ${SITE_NAME}, with what it's about, the page you came from (without anything after a <code>?</code>), your browser, screen size and language. It doesn't carry your name or email address: instead it carries a code worked out from your account, which lets us see that several messages came from the same person, but not who.</p>
+<p>Feedback is kept in a separate system, behind a login, that only the site's developers can use. A summary of it may become a public issue on GitHub, where the site's code lives, written without names or contact details. The developers may use AI tools to help sort, summarise and translate feedback. Please don't put personal details in your feedback. We don't reply to feedback individually.</p>
+<p>This site keeps only the times you sent feedback, for a day, to limit it to ${DAILY_LIMIT} a day.</p>
 
 <h2 id="security">Reporting a security problem</h2>
 <p>If you find a security problem with the site, please tell us at <a href="mailto:${SECURITY_EMAIL}">${SECURITY_EMAIL}</a> before telling anyone else, and give us a reasonable time to fix it. Please don't access other people's data or disrupt the site while looking. (This is also in <a href="/.well-known/security.txt">security.txt</a>.)</p>
