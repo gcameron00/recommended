@@ -524,6 +524,26 @@ legend {
   font-size: 0.95rem;
 }
 
+/* A group of choices that reads like the fields around it: its heading sits
+   where a label's would, with no box around it. */
+fieldset.plain {
+  gap: 0.15rem;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+fieldset.plain legend {
+  margin-bottom: 0.2rem;
+  padding: 0;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+fieldset.plain input[type="radio"] {
+  margin-left: 0;
+}
+
 label.check {
   flex-direction: row;
   align-items: center;

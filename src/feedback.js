@@ -9,7 +9,9 @@ import { nowIso } from "./lib/http.js";
 export const FEEDBACK_TYPES = [
   ["bug", "Something isn't working"],
   ["suggestion", "A suggestion"],
-  ["question", "A question"],
+  // "question": something unclear or confusing. Members get no reply, so it
+  // isn't offered as a question; developers may answer it in a help page.
+  ["question", "Something's unclear or confusing"],
   ["other", "Something else"],
 ];
 export const MAX_TEXT = 2000;
