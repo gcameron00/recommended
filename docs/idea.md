@@ -87,8 +87,11 @@ Some attributes are **derived** by the site rather than entered: for example, ar
 |---|---|
 | **Restaurant** | Place + Business + cuisine (several), dietary options (several: vegetarian, vegan, gluten-free), booking advised (yes/no) |
 | **TV Series** | Screen + seasons (number), status (ongoing or ended) |
+| **Book** | author (required), year first published, genres (several), series. No groups: Screen is for things to watch. |
 
 Screen is a group so that Film can reuse it later.
+
+Fields are there to tell which thing is meant, or to filter by; anything else belongs in the member's note. A book's ISBN, format and page count are left out: they differ between editions, and members recommend the book, not a copy. A book's name is its original title, not a translated edition's.
 
 ### Pick-lists
 
@@ -130,20 +133,21 @@ A recommendation is member submitted. Either manually entered, or via a submitte
 
 ### URL scanning
 
-The scan reads the page's built-in metadata first, then uses AI to fill gaps and suggest the category. It pre-fills the submission form; the member always checks and corrects it before it is saved. Members can start from a link on the "Add" page, or fill in a category's form from a link. Google Maps links work from the link itself, as Google rarely lets sites read its pages. IMDb doesn't let sites read its pages either, so TV series details come from TVmaze, an open TV database, which also fills gaps left by other pages. When a page has no built-in details (many restaurant and hotel sites), AI reads its text; the form says which fields came from AI so the member checks them especially.
+The scan reads the page's built-in metadata first, then uses AI to fill gaps and suggest the category. It pre-fills the submission form; the member always checks and corrects it before it is saved. Members can start from a link on the "Add" page, or fill in a category's form from a link. Google Maps links work from the link itself, as Google rarely lets sites read its pages. IMDb doesn't let sites read its pages either, so TV series details come from TVmaze, an open TV database, which also fills gaps left by other pages. Book pages (Swiss shops such as Ex Libris, Goodreads, publishers) give the title, author, cover and often the year; Amazon doesn't let sites read its pages, so a book's Amazon link is looked up on Open Library, an open book database, by the ISBN in the link. When a page has no built-in details (many restaurant and hotel sites), AI reads its text; the form says which fields came from AI so the member checks them especially.
 
 Sources to handle well, eventually:
 
 - Apple Music and Spotify (title, artist, year, cover, length);
 - Google Maps and restaurant websites (name, address, location, website);
 - TV and film (IMDb, streaming services);
+- books (Swiss shops, Goodreads, Amazon, publishers);
 - event pages (ticket sites, venue pages: date, time, place).
 
 The first version may support only some of these, matching the categories it launches with.
 
 Items can have an image (cover art, a restaurant photo), taken from the scanned page where allowed, or uploaded by the member.
 
-When a member submits something that may already exist (the same link, a similar name, or for places the same spot), the site shows the likely matches and offers to add their recommendation to one of them instead of creating a duplicate. The member can still add theirs if it's different.
+When a member submits something that may already exist (the same link, a similar name — for books, by the same author — or for places the same spot), the site shows the likely matches and offers to add their recommendation to one of them instead of creating a duplicate. The member can still add theirs if it's different.
 
 ### Time-bound items
 

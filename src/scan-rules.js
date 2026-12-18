@@ -1,0 +1,239 @@
+// What URL scanning knows about each category, in one place: adding a
+// category the scanner understands (Film, Album, Wine…) means adding an
+// entry here. Categories are found by id; a category made in Admin with no
+// entry here is still scanned with the general rules (name, link, image,
+// and fields matched by the end of their id: .year, .genres, .website…).
+//
+// Each entry may have:
+//   types, og    schema.org types and Open Graph types that point to it.
+//   aiKeys       the facts that matter most: a page missing any of them
+//                gets the AI step (src/ai-fill.js).
+//   ai           { fields, prompt }: what the AI step is asked for this
+//                category (JSON schema properties, and the prompt's rules).
+//   choices      per pick-list (by attribute id): other names for its
+//                values, as other sites write them, and whether a page's
+//                unmatched values may be offered as suggestions.
+//   lookup       an outside source that fills blanks: { source, idFrom,
+//                tidyUrl, wants, fill, problem }. idFrom finds an id in a
+//                link (IMDb, Amazon) that is looked up before the page is
+//                read; fill(env, found, { id, html }) fills the blanks and
+//                returns true if it used anything.
+
+import * as tvmaze from "./tvmaze.js";
+import * as openlibrary from "./openlibrary.js";
+
+const fold = (s) =>
+  String(s ?? "")
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
+const blank = (v) => v == null || v === "" || (Array.isArray(v) && !v.length);
+
+// ---- TV series: TVmaze ------------------------------------------------------------
+
+const TV_FIELDS = ["year", "genres", "seasons", "status", "image"];
+
+// Fills the blanks in `found` from a TVmaze show. Returns true if it did.
+function fillFromShow(found, show) {
+  const tv = tvmaze.showFacts(show);
+  let used = false;
+  // A translated title gives way to the original one, when TVmaze confirms
+  // it: "Slow Horses – Ein Fall für Jackson Lamb" becomes "Slow Horses".
+  if (found.altName && fold(found.altName) === fold(tv.name) && fold(found.name) !== fold(tv.name)) {
+    found.name = found.altName;
+    used = true;
+  }
+  for (const key of ["name", ...TV_FIELDS, "imageFallback"]) {
+    // TVmaze's structured data beats what AI read from the page.
+    if ((blank(found[key]) || found.aiKeys.has(key)) && !blank(tv[key])) {
+      found[key] = tv[key];
+      found.aiKeys.delete(key);
+      if (key !== "imageFallback") used = true;
+    }
+  }
+  if (!found.types.includes("TVSeries")) found.types.push("TVSeries");
+  return used;
+}
+
+const tvLookup = {
+  source: "TVmaze",
+  sourceUrl: "https://www.tvmaze.com/",
+  idFrom: tvmaze.imdbIdFrom,
+  tidyUrl: (id) => `https://www.imdb.com/title/${id}/`,
+  problem: "IMDb doesn't let other sites read its pages, and TVmaze doesn't know this one.",
+  // A series page (or one the member or AI says is a series) with gaps.
+  wants: (found, { categoryId, id }) =>
+    (categoryId === "tv-series" || found.aiCategory === "tv-series" || found.types.includes("TVSeries") || found.ogType === "video.tv_show" || !!id) &&
+    TV_FIELDS.some((k) => blank(found[k]) || found.aiKeys.has(k)),
+  // By the IMDb id (from the link, or the page), or else by exact name or
+  // the page's original title.
+  async fill(env, found, { id, html = "" }) {
+    const imdb = id ?? tvmaze.imdbIdInPage(html);
+    let show = imdb ? await tvmaze.byImdb(env, imdb).catch(() => null) : null;
+    for (const name of [found.name, found.altName]) {
+      if (show || !name) continue;
+      show = await tvmaze.byName(env, name, found.year).catch(() => null);
+    }
+    return { used: !!show && fillFromShow(found, show), log: `${show ? "found" : "not found"}${imdb ? " by IMDb id" : found.name ? " by name" : ""}` };
+  },
+};
+
+// ---- Books: Open Library, for Amazon links -------------------------------------
+
+const BOOK_FIELDS = ["name", "author", "year", "genres", "image", "imageFallback"];
+
+const bookLookup = {
+  source: "Open Library",
+  sourceUrl: "https://openlibrary.org/",
+  idFrom: openlibrary.isbnFromAmazon,
+  tidyUrl: null,
+  problem: "Amazon doesn't let other sites read its pages, and Open Library doesn't know this book.",
+  // Only for a link that can't be read (an Amazon page gives nothing):
+  // outside lookups are not used to add detail to a page that can.
+  wants: (found, { id }) => !!id && !found.nameFromData,
+  async fill(env, found, { id }) {
+    const doc = await openlibrary.byIsbn(env, id).catch(() => null);
+    if (!doc) return { used: false, log: "not found" };
+    const book = openlibrary.bookFacts(doc);
+    for (const key of BOOK_FIELDS) {
+      // The work's title is the original title: it beats a title-only name.
+      if ((blank(found[key]) || found.aiKeys.has(key) || (key === "name" && !found.nameFromData)) && !blank(book[key])) {
+        found[key] = book[key];
+        found.aiKeys.delete(key);
+      }
+    }
+    found.nameFromData = true;
+    if (!found.types.includes("Book")) found.types.push("Book");
+    return { used: true, log: "found" };
+  },
+};
+
+// ---- The rules -----------------------------------------------------------------
+
+export const RULES = {
+  restaurant: {
+    types: ["Restaurant", "FoodEstablishment", "CafeOrCoffeeShop", "BarOrPub", "Bakery", "FastFoodRestaurant", "IceCreamShop", "Winery", "Brewery", "Distillery"],
+    og: ["restaurant.restaurant", "restaurant"],
+    aiKeys: ["address", "cuisines", "hours"],
+    ai: {
+      fields: {
+        address: { type: "string" },
+        phone: { type: "string" },
+        website: { type: "string" },
+        opening_hours: { type: "string" },
+        cuisine: { type: "array", items: { type: "string" } },
+        dietary: { type: "array", items: { type: "string" } },
+        booking_advised: { type: "string", enum: ["yes", "no", "unknown"] },
+      },
+      prompt: `- address: the street address of the place itself (street and number, postcode, town). Empty if not given.
+- phone: the place's own phone number, preferably for reservations, as written.
+- website: only if the page links to the place's own site and it is not this page.
+- opening_hours: short, in English, for example "Mon–Sat 12:00–14:00, 18:00–23:00; Sun 18:00–23:00".
+- booking_advised: "yes" only if the page says to book or reserve; "unknown" otherwise.`,
+    },
+    choices: {
+      // German names: sites serve Swiss visitors in German.
+      "restaurant.cuisine": {
+        aliases: {
+          italienisch: "italian", schweizerisch: "swiss", franzosisch: "french", spanisch: "spanish", griechisch: "greek", indisch: "indian",
+          chinesisch: "chinese", japanisch: "japanese", koreanisch: "korean", mexikanisch: "mexican", amerikanisch: "american", britisch: "british",
+          "fisch meeresfruchte": "seafood", meeresfruchte: "seafood",
+        },
+      },
+    },
+  },
+
+  "tv-series": {
+    types: ["TVSeries", "TVSeason"],
+    og: ["video.tv_show"],
+    aiKeys: ["year", "genres"],
+    ai: {
+      fields: {
+        year: { type: "string" },
+        seasons: { type: "string" },
+        status: { type: "string", enum: ["ongoing", "ended", "unknown"] },
+        genres: { type: "array", items: { type: "string" } },
+      },
+      prompt: `- year: for a TV series or film, the year it first aired or was released (four digits).
+- seasons (a number), status: for TV series only.`,
+    },
+    choices: {
+      // Screen genres, shared with films.
+      "screen.genres": {
+        aliases: {
+          history: "historical", "sci fi": "science fiction", scifi: "science fiction", krimi: "crime", komodie: "comedy",
+          dokumentation: "documentary", dokumentarfilm: "documentary", geschichte: "historical", historie: "historical", romantik: "romance",
+          liebesfilm: "romance", abenteuer: "action", "reality tv": "reality", zeichentrick: "animation",
+        },
+      },
+      "tv-series.status": { aliases: { running: "ongoing", "returning series": "ongoing" } },
+    },
+    lookup: tvLookup,
+  },
+
+  book: {
+    types: ["Book"],
+    // Open Graph's own type is "book"; Goodreads writes "books.book".
+    og: ["book", "books.book"],
+    aiKeys: ["author", "year", "genres"],
+    ai: {
+      fields: {
+        author: { type: "string" },
+        series: { type: "string" },
+        year: { type: "string" },
+        genres: { type: "array", items: { type: "string" } },
+      },
+      prompt: `- author: for a book, its author's full name; several authors separated by commas. Not translators or illustrators.
+- series: for a book that is part of a series, the series' name only (no number). Empty otherwise.
+- year: for a book, the year it was first published if the page says so, otherwise the year of this edition.`,
+    },
+    choices: {
+      "book.genres": {
+        // A page's genres and subjects are often long lists of headings
+        // ("Large type books", "Book Club"): only those that match a genre
+        // are used, and the rest aren't suggested as new genres.
+        suggest: false,
+        aliases: {
+          literary: "literary fiction", "literary fiction": "literary fiction", "contemporary fiction": "literary fiction",
+          crime: "crime and thriller", thriller: "crime and thriller", thrillers: "crime and thriller", mystery: "crime and thriller",
+          mysteries: "crime and thriller", "mystery thriller": "crime and thriller", "crime fiction": "crime and thriller",
+          "detective and mystery stories": "crime and thriller", suspense: "crime and thriller", "psychological thriller": "crime and thriller",
+          krimi: "crime and thriller", krimis: "crime and thriller", kriminalroman: "crime and thriller",
+          "krimis thriller": "crime and thriller", "krimi thriller": "crime and thriller",
+          "sci fi": "science fiction", scifi: "science fiction", "science fiction fantasy": "science fiction",
+          "fantasy fiction": "fantasy", "epic fantasy": "fantasy", "high fantasy": "fantasy",
+          "historical fiction": "historical", "fiction historical": "historical", "fiction historical general": "historical",
+          "historischer roman": "historical", "historische romane": "historical",
+          biography: "biography and memoir", biographies: "biography and memoir", memoir: "biography and memoir",
+          memoirs: "biography and memoir", autobiography: "biography and memoir", "biography memoir": "biography and memoir",
+          "biography autobiography": "biography and memoir", biografie: "biography and memoir", biographie: "biography and memoir",
+          autobiografie: "biography and memoir", geschichte: "history", "world history": "history",
+          "popular science": "science", wissenschaft: "science", naturwissenschaften: "science",
+          "travel writing": "travel", reiseberichte: "travel", reisen: "travel",
+        },
+      },
+    },
+    lookup: bookLookup,
+  },
+};
+
+// schema.org types that point to some category.
+export const KNOWN_TYPES = new Set(Object.values(RULES).flatMap((r) => r.types ?? []));
+
+// The rules for a pick-list, wherever it is used (Screen genres are
+// shared): { aliases, suggest }.
+export function choiceRules(attributeId) {
+  for (const r of Object.values(RULES)) {
+    const c = r.choices?.[attributeId];
+    if (c) return { aliases: c.aliases ?? {}, suggest: c.suggest !== false };
+  }
+  return { aliases: {}, suggest: true };
+}
+
+// The categories with an outside lookup, with their rules.
+export const LOOKUPS = Object.entries(RULES)
+  .filter(([, r]) => r.lookup)
+  .map(([categoryId, r]) => ({ categoryId, ...r.lookup }));

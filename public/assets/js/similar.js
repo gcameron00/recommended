@@ -1,12 +1,13 @@
-// On the "add" form: as the name (or link) is typed, show items already on
-// the site that may be the same thing, so the member can recommend one of
-// those instead. The site checks again when the form is sent, so this is
+// On the "add" form: as the name (or link, or a book's author) is typed,
+// show items already on the site that may be the same thing, so the member
+// can recommend one of those instead. The site checks again when the form is sent, so this is
 // only a head start.
 
 (function () {
   const box = document.querySelector("[data-similar]");
   const name = document.querySelector("[data-similar-name]");
   const url = document.querySelector("input[name=url]");
+  const author = document.querySelector("[data-similar-author]");
   if (!box || !name) return;
   let timer = null;
   let last = "";
@@ -14,7 +15,8 @@
   async function check() {
     const q = name.value.trim();
     const link = url ? url.value.trim() : "";
-    const key = `${q}|${link}`;
+    const by = author ? author.value.trim() : "";
+    const key = `${q}|${link}|${by}`;
     if (key === last) return;
     last = key;
     if (q.length < 3) {
@@ -22,7 +24,7 @@
       return;
     }
     try {
-      const params = new URLSearchParams({ category: box.dataset.category, name: q, url: link });
+      const params = new URLSearchParams({ category: box.dataset.category, name: q, url: link, author: by });
       const res = await fetch(`/api/similar?${params}`, { headers: { Accept: "application/json" } });
       if (!res.ok) return;
       const { results } = await res.json();
@@ -57,4 +59,5 @@
   };
   name.addEventListener("input", later);
   if (url) url.addEventListener("input", later);
+  if (author) author.addEventListener("input", later);
 })();

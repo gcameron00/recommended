@@ -49,7 +49,7 @@ test("the page exists from 2026 to this year", () => {
 
 test("ranks by members' picks, then that year's recommendations; top 5 only", async () => {
   const env = makeEnv();
-  await run(env, "INSERT INTO categories (id, name, position) VALUES ('film', 'Film', 3), ('album', 'Album', 4)");
+  await run(env, "INSERT INTO categories (id, name, position) VALUES ('film', 'Film', 4)");
   await item(env, "f1", "film", "Most Picked", { picks: 3 });
   await item(env, "f2", "film", "Picked Twice", { picks: 2, recs: 1 });
   await item(env, "f3", "film", "Picked Once", { picks: 1 });
@@ -63,8 +63,7 @@ test("ranks by members' picks, then that year's recommendations; top 5 only", as
   assert.deepEqual(names(films), ["Most Picked", "Picked Twice", "Picked Once", "Much Recommended", "Recommended Twice"]);
   assert.match(films, /Picked by Ada \(admin\), Mo \(moderator\), Sam/);
   assert.match(films, /Picked by [^<]+ · 1 recommendation in /);
-  assert.match(section(html, "Books"), /no Book category yet/);
-  assert.match(section(html, "Albums"), /Nobody has picked or recommended any albums/);
+  assert.match(section(html, "Albums"), /no Album category yet/);
 });
 
 test("2026 from the seed: the sample series is picked by Sam and Robin", async () => {

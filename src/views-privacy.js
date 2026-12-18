@@ -51,7 +51,7 @@ export function privacyPage({ member = null }) {
 <ul>
   <li><strong>Cloudflare</strong> runs the site, its database (stored in Western Europe), the image store (kept in the EU) and the emails with your login codes.</li>
   <li><strong>Automatic checks.</strong> Uploaded images, and the text of pages you ask us to fill an item in from, are checked by AI models running on Cloudflare (Workers AI), which keeps none of it. Nothing about you is sent with them.</li>
-  <li><strong>Addresses and shows.</strong> To place an address on the map we ask OpenStreetMap, and to fill in a TV series we ask TVmaze. The site asks them itself, so they see only the address or title, never who you are.</li>
+  <li><strong>Addresses, shows and books.</strong> To place an address on the map we ask OpenStreetMap, to fill in a TV series we ask TVmaze, and to fill in a book from an Amazon link we ask Open Library. The site asks them itself, so they see only the address, title or book number (ISBN), never who you are.</li>
 </ul>
 <p>Images have hidden details, such as where a photo was taken, removed before they're stored.</p>
 
