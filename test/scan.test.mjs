@@ -405,7 +405,7 @@ test("an IMDb link TVmaze doesn't know explains why nothing was found", async ()
   env.SCAN_FETCH = tvWeb();
   const cookie = await login(env, "member1@example.com");
   const page = await (await scan(env, cookie, { url: "https://www.imdb.com/title/tt0111161/", category: "tv-series" })).text();
-  assert.match(page, /IMDb doesn&#39;t let other sites read its pages, and TVmaze doesn&#39;t know this one\./);
+  assert.match(page, /IMDb doesn&#39;t let other sites read its pages, and TVmaze, which knows TV series, doesn&#39;t know this one\. If it&#39;s a film, fill in the details yourself\./);
   assert.equal(value(page, "url"), "https://www.imdb.com/title/tt0111161/");
 });
 

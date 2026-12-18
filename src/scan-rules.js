@@ -64,7 +64,7 @@ const tvLookup = {
   sourceUrl: "https://www.tvmaze.com/",
   idFrom: tvmaze.imdbIdFrom,
   tidyUrl: (id) => `https://www.imdb.com/title/${id}/`,
-  problem: "IMDb doesn't let other sites read its pages, and TVmaze doesn't know this one.",
+  problem: "IMDb doesn't let other sites read its pages, and TVmaze, which knows TV series, doesn't know this one. If it's a film, fill in the details yourself.",
   // A series page (or one the member or AI says is a series) with gaps.
   wants: (found, { categoryId, id }) =>
     (categoryId === "tv-series" || found.aiCategory === "tv-series" || found.types.includes("TVSeries") || found.ogType === "video.tv_show" || !!id) &&
@@ -126,6 +126,51 @@ const bookLookup = {
   },
 };
 
+// ---- Films: Letterboxd's address ------------------------------------------------
+
+const SMALL_WORDS = new Set(["a", "an", "the", "and", "or", "of", "in", "on", "at", "to", "for", "with", "from", "by"]);
+
+// A Letterboxd film address names the film: /film/the-remains-of-the-day/,
+// and a year when names clash (/film/dune-2021/). Returns the slug or null.
+export function letterboxdSlug(href) {
+  try {
+    const url = new URL(href);
+    if (!/^(www\.)?letterboxd\.com$/.test(url.hostname) && url.hostname !== "boxd.it") return null;
+    return /^\/film\/([a-z0-9-]{1,120})\/?/.exec(url.pathname)?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+// "the-remains-of-the-day" → "The Remains of the Day"; "dune-2021" →
+// "Dune", 2021. Only a starting point: the member checks it.
+export function fromSlug(slug) {
+  const words = slug.split("-").filter(Boolean);
+  const year = words.length > 1 && /^(18|19|20)\d\d$/.test(words.at(-1)) ? words.pop() : "";
+  const name = words.map((w, i) => (i > 0 && SMALL_WORDS.has(w) ? w : w[0].toUpperCase() + w.slice(1))).join(" ");
+  return { name, year };
+}
+
+// Letterboxd sometimes refuses automatic requests (a Cloudflare challenge).
+// Its address still gives the name: no outside source is asked.
+const letterboxdLookup = {
+  source: "Letterboxd",
+  sourceUrl: null,
+  idFrom: letterboxdSlug,
+  tidyUrl: null,
+  readFirst: true,
+  problem: "Letterboxd didn't let the site read its page, so only the name (from the link) is filled in.",
+  wants: (found, { id }) => !!id && !found.name,
+  async fill(env, found, { id }) {
+    const { name, year } = fromSlug(id);
+    found.name = name;
+    if (!found.year) found.year = year;
+    if (!found.types.includes("Movie")) found.types.push("Movie");
+    // Not credited as a source: the details came from the link itself.
+    return { used: false, log: "from link" };
+  },
+};
+
 // ---- The rules -----------------------------------------------------------------
 
 export const RULES = {
@@ -182,11 +227,27 @@ export const RULES = {
           history: "historical", "sci fi": "science fiction", scifi: "science fiction", krimi: "crime", komodie: "comedy",
           dokumentation: "documentary", dokumentarfilm: "documentary", geschichte: "historical", historie: "historical", romantik: "romance",
           liebesfilm: "romance", abenteuer: "action", "reality tv": "reality", zeichentrick: "animation",
+          "mystery thriller": "thriller", "science fiction fantasy": "science fiction", "kids family": "family",
+          "kinder familie": "family", familie: "family", kinderfilm: "family", "war military": "war", "krieg militar": "war",
+          krieg: "war", kriegsfilm: "war", "action adventure": "action", "romantic comedy": "romance",
         },
       },
       "tv-series.status": { aliases: { running: "ongoing", "returning series": "ongoing" } },
     },
     lookup: tvLookup,
+  },
+
+  film: {
+    types: ["Movie"],
+    og: ["video.movie"],
+    aiKeys: ["year", "genres", "director"],
+    ai: {
+      fields: { director: { type: "string" } },
+      prompt: `- director: for a film, its director's full name; several directors separated by commas.`,
+    },
+    // Genres are Screen genres, shared with TV Series (their other names
+    // are with TV Series above).
+    lookup: letterboxdLookup,
   },
 
   book: {

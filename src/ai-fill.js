@@ -29,6 +29,7 @@ function keyFields(category) {
   if (RULES[category.id]?.aiKeys) return RULES[category.id].aiKeys;
   if (category.attributes.some((a) => a.type === "location")) return RULES.restaurant.aiKeys;
   if (category.attributes.some((a) => a.id.endsWith(".author"))) return RULES.book.aiKeys;
+  if (category.attributes.some((a) => a.id.endsWith(".director"))) return RULES.film.aiKeys;
   if (category.attributes.some((a) => a.id.endsWith(".year"))) return RULES["tv-series"].aiKeys;
   return [];
 }
@@ -111,6 +112,7 @@ function checked(answer, categories) {
     status: { ongoing: "Ongoing", ended: "Ended" }[a.status] ?? "",
     genres: list(a.genres),
     author: s(a.author, 200),
+    director: s(a.director, 200),
     series: s(a.series, 120),
   };
 }
@@ -142,7 +144,7 @@ export function apply(found, answer) {
     found.name = answer.name;
     found.aiKeys.add("name");
   }
-  for (const key of ["address", "phone", "website", "hours", "cuisines", "dietary", "reservations", "year", "seasons", "status", "genres", "author", "series"]) {
+  for (const key of ["address", "phone", "website", "hours", "cuisines", "dietary", "reservations", "year", "seasons", "status", "genres", "author", "series", "director"]) {
     if (blank(found[key]) && !blank(answer[key])) {
       found[key] = answer[key];
       found.aiKeys.add(key);
