@@ -72,7 +72,8 @@ export function parseHtml(html) {
   const jsonLd = [];
   for (const m of head.matchAll(/<script\b[^>]*type\s*=\s*["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script>/gi)) {
     try {
-      jsonLd.push(...flattenLd(JSON.parse(m[1].trim())));
+      // Some sites (Letterboxd) wrap it in a CDATA comment.
+      jsonLd.push(...flattenLd(JSON.parse(m[1].replace(/\/\*\s*<!\[CDATA\[\s*\*\/|\/\*\s*\]\]>\s*\*\//g, "").trim())));
     } catch {
       // Broken JSON-LD is common: ignore it.
     }
@@ -214,7 +215,12 @@ export function cleanTitle(title, siteName = "", page = "") {
   const isSite = (p) => site.some((x) => p.toLowerCase() === x || p.toLowerCase().includes(x) || x.includes(p.toLowerCase()));
   const parts = t.split(/\s+[|·•—–-]\s+/).filter(Boolean);
   if (parts.length > 1) t = home || !isSite(parts[0]) ? parts[0] : (parts.find((p) => !isSite(p)) ?? parts[0]);
-  return t.replace(/\s*\((?:TV (?:Mini )?Series|TV Movie|Film)?\s*\d{4}[^)]*\)\s*$/i, "").replace(/\s*\(TV (?:Mini )?Series[^)]*\)\s*$/i, "").trim();
+  return t
+    .replace(/\s*\((?:TV (?:Mini )?Series|TV Movie|Film)?\s*\d{4}[^)]*\)\s*$/i, "")
+    .replace(/\s*\(TV (?:Mini )?Series[^)]*\)\s*$/i, "")
+    // Wikipedia's disambiguation: "Interstellar (film)", "Dune (2021 film)".
+    .replace(/\s*\((?:\d{4} )?(?:[a-z]+ )?(?:film|movie|novel|book|miniseries|TV series|series|album)\)\s*$/i, "")
+    .trim();
 }
 
 // "Name, Street 5, 4051 Basel" → { name, address }. A text without a
@@ -328,6 +334,8 @@ export function facts(page, { url, chain = [] } = {}) {
     // in German: "Slow Horses – Ein Fall für Jackson Lamb" / "Slow Horses").
     altName: (original && text(node.name)) || (list(node.alternateName).map(text).find(Boolean) ?? ""),
     genres: list(node.genre).flatMap((g) => text(g).split(/\s*(?:,|&|\/)\s*/)).filter(Boolean),
+    // Letterboxd also names the director in its Twitter card.
+    director: people(node.director) || (/^directed by$/i.test(meta["twitter:label1"] ?? "") ? people(meta["twitter:data1"]) : ""),
     author: people(node.author ?? node.creator) || (types.includes("Book") || /book/.test(meta["og:type"] ?? "") ? people(meta["book:author"]) : ""),
     series: seriesOf(node),
     seasons: Number.isInteger(Number(node.numberOfSeasons)) && Number(node.numberOfSeasons) > 0 ? String(Number(node.numberOfSeasons)) : "",
@@ -411,7 +419,7 @@ export function toForm(category, found) {
   const aiKeys = found.aiKeys ?? new Set();
   const SOURCE = {
     cuisine: "cuisines", dietary: "dietary", genres: "genres", status: "status", website: "website", phone: "phone",
-    opening_hours: "hours", booking: "reservations", year: "year", seasons: "seasons", author: "author", series: "series",
+    opening_hours: "hours", booking: "reservations", year: "year", seasons: "seasons", author: "author", series: "series", director: "director",
   };
   data.set("name", found.name ?? "");
   data.set("url", found.url ?? "");
@@ -467,7 +475,7 @@ export function toForm(category, found) {
       set(a, found.year);
     } else if (key === "seasons" && a.type === "number") {
       set(a, found.seasons);
-    } else if ((key === "author" || key === "series") && a.type === "text") {
+    } else if ((key === "author" || key === "series" || key === "director") && a.type === "text") {
       set(a, found[key]);
     }
   }
@@ -545,6 +553,11 @@ export async function scan(env, url, { categoryId = null, categories = [] } = {}
     }
   };
   await lookupStep();
+  // A link the outside source didn't know, on a page that says nothing:
+  // the likely kind (an IMDb title TVmaze doesn't know is a film).
+  for (const [lookup] of ids) {
+    if (lookup !== via && lookup.unknownType && tried.has(lookup) && !found.types.length && !found.nameFromData) found.types.push(lookup.unknownType);
+  }
 
   // AI: only for a page that could be read, has some text, and leaves the
   // category or a key field unknown.

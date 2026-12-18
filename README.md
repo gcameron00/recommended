@@ -45,7 +45,9 @@ every member's own top 5 (entered and put in order at `/my-top-5`). Phase 5
 (URL scanning) is under way: members can fill in the add form from a link,
 with AI filling gaps from the page's text; tuning for more sites comes next.
 **Books** are a category (issue #41): book pages fill in the form, and
-Amazon links are looked up on Open Library by their ISBN.
+Amazon links are looked up on Open Library by their ISBN. **Films** are a
+category too (issue #42): JustWatch, Letterboxd and other film pages fill in
+the form.
 Phase 6 (moderation) has started: members report content, moderators and
 administrators resolve or dismiss reports, and every action goes into an audit
 log. Phase 7's privacy part is in: a public privacy page (`/privacy`), and
@@ -113,6 +115,7 @@ src/ai-fill.js     URL scanning's AI step (reads a page's text to fill gaps)
 src/scan-rules.js  what scanning knows about each category (types, AI fields, aliases, lookups)
 src/tvmaze.js      TV series details from TVmaze (for IMDb links and gaps)
 src/openlibrary.js book details from Open Library (for Amazon links)
+src/wikipedia.js   film details from Wikipedia (for Letterboxd links)
 src/lib/fetch.js   fetching members' links safely
 src/routes/        route modules (catalog.js: browsing, items, catalogue admin)
 src/views.js       server-rendered pages (layout, login, profile, admin)
@@ -169,8 +172,9 @@ open them.
   attributes of its own; administrators manage both, and pick-list values, at
   `/admin/categories`. See `docs/idea.md`, Categories.
 - The launch groups, categories and pick-list values come from
-  `migrations/0004_launch_categories.sql`, and Book from
-  `migrations/0014_book_category.sql`; Previews also get four sample items
+  `migrations/0004_launch_categories.sql`, Book from
+  `migrations/0014_book_category.sql` and Film from
+  `migrations/0015_film_category.sql`; Previews also get five sample items
   from `seeds/preview.sql`.
 - **Recommendations**: one per member per item, with an optional note
   (`src/recommendations.js`); adding an item recommends it. New members'

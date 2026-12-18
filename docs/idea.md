@@ -87,11 +87,12 @@ Some attributes are **derived** by the site rather than entered: for example, ar
 |---|---|
 | **Restaurant** | Place + Business + cuisine (several), dietary options (several: vegetarian, vegan, gluten-free), booking advised (yes/no) |
 | **TV Series** | Screen + seasons (number), status (ongoing or ended) |
+| **Film** | Screen + director |
 | **Book** | author (required), year first published, genres (several), series. No groups: Screen is for things to watch. |
 
-Screen is a group so that Film can reuse it later.
+Screen is a group so that TV Series and Film share the year and genres (Horror, Family and War were added with Film).
 
-Fields are there to tell which thing is meant, or to filter by; anything else belongs in the member's note. A book's ISBN, format and page count are left out: they differ between editions, and members recommend the book, not a copy. A book's name is its original title, not a translated edition's.
+Fields are there to tell which thing is meant, or to filter by; anything else belongs in the member's note. A book's ISBN, format and page count are left out: they differ between editions, and members recommend the book, not a copy. A book's name is its original title, not a translated edition's. A film's name is its English title ("Amélie", not "Die fabelhafte Welt der Amélie"), as with TV series.
 
 ### Pick-lists
 
@@ -133,13 +134,13 @@ A recommendation is member submitted. Either manually entered, or via a submitte
 
 ### URL scanning
 
-The scan reads the page's built-in metadata first, then uses AI to fill gaps and suggest the category. It pre-fills the submission form; the member always checks and corrects it before it is saved. Members can start from a link on the "Add" page, or fill in a category's form from a link. Google Maps links work from the link itself, as Google rarely lets sites read its pages. IMDb doesn't let sites read its pages either, so TV series details come from TVmaze, an open TV database, which also fills gaps left by other pages. Book pages (Swiss shops such as Ex Libris, Goodreads, publishers) give the title, author, cover and often the year; Amazon doesn't always let sites read its pages, so a book's Amazon link is also looked up on Open Library, an open book database, by the ISBN in the link; the authors come from Amazon's own page when it can be read. When a page has no built-in details (many restaurant and hotel sites), AI reads its text; the form says which fields came from AI so the member checks them especially.
+The scan reads the page's built-in metadata first, then uses AI to fill gaps and suggest the category. It pre-fills the submission form; the member always checks and corrects it before it is saved. Members can start from a link on the "Add" page, or fill in a category's form from a link. Google Maps links work from the link itself, as Google rarely lets sites read its pages. IMDb doesn't let sites read its pages either, so TV series details come from TVmaze, an open TV database, which also fills gaps left by other pages. Book pages (Swiss shops such as Ex Libris, Goodreads, publishers) give the title, author, cover and often the year; Amazon doesn't always let sites read its pages, so a book's Amazon link is also looked up on Open Library, an open book database, by the ISBN in the link; the authors come from Amazon's own page when it can be read. Film pages (JustWatch, Letterboxd, streaming services) give the title, year, director, genres and poster; when Letterboxd won't let the site read its page, the name and year come from its link and the poster and director from Wikipedia. A film's IMDb link can't be read yet: the Film form opens for the member to fill in (a film database lookup may come later). When a page has no built-in details (many restaurant and hotel sites), AI reads its text; the form says which fields came from AI so the member checks them especially.
 
 Sources to handle well, eventually:
 
 - Apple Music and Spotify (title, artist, year, cover, length);
 - Google Maps and restaurant websites (name, address, location, website);
-- TV and film (IMDb, streaming services);
+- TV and film (IMDb, streaming services, JustWatch, Letterboxd, Wikipedia);
 - books (Swiss shops, Goodreads, Amazon, publishers);
 - event pages (ticket sites, venue pages: date, time, place).
 

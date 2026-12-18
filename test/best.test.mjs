@@ -49,7 +49,8 @@ test("the page exists from 2026 to this year", () => {
 
 test("ranks by members' picks, then that year's recommendations; top 5 only", async () => {
   const env = makeEnv();
-  await run(env, "INSERT INTO categories (id, name, position) VALUES ('film', 'Film', 4)");
+  // Film comes from migration 0015; set the seeded sample film's pick aside.
+  await run(env, "DELETE FROM best_picks WHERE item_id = 'seed-item-film'");
   await item(env, "f1", "film", "Most Picked", { picks: 3 });
   await item(env, "f2", "film", "Picked Twice", { picks: 2, recs: 1 });
   await item(env, "f3", "film", "Picked Once", { picks: 1 });
