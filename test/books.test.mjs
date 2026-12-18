@@ -280,7 +280,15 @@ test("an Amazon link is filled in from Open Library, with the original title", a
   assert.doesNotMatch(page, /value="book-genres-history" checked/);
   assert.equal(value(page, "suggest:book.genres") ?? "", "", "headings aren't suggested as genres");
   assert.ok(value(page, "uploaded_image"), "the cover");
-  assert.ok(!env.SCAN_FETCH.calls.some((u) => u.includes("amazon.")), "Amazon itself isn't asked");
+  assert.ok(env.SCAN_FETCH.calls.some((u) => u.includes("www.amazon.de")), "Amazon is read first (it gave nothing here)");
+  assert.doesNotMatch(page, /couldn&#39;t read that page|couldn't read that page/, "Open Library filled it in: no problem to report");
+
+  // Amazon refusing outright (an error) is no problem either, when Open
+  // Library knows the book.
+  env.SCAN_FETCH = fakeWeb({ ...PAGES, "https://www.amazon.de/dp/3453421604": { status: 503, body: "busy" } });
+  const refused = await (await scan(env, cookie, { url: "https://www.amazon.de/dp/3453421604" })).text();
+  assert.equal(value(refused, "a:book.author"), "Kazuo Ishiguro");
+  assert.doesNotMatch(refused, /couldn&#39;t read that page|couldn't read that page/);
 });
 
 test("an Amazon short link is looked up by the ISBN it leads to", async () => {
@@ -338,6 +346,49 @@ test("if the page's main image can't be fetched, its other photos are tried (Wik
   assert.ok(value(page, "uploaded_image"), "the thumbnail was used");
   assert.doesNotMatch(page, /couldn&#39;t be used|couldn't be used/);
   assert.ok(env.SCAN_FETCH.calls.includes("https://thumb.wikimedia.example.org/thumb/250px-Remains.jpg"));
+});
+
+// Amazon's byline (as it serves it), and Open Library's stray record for
+// the same ISBN, whose author is "Varios" ("various").
+const BYLINE = `<div id="bylineInfo" class="a-section"> English edition by
+  <span class="author notFaded"><a class="a-link-normal" href="/-/en/Andy-Weir/e/B00G0WYW92">Andy Weir</a>
+  <span class="contribution" spacing="none"><span class="a-color-secondary">(Author), </span></span></span>
+  <span class="author notFaded"><a class="a-link-normal" href="/s?field-author=X">Someone Else</a>
+  <span class="contribution" spacing="none"><span class="a-color-secondary">(Translator)</span></span></span>
+  <span class="a-color-secondary">Format: </span><span>Paperback</span></div>`;
+
+test("Amazon's byline gives the authors (not translators); Open Library's 'Varios' is no author", async () => {
+  const { amazonAuthors } = await import("../src/openlibrary.js");
+  assert.equal(amazonAuthors(BYLINE), "Andy Weir");
+  assert.equal(amazonAuthors("<p>no byline</p>"), "");
+  assert.equal(bookFacts({ title: "The Martian", author_name: ["Varios"] }).author, "");
+  assert.equal(bookFacts({ title: "X", author_name: ["Various Authors", "Jane Doe"] }).author, "Jane Doe");
+
+  const env = makeEnv({ ai: fakeAI({ extract: { category: "book" } }) });
+  env.SCAN_FETCH = fakeWeb({
+    ...PAGES,
+    "https://amzn.eu/d/martian": { status: 301, location: "https://www.amazon.de/dp/1101905557?ref=share" },
+    "https://www.amazon.de/dp/1101905557?ref=share": {
+      body: html(`<title>The Martian (Export): A Novel : Weir, Andy: Amazon.de: Books</title>`, `${BYLINE}<p>${LONG_TEXT}</p>`),
+    },
+    [`${OL_SEARCH}1101905557`]: {
+      type: "application/json",
+      body: JSON.stringify({ docs: [{ key: "/works/OL29308412W", title: "The Martian", author_name: ["Varios"], first_publish_year: 2014 }] }),
+    },
+  });
+  const cookie = await login(env, "member1@example.com");
+  const page = await (await scan(env, cookie, { url: "https://amzn.eu/d/martian" })).text();
+  assert.equal(value(page, "name"), "The Martian");
+  assert.equal(value(page, "a:book.author"), "Andy Weir", "Amazon's byline, not Open Library's 'Varios'");
+
+  // A direct Amazon link is read too, so its byline counts.
+  env.SCAN_FETCH = fakeWeb({
+    ...PAGES,
+    "https://www.amazon.de/dp/1101905557": { body: html(`<title>The Martian (Export): A Novel : Weir, Andy: Amazon.de: Books</title>`, BYLINE) },
+  });
+  const direct = await (await scan(env, cookie, { url: "https://www.amazon.de/dp/1101905557", category: "book" })).text();
+  assert.equal(value(direct, "a:book.author"), "Andy Weir");
+  assert.equal(value(direct, "name"), "The Martian (Export): A Novel".replace(" (Export)", ""), "Open Library doesn't know it here: Amazon's title, tidied");
 });
 
 test("an Amazon book Open Library doesn't know, or a Kindle link, leaves the form to the member", async () => {

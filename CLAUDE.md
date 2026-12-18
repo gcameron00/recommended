@@ -62,12 +62,12 @@ Learned while building Phases 0–3. Keep this list short and current.
   `www.justwatch.com`, `openlibrary.org`, `www.goodreads.com`,
   `www.exlibris.ch`, `www.orellfuessli.ch`, `www.amazon.de`,
   `covers.openlibrary.org`, `en.wikipedia.org`, `upload.wikimedia.org`,
-  `m.media-amazon.com`; Open Library covers redirect to `archive.org`,
+  `m.media-amazon.com`, `amzn.eu`; Open Library covers redirect to `archive.org`,
   not allowed). To run the
   scanner against real sites from Node:
   `NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt node …`
-  and call `scan({}, new URL(link))` from `src/scan.js`. IMDb, Orell Füssli
-  and Amazon refuse automatic requests.
+  and call `scan({}, new URL(link))` from `src/scan.js`. IMDb and Orell
+  Füssli refuse automatic requests; Amazon sometimes does.
 - npm only works through the proxy if `registry.npmjs.org` is removed from
   the no-proxy lists: `NP=$(echo "$NO_PROXY" | sed 's/registry.npmjs.org,//');
   NO_PROXY="$NP" no_proxy="$NP" npm_config_noproxy="$NP" npm ci`. Then

@@ -14,10 +14,11 @@
 //                values, as other sites write them, and whether a page's
 //                unmatched values may be offered as suggestions.
 //   lookup       an outside source that fills blanks: { source, idFrom,
-//                tidyUrl, wants, fill, problem }. idFrom finds an id in a
-//                link (IMDb, Amazon) that is looked up before the page is
-//                read; fill(env, found, { id, html }) fills the blanks and
-//                returns true if it used anything.
+//                tidyUrl, readFirst, wants, fill, problem }. idFrom finds
+//                an id in a link (IMDb, Amazon), which is looked up before
+//                the page is read, unless readFirst says the page may help;
+//                fill(env, found, { id, html }) fills the blanks and returns
+//                { used, log }.
 
 import * as tvmaze from "./tvmaze.js";
 import * as openlibrary from "./openlibrary.js";
@@ -90,13 +91,27 @@ const bookLookup = {
   sourceUrl: "https://openlibrary.org/",
   idFrom: openlibrary.isbnFromAmazon,
   tidyUrl: null,
+  // Amazon sometimes serves its page and sometimes refuses: when it serves
+  // it, its byline names the authors (Open Library's can be wrong, such as
+  // "Varios"), so the page is read first.
+  readFirst: true,
   problem: "Amazon doesn't let other sites read its pages, and Open Library doesn't know this book.",
-  // Only for a link that can't be read (an Amazon page gives nothing):
-  // outside lookups are not used to add detail to a page that can.
+  // Only for Amazon links, whose pages have no structured details: outside
+  // lookups are not used to add detail to pages that have them.
   wants: (found, { id }) => !!id && !found.nameFromData,
-  async fill(env, found, { id }) {
+  async fill(env, found, { id, html = "" }) {
+    // The authors as Amazon lists them, translators left out.
+    const byline = openlibrary.amazonAuthors(html);
+    if (byline && (blank(found.author) || found.aiKeys.has("author"))) {
+      found.author = byline;
+      found.aiKeys.delete("author");
+    }
     const doc = await openlibrary.byIsbn(env, id).catch(() => null);
-    if (!doc) return { used: false, log: "not found" };
+    if (!doc) {
+      // Amazon's title: "The Martian (Export): A Novel : Weir, Andy: Amazon.de: Books".
+      if (byline && !found.nameFromData) found.name = found.name.split(" : ")[0].replace(/\s*\((?:Export|[^)]*edition)\)/i, "").trim();
+      return { used: false, log: "not found" };
+    }
     const book = openlibrary.bookFacts(doc);
     for (const key of BOOK_FIELDS) {
       // The work's title is the original title: it beats a title-only name.

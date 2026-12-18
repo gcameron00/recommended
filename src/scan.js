@@ -507,13 +507,14 @@ export async function scan(env, url, { categoryId = null, categories = [] } = {}
   };
   const done = (found, problem, aiState) => ({ url, found, problem, via: via?.source ?? null, viaUrl: via?.sourceUrl ?? null, ai: aiState });
 
-  // IMDb and Amazon: ask the outside source first, as the sites themselves
-  // refuse automatic requests. Something it doesn't know (a film, a book
-  // Open Library lacks) falls through to reading the page.
+  // IMDb: ask the outside source first, as IMDb refuses automatic
+  // requests. Something it doesn't know (a film) falls through to reading
+  // the page. Amazon is read first (readFirst), then asked about.
   for (const lookup of LOOKUPS) {
     const id = lookup.idFrom(url.href);
     if (!id) continue;
     ids.set(lookup, id);
+    if (lookup.readFirst) continue;
     const found = facts(null, { url: url.toString() });
     if (lookup.tidyUrl) found.url = lookup.tidyUrl(id);
     await ask(lookup, found);
@@ -581,7 +582,9 @@ export async function scan(env, url, { categoryId = null, categories = [] } = {}
   // A link an outside source should have known, on a site that gave
   // nothing (IMDb and Amazon refuse automatic requests), says why.
   const unknown = [...ids.keys()].find((lookup) => lookup !== via);
-  const problem = unknown && (page.error || !found.name) ? unknown.problem : (page.error ?? null);
+  // A page that couldn't be read but whose link an outside source knew
+  // (Amazon refusing, Open Library filling in) isn't a problem to report.
+  const problem = unknown && (page.error || !found.name) ? unknown.problem : via && ids.has(via) ? null : (page.error ?? null);
   // One line per scan in Workers Logs, to see which sites work. Only hosts,
   // never full links.
   console.log(

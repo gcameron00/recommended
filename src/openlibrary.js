@@ -33,6 +33,31 @@ export function isbnFromAmazon(href) {
   return id && validIsbn10(id) ? id : null;
 }
 
+// The authors on an Amazon product page, from its byline: each contributor
+// is a link followed by their role, "Kazuo Ishiguro (Author), Hermann
+// Stiehl (Translator)". Only authors are kept (in English, German, French,
+// Italian and Spanish). Returns "" when the page has no byline.
+const AUTHOR_ROLE = /^(author|autor|autorin|auteur|autrice|autore|autrice|autora)$/i;
+
+export function amazonAuthors(html) {
+  const byline = /id="bylineInfo"[\s\S]{0,8000}?Format/i.exec(String(html ?? ""))?.[0] ?? "";
+  const names = [];
+  for (const m of byline.matchAll(/<a\b[^>]*>([^<]{2,100})<\/a>\s*<span class="contribution"[^>]*>\s*<span[^>]*>\s*\(([^)]+)\)/gi)) {
+    const name = m[1].replace(/\s+/g, " ").trim();
+    const roles = m[2].split(/\s*,\s*/);
+    if (roles.some((r) => AUTHOR_ROLE.test(r)) && !names.includes(name)) names.push(name);
+  }
+  return names.slice(0, 4).join(", ").slice(0, 200);
+}
+
+// Names Open Library uses when it doesn't know the author ("Varios" is
+// Spanish for "various"): no author at all, for the member to fill in.
+const NO_AUTHOR = new Set([
+  "various", "various authors", "varios", "varios autores", "autores varios", "vari", "autori vari", "aa vv", "aavv", "vv aa",
+  "divers", "divers auteurs", "collectif", "diverse", "diverse autoren", "verschiedene", "verschiedene autoren", "unknown", "n a",
+]);
+const realAuthor = (name) => !NO_AUTHOR.has(String(name).toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z]+/g, " ").trim());
+
 // The book (Open Library's "work": all its editions and translations) an
 // ISBN belongs to, or null.
 export async function byIsbn(env, isbn) {
@@ -56,7 +81,7 @@ export function bookFacts(doc) {
   const fiction = subjects.some((s) => /\bfiction\b/i.test(s) && !/non-?fiction/i.test(s));
   return {
     name: String(doc.title ?? "").slice(0, 120),
-    author: (Array.isArray(doc.author_name) ? doc.author_name : []).slice(0, 4).join(", ").slice(0, 200),
+    author: (Array.isArray(doc.author_name) ? doc.author_name : []).filter(realAuthor).slice(0, 4).join(", ").slice(0, 200),
     year: /^(1[5-9]\d\d|20\d\d)$/.test(String(doc.first_publish_year ?? "")) ? String(doc.first_publish_year) : "",
     genres: subjects.filter((s) => !(fiction && NON_FICTION.test(s.trim()))),
     image: Number.isInteger(doc.cover_i) && doc.cover_i > 0 ? `${COVERS}/b/id/${doc.cover_i}-L.jpg` : null,
