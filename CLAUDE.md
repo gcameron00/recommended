@@ -60,7 +60,8 @@ Learned while building Phases 0–3. Keep this list short and current.
   (allows `cdnjs.cloudflare.com`, `goodshout.club`, package registries,
   and for checking URL scanning `api.tvmaze.com`, `www.imdb.com`,
   `www.justwatch.com`, `openlibrary.org`, `www.goodreads.com`,
-  `www.exlibris.ch`, `www.orellfuessli.ch`, `www.amazon.de`). To run the
+  `www.exlibris.ch`, `www.orellfuessli.ch`, `www.amazon.de`,
+  `covers.openlibrary.org`; covers redirect to `archive.org`, not allowed). To run the
   scanner against real sites from Node:
   `NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt node …`
   and call `scan({}, new URL(link))` from `src/scan.js`. IMDb, Orell Füssli
