@@ -102,13 +102,23 @@ export function visibleText(html) {
 
 // Photos on the page, in order: <img> sources (or the first srcset entry),
 // leaving out logos, icons, tracking pixels, SVGs and GIFs. Used when the
-// page names no preview image.
+// page names no preview image. A shop's main product image (Amazon's
+// id="landingImage", with its larger copy in data-old-hires) comes first.
+// Sources that aren't addresses (pieces of a script's template, such as
+// Amazon's "+t.image+") are skipped.
+const MAIN_IMAGE = /^(landingImage|imgBlkFront|ebooksImgBlkFront|main-?image|product-?image)$/i;
+const plausibleSrc = (src) => !!src && !src.startsWith("data:") && !/["'+{}<>\s\\]/.test(src);
+
 export function pageImages(html) {
   const out = [];
   for (const m of String(html ?? "").matchAll(/<img\b[^>]*>/gi)) {
     const a = attributes(m[0]);
-    const src = a.src && !a.src.startsWith("data:") ? a.src : (a.srcset ?? a["data-src"] ?? "").split(",")[0].trim().split(/\s+/)[0];
-    if (!src || src.startsWith("data:")) continue;
+    const src = plausibleSrc(a.src) ? a.src : (a.srcset ?? a["data-src"] ?? "").split(",")[0].trim().split(/\s+/)[0];
+    if (!plausibleSrc(src)) continue;
+    if (MAIN_IMAGE.test(a.id ?? "") || MAIN_IMAGE.test(a["data-a-image-name"] ?? "")) {
+      out.unshift(plausibleSrc(a["data-old-hires"]) ? a["data-old-hires"] : src);
+      continue;
+    }
     const hint = `${src} ${a.alt ?? ""} ${a.class ?? ""}`.toLowerCase();
     if (/logo|icon|sprite|avatar|badge|pixel|spacer|placeholder|flag|\.svg|\.gif/.test(hint)) continue;
     if ((Number(a.width) && Number(a.width) < 200) || (Number(a.height) && Number(a.height) < 150)) continue;
@@ -323,6 +333,10 @@ export function facts(page, { url, chain = [] } = {}) {
     seasons: Number.isInteger(Number(node.numberOfSeasons)) && Number(node.numberOfSeasons) > 0 ? String(Number(node.numberOfSeasons)) : "",
     status: "",
     imageFallback: null,
+    // Other photos on the page, tried if the main image can't be fetched
+    // (Wikipedia's og:image is the full-size original; its page has a
+    // small thumbnail).
+    moreImages: images.slice(0, 4).map(absolute).filter(Boolean),
     googleMaps: !!maps,
     dietary: [],
     // Whether the name came from the page's structured details (reliable)
@@ -457,6 +471,13 @@ export function toForm(category, found) {
       set(a, found[key]);
     }
   }
+}
+
+// The images to try for the form, best first: the page's image, another
+// source's (TVmaze, Open Library), then other photos on the page. At most
+// three, so a scan never waits on many slow downloads.
+export function imageCandidates(found) {
+  return [...new Set([found.image, found.imageFallback, ...(found.moreImages ?? [])].filter(Boolean))].slice(0, 3);
 }
 
 // ---- All together --------------------------------------------------------------

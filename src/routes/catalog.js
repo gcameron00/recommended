@@ -252,17 +252,27 @@ async function scanLink(ctx) {
   const { data: filled, filled: fields, aiFilled } = scanner.toForm(category, found);
   // The page's image goes through the same checks as an upload. If it's
   // refused or can't be fetched, the member can still add their own.
+  // The first candidate that can be fetched is used; one the checks refuse
+  // isn't replaced by another from the same page.
   let imageNote = null;
-  if (found.image) {
-    const file = (await scanner.fetchImage(env, found.image)) ?? (found.imageFallback ? await scanner.fetchImage(env, found.imageFallback) : null);
-    const stored = file ? await images.upload(env, ctx.member, file) : null;
-    if (stored?.image) {
-      filled.set("uploaded_image", stored.image.id);
-      fields.push("Image");
-    } else {
-      imageNote = "The page's image couldn't be used. You can add your own.";
-    }
+  const candidates = scanner.imageCandidates(found);
+  const tried = [];
+  let stored = null;
+  for (const candidate of candidates) {
+    const file = await scanner.fetchImage(env, candidate);
+    tried.push(`${new URL(candidate).hostname}:${file ? "ok" : "failed"}`);
+    if (!file) continue;
+    stored = await images.upload(env, ctx.member, file);
+    break;
   }
+  if (stored?.image) {
+    filled.set("uploaded_image", stored.image.id);
+    fields.push("Image");
+  } else if (candidates.length) {
+    imageNote = "The page's image couldn't be used. You can add your own.";
+  }
+  // Which image hosts answered, to see which sites need work (hosts only).
+  if (candidates.length) console.log(JSON.stringify({ scanImage: url.hostname, tried, stored: !!stored?.image, refused: stored?.error ? true : undefined }));
   const scanned = { host: url.hostname.replace(/^www\./, ""), filled: fields, problem, imageNote, guessed: !given, via, viaUrl, aiFilled };
   return formPage(ctx, category, { data: filled, scanned });
 }

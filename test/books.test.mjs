@@ -293,6 +293,53 @@ test("an Amazon short link is looked up by the ISBN it leads to", async () => {
   assert.match(page, /Open Library<\/a>/);
 });
 
+// Amazon sometimes serves its whole page: a translated title, script
+// template pieces in <img src>, and the cover as id="landingImage".
+const AMAZON_PAGE = html(
+  `<title>Was vom Tage übrig blieb: Roman : Ishiguro, Kazuo: Amazon.de: Bücher</title>`,
+  `<img src='"+t.image+"' width="400" height="400">
+   <img alt="Was vom Tage übrig blieb" src="https://m.media-amazon.example.net/I/51small.jpg" data-old-hires="https://m.media-amazon.example.net/I/61large.jpg" id="landingImage" data-a-image-name="landingImage">
+   <p>${LONG_TEXT}</p>`,
+);
+
+test("a readable Amazon page: its cover (not a script fragment), Open Library's title and author", async () => {
+  const env = makeEnv({ ai: fakeAI({ extract: { category: "book" } }) });
+  env.SCAN_FETCH = fakeWeb({
+    ...PAGES,
+    "https://amzn.eu/d/full": { status: 301, location: "https://www.amazon.de/dp/3453421604?full=1" },
+    "https://www.amazon.de/dp/3453421604?full=1": { body: AMAZON_PAGE },
+    "https://m.media-amazon.example.net/I/61large.jpg": { type: "image/jpeg", bytes: JPEG },
+  });
+  const cookie = await login(env, "member1@example.com");
+  const page = await (await scan(env, cookie, { url: "https://amzn.eu/d/full" })).text();
+  assert.equal(value(page, "name"), "The Remains of the Day", "Open Library's original title beats the page title");
+  assert.equal(value(page, "a:book.author"), "Kazuo Ishiguro");
+  assert.ok(value(page, "uploaded_image"), "the cover was stored");
+  assert.ok(env.SCAN_FETCH.calls.includes("https://m.media-amazon.example.net/I/61large.jpg"), "the large cover, from the page");
+  assert.ok(!env.SCAN_FETCH.calls.some((u) => u.includes("t.image")), "a script fragment is never fetched");
+});
+
+test("if the page's main image can't be fetched, its other photos are tried (Wikipedia's thumbnail)", async () => {
+  const wiki = "https://en.wikipedia.example.org/wiki/The_Remains_of_the_Day";
+  const env = makeEnv({ ai: fakeAI({ extract: { category: "book", author: "Kazuo Ishiguro" } }) });
+  env.SCAN_FETCH = fakeWeb({
+    [wiki]: {
+      body: html(
+        `<title>The Remains of the Day - Wikipedia</title>
+         <meta property="og:image" content="https://upload.wikimedia.example.org/original/Remains.jpg">`,
+        `<img src="//thumb.wikimedia.example.org/thumb/250px-Remains.jpg" width="250" height="380"><p>${LONG_TEXT}</p>`,
+      ),
+    },
+    "https://upload.wikimedia.example.org/original/Remains.jpg": { type: "image/jpeg", bytes: new Uint8Array(5 * 1024 * 1024) },
+    "https://thumb.wikimedia.example.org/thumb/250px-Remains.jpg": { type: "image/jpeg", bytes: JPEG },
+  });
+  const cookie = await login(env, "member1@example.com");
+  const page = await (await scan(env, cookie, { url: wiki, category: "book" })).text();
+  assert.ok(value(page, "uploaded_image"), "the thumbnail was used");
+  assert.doesNotMatch(page, /couldn&#39;t be used|couldn't be used/);
+  assert.ok(env.SCAN_FETCH.calls.includes("https://thumb.wikimedia.example.org/thumb/250px-Remains.jpg"));
+});
+
 test("an Amazon book Open Library doesn't know, or a Kindle link, leaves the form to the member", async () => {
   const env = bookEnv();
   const cookie = await login(env, "member1@example.com");
