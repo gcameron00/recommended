@@ -18,6 +18,7 @@ import * as best from "../best.js";
 import { followingScope } from "./home.js";
 import * as og from "../og.js";
 import { SITE_NAME } from "../email.js";
+import { withArticle } from "../lib/words.js";
 
 const ADMIN = { auth: true, admin: true };
 
@@ -87,7 +88,7 @@ async function geocode(ctx) {
 }
 
 // Items that may already be what the member is adding (name, link and, for
-// books, author; the location is checked when the form is sent). Members
+// books and albums, author or artist; the location is checked when the form is sent). Members
 // only.
 async function similarApi(ctx) {
   const q = ctx.url.searchParams;
@@ -193,7 +194,7 @@ async function createItem(ctx) {
   if (data.get("confirm_new") !== "1") {
     const location = category.attributes.find((a) => a.type === "location");
     const point = location ? catalog.locationPoint(checked.values[location.id]) : null;
-    const author = category.attributes.find((a) => a.id.endsWith(".author") && a.type === "text");
+    const author = category.attributes.find(dup.isCreatorField);
     const similar = await dup.findSimilar(env, category.id, { name: checked.name, url: checked.url, point, author: author ? checked.values[author.id] : null });
     if (similar.length) {
       const body = v.similarPage({ category, similar, data, note: note.note, imageId: upload?.image.id ?? null });
@@ -216,7 +217,7 @@ async function formPage(ctx, category, { item = null, data = null, errors = {}, 
   const image = item
     ? await images.loadImage(ctx.env, item.image_id)
     : await ownUnusedImage(ctx.env, ctx.member, data?.get("uploaded_image"));
-  const title = item ? `Edit ${item.name}` : `Add a ${category.name.toLowerCase()}`;
+  const title = item ? `Edit ${item.name}` : `Add ${withArticle(category.name.toLowerCase())}`;
   const body = v.itemFormPage({ category, item, data, errors, image, viewer: ctx.member, scanned });
   return page(ctx, title, body, Object.keys(errors).length ? 400 : 200, {}, mapHead(category));
 }
@@ -245,8 +246,9 @@ async function scanLink(ctx) {
   const loaded = (await Promise.all(categories.map((c) => catalog.loadCategory(env.DB, c.id)))).filter(Boolean);
   const { found, problem, via, viaUrl } = await scanner.scan(env, url, { categoryId: given?.id ?? null, categories: loaded });
   const category = given ?? scanner.guessCategory(found, loaded);
+  const why = scanner.notSuggested(found, loaded);
   if (!category) {
-    return page(ctx, "Add something", v.chooseCategoryPage({ categories, scanned: { url: url.toString(), name: found.name, problem } }));
+    return page(ctx, "Add something", v.chooseCategoryPage({ categories, scanned: { url: url.toString(), name: found.name, problem, why } }));
   }
 
   const { data: filled, filled: fields, aiFilled } = scanner.toForm(category, found);
@@ -273,7 +275,7 @@ async function scanLink(ctx) {
   }
   // Which image hosts answered, to see which sites need work (hosts only).
   if (candidates.length) console.log(JSON.stringify({ scanImage: url.hostname, tried, stored: !!stored?.image, refused: stored?.error ? true : undefined }));
-  const scanned = { host: url.hostname.replace(/^www\./, ""), filled: fields, problem, imageNote, guessed: !given, via, viaUrl, aiFilled };
+  const scanned = { host: url.hostname.replace(/^www\./, ""), filled: fields, problem, why, imageNote, guessed: !given, via, viaUrl, aiFilled };
   return formPage(ctx, category, { data: filled, scanned });
 }
 

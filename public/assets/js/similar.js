@@ -1,4 +1,5 @@
-// On the "add" form: as the name (or link, or a book's author) is typed,
+// On the "add" form: as the name (or link, or a book's author or an album's
+// artist) is typed,
 // show items already on the site that may be the same thing, so the member
 // can recommend one of those instead. The site checks again when the form is sent, so this is
 // only a head start.

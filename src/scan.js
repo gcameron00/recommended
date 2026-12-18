@@ -276,6 +276,51 @@ function people(value) {
     .slice(0, 200);
 }
 
+// ---- Albums --------------------------------------------------------------------
+
+// Words that name an edition rather than the album: "Abbey Road (Remastered
+// 2009)", "Rumours (Super Deluxe)", "Blue - Remastered", "Hounds of Love -
+// EP". "(Live)" and "(Taylor's Version)" stay: they are albums of their own.
+const EDITION = /\b(?:remaster(?:ed)?|deluxe|edition|expanded|anniversary|bonus tracks?|reissue|mono|stereo|\d{4} mix|legacy)\b/i;
+
+// An album's name without edition words, so the same album from two links
+// is one item.
+export function albumName(name) {
+  let n = clean(name);
+  for (let before = ""; before !== n; ) {
+    before = n;
+    n = n
+      .replace(/\s+-\s+(?:EP|Single)$/i, "")
+      .replace(/\s*[([]([^()[\]]*)[)\]]$/, (all, inner) => (EDITION.test(inner) ? "" : all))
+      .replace(/\s+[-–]\s+([^-–]+)$/, (all, inner) => (EDITION.test(inner) ? "" : all))
+      .trim();
+  }
+  return n || clean(name);
+}
+
+// "EP" or "single" when the page says the release is one, else "".
+// Apple Music: "Name - EP", og:description "EP · 2019 · 4 Songs";
+// Spotify: "Artist · EP · 2019 · 4 songs", title "Name - EP by Artist".
+export function releaseKind(node, meta, title, name) {
+  const type = String(node.albumReleaseType ?? "");
+  const said = `${meta["og:description"] ?? ""} · ${title}`;
+  if (/EPRelease$/.test(type) || /\s-\s+EP$/.test(name) || /(?:^|·)\s*EP\s*·|\bEP (?:by|von|de|di|par)\b/.test(said)) return "EP";
+  if (/SingleRelease$/.test(type) || /\s-\s+Single$/.test(name) || /(?:^|·)\s*Single\s*·|\bSingle (?:by|von|de|di|par)\b/.test(said)) return "single";
+  return "";
+}
+
+// The band or artist: schema.org byArtist (Apple Music), Spotify's
+// description ("Fleetwood Mac · Album · 1977 · 11 songs"), or the title
+// ("Rumours - Album by Fleetwood Mac | Spotify", "… Album von … – Apple Music").
+function artistOf(node, meta, title) {
+  const by = people(node.byArtist);
+  if (by) return by;
+  const spotify = /^(.+?) · (?:Album|EP|Single|Compilation) · /.exec(meta["og:description"] ?? "")?.[1];
+  if (spotify) return clean(spotify).slice(0, 200);
+  const named = /\b(?:Album|EP|Single) (?:by|von|de|di|par) (.+?)(?:\s+[|–-]\s+|$)/.exec(clean(title))?.[1];
+  return named ? named.slice(0, 200) : "";
+}
+
 // The series a book belongs to: schema.org isPartOf, when it is a series.
 function seriesOf(node) {
   const part = list(node.isPartOf).find((p) => p && typeof p === "object" && typesOf(p).some((t) => /Series$/.test(t)));
@@ -329,7 +374,7 @@ export function facts(page, { url, chain = [] } = {}) {
     hours: formatHours(node),
     cuisines: list(node.servesCuisine).flatMap((c) => text(c).split(/\s*,\s*/)).filter(Boolean),
     reservations: node.acceptsReservations,
-    year: (YEAR.exec(text(node.startDate) || text(node.datePublished) || text(node.dateCreated) || meta["video:release_date"] || meta["book:release_date"] || "") ?? [])[1] ?? "",
+    year: (YEAR.exec(text(node.startDate) || text(node.datePublished) || text(node.dateCreated) || meta["video:release_date"] || meta["book:release_date"] || meta["music:release_date"] || "") ?? [])[1] ?? "",
     // The original title, when the page uses a translated one (JustWatch
     // in German: "Slow Horses – Ein Fall für Jackson Lamb" / "Slow Horses").
     altName: (original && text(node.name)) || (list(node.alternateName).map(text).find(Boolean) ?? ""),
@@ -338,6 +383,9 @@ export function facts(page, { url, chain = [] } = {}) {
     director: people(node.director) || (/^directed by$/i.test(meta["twitter:label1"] ?? "") ? people(meta["twitter:data1"]) : ""),
     author: people(node.author ?? node.creator) || (types.includes("Book") || /book/.test(meta["og:type"] ?? "") ? people(meta["book:author"]) : ""),
     series: seriesOf(node),
+    artist: "",
+    // "EP" or "single" for a release that isn't an album.
+    release: "",
     seasons: Number.isInteger(Number(node.numberOfSeasons)) && Number(node.numberOfSeasons) > 0 ? String(Number(node.numberOfSeasons)) : "",
     status: "",
     imageFallback: null,
@@ -353,6 +401,11 @@ export function facts(page, { url, chain = [] } = {}) {
     aiKeys: new Set(),
     aiCategory: null,
   };
+  if (types.includes("MusicAlbum") || f.ogType === "music.album") {
+    f.artist = artistOf(node, meta, title);
+    f.release = releaseKind(node, meta, title, f.name);
+    f.name = albumName(f.name);
+  }
   if (f.name.length > 120) f.name = f.name.slice(0, 120).trim();
   return f;
 }
@@ -364,13 +417,24 @@ export function facts(page, { url, chain = [] } = {}) {
 export function guessCategory(found, categories) {
   for (const c of categories) {
     const hint = RULES[c.id];
+    if (hint?.not?.(found)) continue;
     if (hint && (found.types.some((t) => hint.types.includes(t)) || hint.og.includes(found.ogType))) return c;
   }
-  const byAi = found.aiCategory && categories.find((c) => c.id === found.aiCategory);
+  const byAi = found.aiCategory && categories.find((c) => c.id === found.aiCategory && !RULES[c.id]?.not?.(found));
   if (byAi) return byAi;
   if (found.googleMaps || found.address || found.point) {
     const places = categories.filter((c) => c.attributes.some((a) => a.type === "location"));
     if (places.length === 1) return places[0];
+  }
+  return null;
+}
+
+// Why a category the page looks like wasn't suggested ("It's an EP, not an
+// album…"), or null.
+export function notSuggested(found, categories) {
+  for (const c of categories) {
+    const hint = RULES[c.id];
+    if (hint?.not?.(found) && hint.notWhy) return hint.notWhy(found);
   }
   return null;
 }
@@ -419,7 +483,7 @@ export function toForm(category, found) {
   const aiKeys = found.aiKeys ?? new Set();
   const SOURCE = {
     cuisine: "cuisines", dietary: "dietary", genres: "genres", status: "status", website: "website", phone: "phone",
-    opening_hours: "hours", booking: "reservations", year: "year", seasons: "seasons", author: "author", series: "series", director: "director",
+    opening_hours: "hours", booking: "reservations", year: "year", seasons: "seasons", author: "author", series: "series", director: "director", artist: "artist",
   };
   data.set("name", found.name ?? "");
   data.set("url", found.url ?? "");
@@ -475,7 +539,7 @@ export function toForm(category, found) {
       set(a, found.year);
     } else if (key === "seasons" && a.type === "number") {
       set(a, found.seasons);
-    } else if ((key === "author" || key === "series" || key === "director") && a.type === "text") {
+    } else if (["author", "series", "director", "artist"].includes(key) && a.type === "text") {
       set(a, found[key]);
     }
   }

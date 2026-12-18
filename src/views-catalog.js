@@ -12,6 +12,7 @@ import { imageUrl, canSee } from "./images.js";
 import { NOTE_MAX } from "./recommendations.js";
 import { COMMENT_MAX } from "./people.js";
 import { fieldFor as suggestField } from "./suggestions.js";
+import { withArticle } from "./lib/words.js";
 
 const notice = (text, kind = "info") => (text ? `<p class="notice ${kind}">${e(text)}</p>` : "");
 const checked = (on) => (on ? " checked" : "");
@@ -167,7 +168,7 @@ export function categoryItemsPage({ category, items, member }) {
   return `<p class="muted small"><a href="/categories">Browse</a> ›</p>
 <h1>${e(category.name)}</h1>
 ${category.description ? `<p class="muted">${e(category.description)}</p>` : ""}
-${member ? `<p><a class="button" href="/items/new/${e(category.id)}">Add a ${e(category.name.toLowerCase())}</a></p>` : ""}
+${member ? `<p><a class="button" href="/items/new/${e(category.id)}">Add ${e(withArticle(category.name.toLowerCase()))}</a></p>` : ""}
 ${list ? `<ul class="list">${list}</ul>` : '<p class="muted">Nothing here yet.</p>'}`;
 }
 
@@ -207,6 +208,7 @@ export function chooseCategoryPage({ categories, scanned = null, scanError = nul
       .join("");
     return `<div class="add-head"><h1>Add something</h1>${addSteps(1)}</div>
 ${scanned.problem ? notice(`We couldn't read that page: ${scanned.problem} You can still fill in the details yourself.`) : ""}
+${scanned.why ? notice(scanned.why) : ""}
 <p>${scanned.name ? `Found <strong>${e(scanned.name)}</strong>. ` : ""}What kind of thing is it?</p>
 <ul class="choose-scan">${buttons}</ul>
 <p class="muted small"><a href="/items/new">Start again</a></p>`;
@@ -227,6 +229,7 @@ function scannedNotice(scanned) {
   const what = scanned.filled.length ? `Filled in from ${source}: ${scanned.filled.map(e).join(", ")}.` : `Nothing could be filled in from ${source}.`;
   return `<div class="notice scan-notice">
   <p>${scanned.problem ? `We couldn't read that page: ${e(scanned.problem)} ` : ""}${what}</p>
+  ${scanned.why ? `<p>${e(scanned.why)}</p>` : ""}
   ${scanned.imageNote ? `<p>${e(scanned.imageNote)}</p>` : ""}
   ${scanned.aiFilled?.length ? `<p>AI read these from the page's text, so check them especially: ${scanned.aiFilled.map(e).join(", ")}.</p>` : ""}
   <p><strong>Check everything before adding it</strong>${scanned.guessed ? ", including that it's the right kind of thing" : ""}. Pages are often out of date or wrong.</p>
@@ -311,7 +314,7 @@ export function itemFormPage({ category, item = null, data = null, errors = {}, 
     .map((a) =>
       a.type === "location"
         ? locationField(a, valueOf(a), pointOf(a), errors[fieldName(a)])
-        : field(a, valueOf(a), errors[fieldName(a)], category.choices[a.id], !item && a.type === "text" && a.id.endsWith(".author") ? " data-similar-author" : "") +
+        : field(a, valueOf(a), errors[fieldName(a)], category.choices[a.id], !item && a.type === "text" && /\.(?:author|artist)$/.test(a.id) ? " data-similar-author" : "") +
           (a.type === "choice" ? suggestInput(a, data) : ""),
     )
     .join("");
@@ -330,7 +333,7 @@ export function itemFormPage({ category, item = null, data = null, errors = {}, 
     <span class="who">${cardAvatar({ id: viewer?.id, display_name: viewer?.display_name ?? "You" }, "xs")}<span class="who-text">You</span></span></span>
   </div></aside>`;
   return `<p class="muted small"><a href="/categories/${e(category.id)}">${e(category.name)}</a> ›</p>
-<div class="add-head"><h1>${item ? `Edit ${e(item.name)}` : `Add a ${e(category.name.toLowerCase())}`}</h1>${item ? "" : addSteps(2)}</div>
+<div class="add-head"><h1>${item ? `Edit ${e(item.name)}` : `Add ${e(withArticle(category.name.toLowerCase()))}`}</h1>${item ? "" : addSteps(2)}</div>
 ${item || scanned ? "" : scanForm({ category, compact: true, error: errors.scan })}
 ${scannedNotice(scanned)}
 ${Object.keys(errors).some((k) => k !== "scan") ? notice("Some details need fixing: see below.", "error") : ""}
@@ -594,7 +597,7 @@ ${rows ? `<div class="table-wrap"><table><thead><tr><th>Value</th><th>For</th><t
 // on the site. Each match can be recommended instead (carrying the note);
 // or the member confirms theirs is new, which re-sends their form.
 export function similarPage({ category, similar, data, note, imageId }) {
-  const reasonText = { "same link": "Same link", "same name": "Same name", "similar name": "Similar name", "same author": "Same author", "same place": "Same place" };
+  const reasonText = { "same link": "Same link", "same name": "Same name", "similar name": "Similar name", "same author": "Same author", "same artist": "Same artist", "same place": "Same place" };
   const cards = similar
     .map(
       (s) => `<li class="similar-card">

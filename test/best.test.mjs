@@ -64,7 +64,7 @@ test("ranks by members' picks, then that year's recommendations; top 5 only", as
   assert.deepEqual(names(films), ["Most Picked", "Picked Twice", "Picked Once", "Much Recommended", "Recommended Twice"]);
   assert.match(films, /Picked by Ada \(admin\), Mo \(moderator\), Sam/);
   assert.match(films, /Picked by [^<]+ · 1 recommendation in /);
-  assert.match(section(html, "Albums"), /no Album category yet/);
+  assert.doesNotMatch(section(html, "Albums"), /no Album category yet/, "Album comes from migration 0016");
 });
 
 test("2026 from the seed: the sample series is picked by Sam and Robin", async () => {

@@ -5,8 +5,9 @@
 //   - the same link (ignoring https/www/trailing slash/query), or
 //   - a similar name (after removing accents, punctuation, words like
 //     "the" or "restaurant", and anything in brackets), unless both have
-//     authors and they are clearly different (books: different books often
-//     share a title), or
+//     authors (books) or artists (albums) and they are clearly different:
+//     different books often share a title, and many artists have a
+//     "Greatest Hits", or
 //   - a location within 60 metres (for places).
 
 const SAME_PLACE_METRES = 60;
@@ -95,6 +96,10 @@ function authorWords(authors) {
   return new Set(normaliseName(authors).split(" ").filter((w) => w.length >= 3));
 }
 
+// The field that names who made a thing: a book's author, an album's
+// artist. Used for the duplicate check.
+export const isCreatorField = (a) => a.type === "text" && /\.(?:author|artist)$/.test(a.id);
+
 // Whether two lists of authors may be the same people: they share a name.
 // When in doubt they may (the member is only asked, never stopped).
 export function sameAuthors(a, b) {
@@ -115,7 +120,9 @@ export async function findSimilar(env, categoryId, { name, url = null, point = n
             (SELECT v.value FROM item_values v JOIN attributes a ON a.id = v.attribute_id
               WHERE v.item_id = i.id AND a.derived = 1 AND a.id LIKE '%.town' LIMIT 1) AS town,
             (SELECT v.value FROM item_values v JOIN attributes a ON a.id = v.attribute_id
-              WHERE v.item_id = i.id AND a.type = 'text' AND a.id LIKE '%.author' LIMIT 1) AS author
+              WHERE v.item_id = i.id AND a.type = 'text' AND (a.id LIKE '%.author' OR a.id LIKE '%.artist') LIMIT 1) AS author,
+            (SELECT a.id FROM item_values v JOIN attributes a ON a.id = v.attribute_id
+              WHERE v.item_id = i.id AND a.type = 'text' AND (a.id LIKE '%.author' OR a.id LIKE '%.artist') LIMIT 1) AS author_field
        FROM items i WHERE i.category_id = ? ORDER BY i.created_at DESC LIMIT 2000`,
   )
     .bind(categoryId)
@@ -134,7 +141,7 @@ export async function findSimilar(env, categoryId, { name, url = null, point = n
     const similarity = nameSimilarity(name, item.name);
     if (similarity >= NAME_MATCH && (!author || !item.author || sameAuthors(author, item.author))) {
       reasons.push(similarity === 1 ? "same name" : "similar name");
-      if (author && item.author) reasons.push("same author");
+      if (author && item.author) reasons.push(item.author_field.endsWith(".artist") ? "same artist" : "same author");
       score = Math.max(score, similarity);
     }
     const place = item.location ? JSON.parse(item.location) : null;

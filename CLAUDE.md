@@ -63,7 +63,8 @@ Learned while building Phases 0–3. Keep this list short and current.
   `www.exlibris.ch`, `www.orellfuessli.ch`, `www.amazon.de`,
   `covers.openlibrary.org`, `en.wikipedia.org`, `upload.wikimedia.org`,
   `m.media-amazon.com`, `amzn.eu`, `letterboxd.com`, `www.wikidata.org`,
-  `query.wikidata.org`; Open Library covers redirect to `archive.org`,
+  `query.wikidata.org`, `music.apple.com`, `open.spotify.com`,
+  `bandcamp.com`; Open Library covers redirect to `archive.org`,
   not allowed; Wikidata's API rate-limits and its query service is slow). To run the
   scanner against real sites from Node:
   `NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt node …`

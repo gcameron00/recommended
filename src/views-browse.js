@@ -5,6 +5,7 @@ import { SORTS } from "./browse.js";
 import { icon, categoryIcon } from "./icons.js";
 import { when } from "./lib/dates.js";
 import { avatar, card, faces, hue, itemRow, picture, shelf } from "./views-cards.js";
+import { withArticle } from "./lib/words.js";
 
 // A list of items: picture, name, category (optional), town, faces and ★
 // count.
@@ -219,7 +220,7 @@ export function categoryPage({ category, categories = [], items, member, filters
   return `<header class="browse-head">
 ${switcher}
 <div class="browse-title"><h1>${e(category.name)}</h1>
-${member ? `<a class="button accent" href="/items/new/${e(category.id)}">${icon("plus", "icon tiny")}Add a ${e(category.name.toLowerCase())}</a>` : ""}</div>
+${member ? `<a class="button accent" href="/items/new/${e(category.id)}">${icon("plus", "icon tiny")}Add ${e(withArticle(category.name.toLowerCase()))}</a>` : ""}</div>
 ${category.description ? `<p class="muted">${e(category.description)}</p>` : ""}
 </header>
 <div class="filter-bar">
