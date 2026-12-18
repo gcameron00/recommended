@@ -6,6 +6,9 @@
 //
 // Each entry may have:
 //   types, og    schema.org types and Open Graph types that point to it.
+//   not          (found) => true when the page is of this kind but not
+//                this category (an EP is a release, not an album), and
+//   notWhy       (found) => the reason, shown on the form.
 //   aiKeys       the facts that matter most: a page missing any of them
 //                gets the AI step (src/ai-fill.js).
 //   ai           { fields, prompt }: what the AI step is asked for this
@@ -259,6 +262,45 @@ export const RULES = {
     // Genres are Screen genres, shared with TV Series (their other names
     // are with TV Series above).
     lookup: letterboxdLookup,
+  },
+
+  album: {
+    types: ["MusicAlbum"],
+    og: ["music.album"],
+    // EPs and singles aren't albums (live albums are).
+    not: (found) => !!found.release,
+    notWhy: (found) => `It's ${found.release === "EP" ? "an EP" : "a single"}, not an album, so Album isn't suggested: only albums can be recommended.`,
+    aiKeys: ["artist", "year", "genres"],
+    ai: {
+      fields: { artist: { type: "string" } },
+      prompt: `- artist: for a music album, the band or artist; several separated by commas.
+- year: for a music album, the year it was first released. If the page is for a remaster, reissue or deluxe edition and mentions the original release year, give that.`,
+    },
+    choices: {
+      "album.genres": {
+        // Apple Music lists many sub-genres ("Arena Rock", "Soft Rock") and
+        // "Music" itself: only those that match a genre are used.
+        suggest: false,
+        aliases: {
+          "hard rock": "rock", "soft rock": "rock", "arena rock": "rock", "prog rock": "rock", "prog rock art rock": "rock",
+          "art rock": "rock", "classic rock": "rock", "rock roll": "rock", "psychedelic": "rock", "rock and roll": "rock",
+          "rock n roll": "rock", "roots rock": "rock", "progressive rock": "rock", "alternative rock": "indie",
+          alternative: "indie", "indie rock": "indie", "indie pop": "indie", "alternativ": "indie",
+          "pop rock": "pop", "adult contemporary": "pop", "synth pop": "pop", "dance pop": "pop", "k pop": "pop",
+          dance: "electronic", "elektronische musik": "electronic", elektronisch: "electronic", house: "electronic",
+          techno: "electronic", ambient: "electronic", electronica: "electronic",
+          rap: "hip-hop", "hip hop rap": "hip-hop", "hip hop": "hip-hop",
+          soul: "soul and r&b", "r b": "soul and r&b", rnb: "soul and r&b", "r b soul": "soul and r&b", funk: "soul and r&b",
+          motown: "soul and r&b", "neo soul": "soul and r&b",
+          klassik: "classical", "classical music": "classical", opera: "classical", oper: "classical",
+          "singer songwriter": "folk", "folk rock": "folk", americana: "country", "alternative country": "country",
+          "heavy metal": "metal", "hard rock metal": "metal", "punk rock": "punk", "post punk": "punk",
+          "reggae dancehall": "reggae", ska: "reggae", "world music": "world", weltmusik: "world", latin: "world",
+          afrobeat: "world", "soundtracks": "soundtrack", filmmusik: "soundtrack", "original score": "soundtrack",
+          "vocal jazz": "jazz", "smooth jazz": "jazz", bebop: "jazz", "contemporary jazz": "jazz",
+        },
+      },
+    },
   },
 
   book: {

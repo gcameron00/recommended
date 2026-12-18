@@ -17,7 +17,7 @@ export const SITE_CARD = "/assets/og-card.png";
 export async function cardFor({ item, category, count, image }) {
   const values = item.values ?? {};
   const find = (suffix) => Object.entries(values).find(([k]) => k.endsWith(suffix))?.[1] ?? null;
-  const kicker = [category?.name, find(".town") ?? find(".author") ?? find(".year")].filter(Boolean).join(" · ");
+  const kicker = [category?.name, find(".town") ?? find(".author") ?? find(".artist") ?? find(".year")].filter(Boolean).join(" · ");
   // Photos resvg can draw: JPEG and PNG (not WebP), and only approved ones.
   const photo = image && image.status === "approved" && image.r2_key && /^image\/(jpeg|png)$/.test(image.content_type) ? image : null;
   const card = {
