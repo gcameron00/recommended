@@ -18,10 +18,12 @@
 //                an id in a link (IMDb, Amazon), which is looked up before
 //                the page is read, unless readFirst says the page may help;
 //                fill(env, found, { id, html }) fills the blanks and returns
-//                { used, log }.
+//                { used, log }. unknownType: what a link the source
+//                doesn't know most likely is (a schema.org type).
 
 import * as tvmaze from "./tvmaze.js";
 import * as openlibrary from "./openlibrary.js";
+import * as wikipedia from "./wikipedia.js";
 
 const fold = (s) =>
   String(s ?? "")
@@ -64,7 +66,9 @@ const tvLookup = {
   sourceUrl: "https://www.tvmaze.com/",
   idFrom: tvmaze.imdbIdFrom,
   tidyUrl: (id) => `https://www.imdb.com/title/${id}/`,
-  problem: "IMDb doesn't let other sites read its pages, and TVmaze, which knows TV series, doesn't know this one. If it's a film, fill in the details yourself.",
+  problem: "IMDb doesn't let other sites read its pages, and TVmaze (which knows only TV series) doesn't know this one, so it's probably a film.",
+  // What a link it doesn't know most likely is.
+  unknownType: "Movie",
   // A series page (or one the member or AI says is a series) with gaps.
   wants: (found, { categoryId, id }) =>
     (categoryId === "tv-series" || found.aiCategory === "tv-series" || found.types.includes("TVSeries") || found.ogType === "video.tv_show" || !!id) &&
@@ -151,23 +155,30 @@ export function fromSlug(slug) {
   return { name, year };
 }
 
-// Letterboxd sometimes refuses automatic requests (a Cloudflare challenge).
-// Its address still gives the name: no outside source is asked.
+// Letterboxd refuses Cloudflare's servers (a challenge page). Its address
+// still gives the name (and often the year), and Wikipedia's summary of the
+// film gives the poster, director and year.
+const FILM_FIELDS = ["year", "director", "image", "imageFallback"];
+
 const letterboxdLookup = {
-  source: "Letterboxd",
-  sourceUrl: null,
+  source: "Wikipedia",
+  sourceUrl: "https://en.wikipedia.org/",
   idFrom: letterboxdSlug,
   tidyUrl: null,
   readFirst: true,
-  problem: "Letterboxd didn't let the site read its page, so only the name (from the link) is filled in.",
+  problem: "Letterboxd didn't let the site read its page, and Wikipedia doesn't know this film, so only the name (from the link) is filled in.",
   wants: (found, { id }) => !!id && !found.name,
   async fill(env, found, { id }) {
     const { name, year } = fromSlug(id);
     found.name = name;
     if (!found.year) found.year = year;
     if (!found.types.includes("Movie")) found.types.push("Movie");
-    // Not credited as a source: the details came from the link itself.
-    return { used: false, log: "from link" };
+    const film = await wikipedia.film(env, name, year).catch(() => null);
+    if (!film) return { used: false, log: "from link; not on Wikipedia" };
+    // Wikipedia's title has the right capitals and punctuation ("Amélie").
+    if (film.name) found.name = film.name;
+    for (const key of FILM_FIELDS) if (blank(found[key]) && !blank(film[key])) found[key] = film[key];
+    return { used: true, log: "from link; found on Wikipedia" };
   },
 };
 

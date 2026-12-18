@@ -553,6 +553,11 @@ export async function scan(env, url, { categoryId = null, categories = [] } = {}
     }
   };
   await lookupStep();
+  // A link the outside source didn't know, on a page that says nothing:
+  // the likely kind (an IMDb title TVmaze doesn't know is a film).
+  for (const [lookup] of ids) {
+    if (lookup !== via && lookup.unknownType && tried.has(lookup) && !found.types.length && !found.nameFromData) found.types.push(lookup.unknownType);
+  }
 
   // AI: only for a page that could be read, has some text, and leaves the
   // category or a key field unknown.

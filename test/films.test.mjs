@@ -10,6 +10,7 @@ import { makeEnv, call, login, fakeAI } from "./helpers.mjs";
 import { parseHtml, facts, cleanTitle } from "../src/scan.js";
 import { letterboxdSlug, fromSlug } from "../src/scan-rules.js";
 import { needsAi } from "../src/ai-fill.js";
+import { filmFacts, pickFilm } from "../src/wikipedia.js";
 
 const JPEG = Uint8Array.from([
   0xff, 0xd8, 0xff, 0xe0, 0x00, 0x09, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, 0x01,
@@ -59,6 +60,24 @@ ${JSON.stringify({ "@type": "Movie", name: "The Remains of the Day", director: [
   "https://posters.example.net/remains.jpg": { type: "image/jpeg", bytes: JPEG },
   // Letterboxd sometimes answers with a Cloudflare challenge.
   "https://letterboxd.com/film/dune-2021/": { status: 403, body: "Just a moment..." },
+  // Wikipedia knows Dune (2021) and its poster.
+  "https://en.wikipedia.org/w/rest.php/v1/search/page?q=Dune%202021%20film&limit=8": {
+    type: "application/json",
+    body: JSON.stringify({ pages: [
+      { key: "Dune_(1984_film)", title: "Dune (1984 film)", description: "1984 film by David Lynch" },
+      { key: "Dune_(2021_film)", title: "Dune (2021 film)", description: "Film by Denis Villeneuve" },
+    ] }),
+  },
+  "https://en.wikipedia.org/api/rest_v1/page/summary/Dune_(2021_film)": {
+    type: "application/json",
+    body: JSON.stringify({
+      type: "standard", title: "Dune (2021 film)", description: "Film by Denis Villeneuve",
+      thumbnail: { source: "https://upload.example.net/thumb/dune.jpg", width: 220, height: 326 },
+      originalimage: { source: "https://upload.example.net/dune.jpg", width: 400, height: 593 },
+    }),
+  },
+  "https://upload.example.net/dune.jpg": { type: "image/jpeg", bytes: JPEG },
+  "https://letterboxd.com/film/no-such-film-2020/": { status: 403, body: "Just a moment..." },
   // IMDb refuses; TVmaze doesn't know a film.
   "https://api.tvmaze.com/lookup/shows?imdb=tt0816692": { status: 404, body: "" },
   "https://en.wikipedia.example.org/wiki/Interstellar_(film)": {
@@ -185,12 +204,43 @@ test("a Letterboxd page that refuses: the name and year come from its address", 
 
   const env = filmEnv();
   const cookie = await login(env, "member1@example.com");
-  const page = await (await scan(env, cookie, { url: "https://letterboxd.com/film/dune-2021/" })).text();
+  // Wikipedia knows it: the 2021 film, not David Lynch's.
+  let page = await (await scan(env, cookie, { url: "https://letterboxd.com/film/dune-2021/" })).text();
   assert.match(page, /<h1>Add a film<\/h1>/);
   assert.equal(value(page, "name"), "Dune");
   assert.equal(value(page, "a:screen.year"), "2021");
-  assert.match(page, /Letterboxd didn&#39;t let the site read its page, so only the name \(from the link\) is filled in\./);
-  assert.doesNotMatch(page, /with details from/);
+  assert.equal(value(page, "a:film.director"), "Denis Villeneuve");
+  assert.ok(value(page, "uploaded_image"), "the poster from Wikipedia");
+  assert.match(page, /with details from <a href="https:\/\/en\.wikipedia\.org\/"/);
+  assert.doesNotMatch(page, /didn&#39;t let the site read/);
+
+  // Wikipedia doesn't know it: the name and year from the link.
+  page = await (await scan(env, cookie, { url: "https://letterboxd.com/film/no-such-film-2020/" })).text();
+  assert.equal(value(page, "name"), "No Such Film");
+  assert.equal(value(page, "a:screen.year"), "2020");
+  assert.match(page, /Letterboxd didn&#39;t let the site read its page, and Wikipedia doesn&#39;t know this film, so only the name \(from the link\) is filled in\./);
+});
+
+test("Wikipedia: a film's search result and summary", () => {
+  const pages = [
+    { key: "Dune_(novel)", title: "Dune (novel)", description: "1965 novel by Frank Herbert" },
+    { key: "Dune_(1984_film)", title: "Dune (1984 film)", description: "1984 film by David Lynch" },
+    { key: "Dune_(2021_film)", title: "Dune (2021 film)", description: "Film by Denis Villeneuve" },
+  ];
+  assert.equal(pickFilm(pages, "Dune", "2021"), "Dune_(2021_film)", "the year rules out the 1984 film");
+  assert.equal(pickFilm(pages, "Dune", ""), "Dune_(1984_film)");
+  assert.equal(pickFilm([{ key: "Amélie", title: "Amélie", description: "2001 film by Jean-Pierre Jeunet" }], "Amelie"), "Amélie");
+  assert.equal(pickFilm([{ key: "Dune_(franchise)", title: "Dune (franchise)", description: "Film series" }], "Dune"), null);
+
+  assert.deepEqual(
+    filmFacts({ type: "standard", title: "The Remains of the Day (film)", description: "1993 drama film directed by James Ivory", originalimage: { source: "https://u/p.jpg", width: 260, height: 400 }, thumbnail: { source: "https://u/t.jpg" } }),
+    { name: "The Remains of the Day", year: "1993", director: "James Ivory", image: "https://u/p.jpg", imageFallback: "https://u/t.jpg", url: null },
+  );
+  const two = filmFacts({ type: "standard", title: "Everything Everywhere All at Once", description: "2022 film by Daniel Kwan and Daniel Scheinert" });
+  assert.equal(two.director, "Daniel Kwan, Daniel Scheinert");
+  // A huge original photo: the thumbnail instead.
+  assert.equal(filmFacts({ type: "standard", title: "X", description: "2020 film", originalimage: { source: "https://u/big.jpg", width: 4000, height: 6000 }, thumbnail: { source: "https://u/t.jpg" } }).image, "https://u/t.jpg");
+  assert.equal(filmFacts({ type: "disambiguation", title: "Dune", description: "Topics referred to by the same term" }), null);
 });
 
 test("a film's Wikipedia page: AI suggests Film and reads the year, director and genres", async () => {
@@ -214,11 +264,11 @@ test("a film page needs AI only when the year, genres or director are missing", 
   assert.equal(needsAi({ ...found, director: "" }, film), true);
 });
 
-test("an IMDb link to a film says TVmaze knows only series, and asks the member", async () => {
+test("an IMDb link TVmaze doesn't know opens the Film form, and says why it's blank", async () => {
   const env = filmEnv();
   const cookie = await login(env, "member1@example.com");
-  const page = await (await scan(env, cookie, { url: "https://www.imdb.com/title/tt0816692/", category: "film" })).text();
-  assert.match(page, /<h1>Add a film<\/h1>/);
-  assert.match(page, /TVmaze, which knows TV series, doesn&#39;t know this one\. If it&#39;s a film, fill in the details yourself\./);
+  const page = await (await scan(env, cookie, { url: "https://www.imdb.com/title/tt0816692/" })).text();
+  assert.match(page, /<h1>Add a film<\/h1>/, "no category given: Film is the likely one");
+  assert.match(page, /TVmaze \(which knows only TV series\) doesn&#39;t know this one, so it&#39;s probably a film\./);
   assert.equal(value(page, "url"), "https://www.imdb.com/title/tt0816692/");
 });

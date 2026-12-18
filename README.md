@@ -115,6 +115,7 @@ src/ai-fill.js     URL scanning's AI step (reads a page's text to fill gaps)
 src/scan-rules.js  what scanning knows about each category (types, AI fields, aliases, lookups)
 src/tvmaze.js      TV series details from TVmaze (for IMDb links and gaps)
 src/openlibrary.js book details from Open Library (for Amazon links)
+src/wikipedia.js   film details from Wikipedia (for Letterboxd links)
 src/lib/fetch.js   fetching members' links safely
 src/routes/        route modules (catalog.js: browsing, items, catalogue admin)
 src/views.js       server-rendered pages (layout, login, profile, admin)
