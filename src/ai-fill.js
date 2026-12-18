@@ -30,6 +30,7 @@ function keyFields(category) {
   if (category.attributes.some((a) => a.type === "location")) return RULES.restaurant.aiKeys;
   if (category.attributes.some((a) => a.id.endsWith(".author"))) return RULES.book.aiKeys;
   if (category.attributes.some((a) => a.id.endsWith(".artist"))) return RULES.album.aiKeys;
+  if (category.attributes.some((a) => a.id.endsWith(".producer"))) return RULES.wine.aiKeys;
   if (category.attributes.some((a) => a.id.endsWith(".director"))) return RULES.film.aiKeys;
   if (category.attributes.some((a) => a.id.endsWith(".year"))) return RULES["tv-series"].aiKeys;
   return [];
@@ -115,6 +116,9 @@ function checked(answer, categories) {
     author: s(a.author, 200),
     director: s(a.director, 200),
     artist: s(a.artist, 200),
+    producer: s(a.producer, 200),
+    wineType: a.wine_type && a.wine_type !== "unknown" ? s(a.wine_type, 40) : "",
+    country: s(a.country, 60),
     series: s(a.series, 120),
   };
 }
@@ -146,7 +150,7 @@ export function apply(found, answer) {
     found.name = answer.name;
     found.aiKeys.add("name");
   }
-  for (const key of ["address", "phone", "website", "hours", "cuisines", "dietary", "reservations", "year", "seasons", "status", "genres", "author", "series", "director", "artist"]) {
+  for (const key of ["address", "phone", "website", "hours", "cuisines", "dietary", "reservations", "year", "seasons", "status", "genres", "author", "series", "director", "artist", "producer", "wineType", "country"]) {
     if (blank(found[key]) && !blank(answer[key])) {
       found[key] = answer[key];
       found.aiKeys.add(key);

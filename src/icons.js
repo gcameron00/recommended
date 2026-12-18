@@ -27,6 +27,7 @@ const PATHS = {
   book: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21a2 2 0 0 1 2-2h13v2H6"/>',
   disc: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/>',
   film: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/>',
+  wine: '<path d="M7 3h10l-.4 5.5a4.6 4.6 0 0 1-9.2 0z"/><path d="M7.3 7h9.4M12 13v8M8 21h8"/>',
   tag: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8" r="1.5"/>',
 };
 
@@ -49,5 +50,6 @@ export function categoryIcon(category) {
   if (/tv|series|screen|show/.test(id)) return "screen";
   if (/book|read/.test(id)) return "book";
   if (/album|music|record|song|podcast/.test(id)) return "disc";
+  if (/wine|wein/.test(id)) return "wine";
   return "tag";
 }

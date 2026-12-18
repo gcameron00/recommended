@@ -24,14 +24,15 @@ INSERT INTO members (id, email, display_name, bio, role, invited_by, created_at)
   WHERE members.deleted_at IS NOT NULL;
 
 -- Sample items (fictional), using the launch categories from migrations
--- 0003/0004, Book from 0014, Film from 0015 and Album from 0016.
+-- 0003/0004, Book from 0014, Film from 0015, Album from 0016 and Wine from 0017.
 INSERT OR IGNORE INTO items (id, category_id, name, url, created_by, created_at, updated_at) VALUES
   ('seed-item-trattoria', 'restaurant', 'Trattoria Esempio (sample)', NULL, 'seed-member-1', '2026-11-10T12:00:00.000Z', '2026-11-10T12:00:00.000Z'),
   ('seed-item-stuebli',   'restaurant', 'Bergstübli Muster (sample)', NULL, 'seed-admin',    '2026-11-12T12:00:00.000Z', '2026-11-12T12:00:00.000Z'),
   ('seed-item-detective', 'tv-series',  'The Sample Detective (sample)', NULL, 'seed-member-2', '2026-11-15T12:00:00.000Z', '2026-11-15T12:00:00.000Z'),
   ('seed-item-novel',     'book',       'A Sample Novel (sample)',     NULL, 'seed-reviewer', '2026-11-18T12:00:00.000Z', '2026-11-18T12:00:00.000Z'),
   ('seed-item-film',      'film',       'A Sample Film (sample)',      NULL, 'seed-reviewer', '2026-11-22T12:00:00.000Z', '2026-11-22T12:00:00.000Z'),
-  ('seed-item-album',     'album',      'A Sample Album (sample)',     NULL, 'seed-reviewer', '2026-11-24T12:00:00.000Z', '2026-11-24T12:00:00.000Z');
+  ('seed-item-album',     'album',      'A Sample Album (sample)',     NULL, 'seed-reviewer', '2026-11-24T12:00:00.000Z', '2026-11-24T12:00:00.000Z'),
+  ('seed-item-wine',      'wine',       'A Sample Wine (sample)',      NULL, 'seed-reviewer', '2026-11-26T12:00:00.000Z', '2026-11-26T12:00:00.000Z');
 
 INSERT OR IGNORE INTO item_values (item_id, attribute_id, value) VALUES
   ('seed-item-trattoria', 'place.location', '{"address":"Musterstrasse 1, 4051 Basel"}'),
@@ -55,7 +56,10 @@ INSERT OR IGNORE INTO item_values (item_id, attribute_id, value) VALUES
   ('seed-item-film',      'film.director', 'Example Director'),
   ('seed-item-album',     'album.artist', 'The Example Band'),
   ('seed-item-album',     'album.year', '1977'),
-  ('seed-item-album',     'album.genres', '["album-genres-rock","album-genres-pop"]');
+  ('seed-item-album',     'album.genres', '["album-genres-rock","album-genres-pop"]'),
+  ('seed-item-wine',      'wine.producer', 'Example Estate'),
+  ('seed-item-wine',      'wine.type', 'wine-type-white'),
+  ('seed-item-wine',      'wine.country', 'wine-country-switzerland');
 
 -- Sample recommendations (migration 0006). Every item is recommended by the
 -- member who added it; some by others too, with notes.
@@ -68,7 +72,8 @@ INSERT INTO recommendations (item_id, member_id, note, created_at, updated_at) V
   ('seed-item-detective', 'seed-member-1',  NULL,                                            '2026-11-30T20:00:00.000Z', '2026-11-30T20:00:00.000Z'),
   ('seed-item-novel',     'seed-reviewer',  'Quiet, sad and very funny in places.',          '2026-11-18T12:00:00.000Z', '2026-11-18T12:00:00.000Z'),
   ('seed-item-film',      'seed-reviewer',  'Watch it on the big screen if you can.',        '2026-11-22T12:00:00.000Z', '2026-11-22T12:00:00.000Z'),
-  ('seed-item-album',     'seed-reviewer',  'Play it start to finish.',                      '2026-11-24T12:00:00.000Z', '2026-11-24T12:00:00.000Z')
+  ('seed-item-album',     'seed-reviewer',  'Play it start to finish.',                      '2026-11-24T12:00:00.000Z', '2026-11-24T12:00:00.000Z'),
+  ('seed-item-wine',      'seed-reviewer',  'A lovely Petite Arvine, the 2022 especially.',  '2026-11-26T12:00:00.000Z', '2026-11-26T12:00:00.000Z')
 -- Migration 0006 may already have added the creators' recommendations
 -- without a note: fill the note in, keep anything a reviewer changed.
 ON CONFLICT (item_id, member_id) DO UPDATE SET note = COALESCE(recommendations.note, excluded.note);
