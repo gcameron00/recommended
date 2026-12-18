@@ -6,6 +6,9 @@
 //
 // Each entry may have:
 //   types, og    schema.org types and Open Graph types that point to it.
+//   is           (found) => true for a page of this kind that no schema.org
+//                or Open Graph type says so (a shop's Product that is wine).
+//   tidyName     (found) => the name for this category's form.
 //   not          (found) => true when the page is of this kind but not
 //                this category (an EP is a release, not an album), and
 //   notWhy       (found) => the reason, shown on the form.
@@ -27,6 +30,7 @@
 import * as tvmaze from "./tvmaze.js";
 import * as openlibrary from "./openlibrary.js";
 import * as wikipedia from "./wikipedia.js";
+import { wineName } from "./wine-name.js";
 
 const fold = (s) =>
   String(s ?? "")
@@ -189,7 +193,7 @@ const letterboxdLookup = {
 
 export const RULES = {
   restaurant: {
-    types: ["Restaurant", "FoodEstablishment", "CafeOrCoffeeShop", "BarOrPub", "Bakery", "FastFoodRestaurant", "IceCreamShop", "Winery", "Brewery", "Distillery"],
+    types: ["Restaurant", "FoodEstablishment", "CafeOrCoffeeShop", "BarOrPub", "Bakery", "FastFoodRestaurant", "IceCreamShop", "Brewery", "Distillery"],
     og: ["restaurant.restaurant", "restaurant"],
     aiKeys: ["address", "cuisines", "hours"],
     ai: {
@@ -298,6 +302,66 @@ export const RULES = {
           "reggae dancehall": "reggae", ska: "reggae", "world music": "world", weltmusik: "world", latin: "world",
           afrobeat: "world", "soundtracks": "soundtrack", filmmusik: "soundtrack", "original score": "soundtrack",
           "vocal jazz": "jazz", "smooth jazz": "jazz", bebop: "jazz", "contemporary jazz": "jazz",
+        },
+      },
+    },
+  },
+
+  wine: {
+    // Shops mark wines as a schema.org Product, which doesn't say it's
+    // wine: a wine type on the page (a property or the shop's category)
+    // does. Otherwise the AI step suggests Wine from the page's text.
+    types: [],
+    og: [],
+    is: (found) => !!found.wineType,
+    tidyName: (found) => wineName(found.name, found.producer),
+    aiKeys: ["producer", "wineType", "country"],
+    ai: {
+      fields: {
+        producer: { type: "string" },
+        wine_type: { type: "string", enum: ["red", "white", "rosé", "sparkling", "sweet", "fortified", "orange", "unknown"] },
+        country: { type: "string" },
+      },
+      prompt: `- producer: for a wine, the winery or producer (not the shop, importer or region).
+- wine_type: for a wine: red, white, rosé, sparkling (champagne, prosecco, cava…), sweet (dessert wine), fortified (port, sherry, madeira) or orange; "unknown" otherwise.
+- country: for a wine, the country it comes from, in English.`,
+    },
+    choices: {
+      // German, French and Italian names: shops serve Swiss visitors in all
+      // three. Unmatched values aren't suggested.
+      "wine.type": {
+        suggest: false,
+        aliases: {
+          rotwein: "red", rotweine: "red", rouge: "red", "vin rouge": "red", "vins rouges": "red", rosso: "red", "vino rosso": "red",
+          tinto: "red", "vino tinto": "red", "red wine": "red", "red wines": "red", reds: "red",
+          weisswein: "white", weissweine: "white", blanc: "white", "vin blanc": "white", "vins blancs": "white", bianco: "white",
+          "vino bianco": "white", blanco: "white", "white wine": "white", "white wines": "white", whites: "white",
+          rose: "rose", rosewein: "rose", roseweine: "rose", "vin rose": "rose", "vins roses": "rose", rosato: "rose", rosado: "rose",
+          "rose wine": "rose",
+          schaumwein: "sparkling", schaumweine: "sparkling", champagner: "sparkling", champagne: "sparkling",
+          "champagner schaumweine": "sparkling", "champagner schaumwein": "sparkling", "champagne vins mousseux": "sparkling",
+          mousseux: "sparkling", "vin mousseux": "sparkling", "vins mousseux": "sparkling", prosecco: "sparkling", cava: "sparkling",
+          cremant: "sparkling", spumante: "sparkling", franciacorta: "sparkling", sekt: "sparkling", "sparkling wine": "sparkling",
+          "wein champagner": "sparkling",
+          susswein: "sweet", suessweine: "sweet", sussweine: "sweet", dessertwein: "sweet", dessertweine: "sweet", liquoreux: "sweet",
+          "vin doux": "sweet", "vins doux": "sweet", "vin liquoreux": "sweet", "dessert wine": "sweet", "vino dolce": "sweet",
+          likorwein: "fortified", likorweine: "fortified", "sherry port likorweine": "fortified", port: "fortified",
+          portwein: "fortified", sherry: "fortified", madeira: "fortified", porto: "fortified", "vin mute": "fortified",
+          "fortified wine": "fortified",
+          orangewein: "orange", "orange wine": "orange", "vin orange": "orange", "vino orange": "orange",
+        },
+      },
+      "wine.country": {
+        suggest: false,
+        aliases: {
+          schweiz: "switzerland", suisse: "switzerland", svizzera: "switzerland", frankreich: "france", italien: "italy",
+          italie: "italy", italia: "italy", spanien: "spain", espagne: "spain", espana: "spain", spagna: "spain",
+          portogallo: "portugal", deutschland: "germany", allemagne: "germany", germania: "germany", osterreich: "austria",
+          autriche: "austria", austria: "austria", sudafrika: "south africa", "afrique du sud": "south africa",
+          sudafrica: "south africa", australien: "australia", australie: "australia", neuseeland: "new zealand",
+          "nouvelle zelande": "new zealand", "nuova zelanda": "new zealand", "united states": "usa", "vereinigte staaten": "usa",
+          "etats unis": "usa", "stati uniti": "usa", us: "usa", kalifornien: "usa", california: "usa", californie: "usa",
+          argentinien: "argentina", argentine: "argentina", chili: "chile", cile: "chile",
         },
       },
     },

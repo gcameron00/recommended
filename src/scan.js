@@ -146,13 +146,19 @@ const text = (v) => (typeof v === "string" || typeof v === "number" ? clean(v) :
 
 // schema.org types that point to a category are in src/scan-rules.js;
 // these describe a page's subject without saying which category.
-const PLACE_TYPES = new Set(["LocalBusiness", "Place", "Organization", ...RULES.restaurant.types]);
+// A Winery may be a wine's producer or a place to visit: the page's wording
+// (through the AI step) and the member decide, not the type.
+const PLACE_TYPES = new Set(["LocalBusiness", "Place", "Organization", "Winery", ...RULES.restaurant.types]);
+// What a shop sells: preferred to the shop's own Organization entry.
+const PRODUCT_TYPES = new Set(["Product", "ProductGroup", "IndividualProduct", "ProductModel"]);
 const WORK_TYPES = new Set(["Movie", "CreativeWork", "TVEpisode", "VideoObject", "CreativeWorkSeries"]);
 
 // The JSON-LD object that best describes the page's subject.
 function mainNode(nodes) {
   return (
     nodes.find((n) => typesOf(n).some((t) => KNOWN_TYPES.has(t))) ??
+    nodes.find((n) => typesOf(n).includes("Product")) ??
+    nodes.find((n) => typesOf(n).some((t) => PRODUCT_TYPES.has(t))) ??
     nodes.find((n) => typesOf(n).some((t) => PLACE_TYPES.has(t) || WORK_TYPES.has(t))) ??
     null
   );
@@ -321,6 +327,58 @@ function artistOf(node, meta, title) {
   return named ? named.slice(0, 200) : "";
 }
 
+// ---- Wine ----------------------------------------------------------------------
+
+// Words that say a product is wine, in a shop's category or a property
+// (German, French, Italian and English shops).
+const WINE_WORDS = /wein|wine|\bvins?\b|vino|champag|prosecco|cava\b|cr[ée]mant|sekt|spumante|ros[ée]|\bport\b|portwein|sherry|madeira|mousseux|liquoreux/i;
+
+// A shop product's properties (schema.org additionalProperty), by name.
+function property(node, pattern) {
+  const p = list(node.additionalProperty).find((x) => x && typeof x === "object" && pattern.test(text(x.name)));
+  return p ? text(p.value) : "";
+}
+
+// Filters in a shop's breadcrumb links (Flaschenpost:
+// /wein?winetype=Rotwein, /wein?country=Italien): { winetype, country }.
+function breadcrumbFilters(nodes) {
+  const out = {};
+  for (const crumbs of nodes.filter((n) => typesOf(n).includes("BreadcrumbList"))) {
+    for (const el of list(crumbs.itemListElement)) {
+      const href = typeof el?.item === "string" ? el.item : (el?.item?.["@id"] ?? el?.item?.url ?? "");
+      let url;
+      try {
+        url = new URL(href);
+      } catch {
+        continue;
+      }
+      for (const [k, v] of url.searchParams) {
+        const key = k.toLowerCase().replace(/[^a-z]/g, "");
+        if (["winetype", "weintyp", "typedevin"].includes(key)) out.winetype ??= clean(v, 60);
+        if (["country", "land", "pays", "paese"].includes(key)) out.country ??= clean(v, 60);
+      }
+    }
+  }
+  return out;
+}
+
+// What a shop's page says about a wine: { producer, wineType, country }.
+// The producer is the product's brand, unless the brand is the shop itself
+// (Denner lists its own wines as "Denner").
+function wineFacts(node, meta, siteName, host, jsonLd) {
+  const crumbs = breadcrumbFilters(jsonLd);
+  const kind =
+    property(node, /^(wine ?type|weintyp|weinart|type de vin|type of wine|tipo di vino)$/i) ||
+    crumbs.winetype ||
+    [meta["product:category"], text(node.category)].find((c) => c && WINE_WORDS.test(c)) ||
+    "";
+  const country = property(node, /^(country|land|pays|paese|herkunftsland|country of origin)$/i) || text(node.countryOfOrigin) || crumbs.country || "";
+  const brand = text(node.brand) || clean(meta["product:brand"] ?? "");
+  const shop = [siteName, host.replace(/^www\./, "").split(".")[0]].map((s) => s.toLowerCase().replace(/[^a-z]/g, "")).filter((s) => s.length > 2);
+  const own = (b) => shop.some((s) => b.toLowerCase().replace(/[^a-z]/g, "").startsWith(s) || s.startsWith(b.toLowerCase().replace(/[^a-z]/g, "")));
+  return { producer: brand && !own(brand) ? brand.slice(0, 200) : "", wineType: kind.slice(0, 60), country: country.slice(0, 60) };
+}
+
 // The series a book belongs to: schema.org isPartOf, when it is a series.
 function seriesOf(node) {
   const part = list(node.isPartOf).find((p) => p && typeof p === "object" && typesOf(p).some((t) => /Series$/.test(t)));
@@ -384,6 +442,9 @@ export function facts(page, { url, chain = [] } = {}) {
     author: people(node.author ?? node.creator) || (types.includes("Book") || /book/.test(meta["og:type"] ?? "") ? people(meta["book:author"]) : ""),
     series: seriesOf(node),
     artist: "",
+    producer: "",
+    wineType: "",
+    country: "",
     // "EP" or "single" for a release that isn't an album.
     release: "",
     seasons: Number.isInteger(Number(node.numberOfSeasons)) && Number(node.numberOfSeasons) > 0 ? String(Number(node.numberOfSeasons)) : "",
@@ -401,6 +462,7 @@ export function facts(page, { url, chain = [] } = {}) {
     aiKeys: new Set(),
     aiCategory: null,
   };
+  if (types.some((t) => PRODUCT_TYPES.has(t)) || f.ogType === "product") Object.assign(f, wineFacts(node, meta, siteName, host, jsonLd));
   if (types.includes("MusicAlbum") || f.ogType === "music.album") {
     f.artist = artistOf(node, meta, title);
     f.release = releaseKind(node, meta, title, f.name);
@@ -418,11 +480,13 @@ export function guessCategory(found, categories) {
   for (const c of categories) {
     const hint = RULES[c.id];
     if (hint?.not?.(found)) continue;
-    if (hint && (found.types.some((t) => hint.types.includes(t)) || hint.og.includes(found.ogType))) return c;
+    if (hint && (found.types.some((t) => hint.types.includes(t)) || hint.og.includes(found.ogType) || hint.is?.(found))) return c;
   }
   const byAi = found.aiCategory && categories.find((c) => c.id === found.aiCategory && !RULES[c.id]?.not?.(found));
   if (byAi) return byAi;
-  if (found.googleMaps || found.address || found.point) {
+  // A winery's page with an address may still be about its wine: the
+  // member chooses, unless AI read it as a place to visit.
+  if ((found.googleMaps || found.address || found.point) && !found.types.includes("Winery")) {
     const places = categories.filter((c) => c.attributes.some((a) => a.type === "location"));
     if (places.length === 1) return places[0];
   }
@@ -484,8 +548,10 @@ export function toForm(category, found) {
   const SOURCE = {
     cuisine: "cuisines", dietary: "dietary", genres: "genres", status: "status", website: "website", phone: "phone",
     opening_hours: "hours", booking: "reservations", year: "year", seasons: "seasons", author: "author", series: "series", director: "director", artist: "artist",
+    producer: "producer", type: "wineType", country: "country",
   };
-  data.set("name", found.name ?? "");
+  // A category may tidy the name (a wine's vintage and bottle size).
+  data.set("name", RULES[category.id]?.tidyName?.(found) ?? found.name ?? "");
   data.set("url", found.url ?? "");
   if (found.name) filled.push("Name");
   if (found.name && aiKeys.has("name")) aiFilled.push("Name");
@@ -518,7 +584,10 @@ export function toForm(category, found) {
       }
     } else if (a.type === "choice") {
       const labels =
-        { cuisine: found.cuisines, dietary: found.dietary, genres: found.genres, status: found.status ? [found.status] : [] }[key] ?? [];
+        {
+          cuisine: found.cuisines, dietary: found.dietary, genres: found.genres, status: found.status ? [found.status] : [],
+          type: found.wineType ? [found.wineType] : [], country: found.country ? [found.country] : [],
+        }[key] ?? [];
       const rules = choiceRules(a.id);
       const { ids, missing } = matchChoices(labels, category.choices[a.id], rules.aliases);
       const use = a.multiple ? ids : ids.slice(0, 1);
@@ -539,7 +608,7 @@ export function toForm(category, found) {
       set(a, found.year);
     } else if (key === "seasons" && a.type === "number") {
       set(a, found.seasons);
-    } else if (["author", "series", "director", "artist"].includes(key) && a.type === "text") {
+    } else if (["author", "series", "director", "artist", "producer"].includes(key) && a.type === "text") {
       set(a, found[key]);
     }
   }
