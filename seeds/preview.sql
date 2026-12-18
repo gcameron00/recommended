@@ -24,11 +24,12 @@ INSERT INTO members (id, email, display_name, bio, role, invited_by, created_at)
   WHERE members.deleted_at IS NOT NULL;
 
 -- Sample items (fictional), using the launch categories from migrations
--- 0003/0004.
+-- 0003/0004 and Book from 0014.
 INSERT OR IGNORE INTO items (id, category_id, name, url, created_by, created_at, updated_at) VALUES
   ('seed-item-trattoria', 'restaurant', 'Trattoria Esempio (sample)', NULL, 'seed-member-1', '2026-11-10T12:00:00.000Z', '2026-11-10T12:00:00.000Z'),
   ('seed-item-stuebli',   'restaurant', 'Bergstübli Muster (sample)', NULL, 'seed-admin',    '2026-11-12T12:00:00.000Z', '2026-11-12T12:00:00.000Z'),
-  ('seed-item-detective', 'tv-series',  'The Sample Detective (sample)', NULL, 'seed-member-2', '2026-11-15T12:00:00.000Z', '2026-11-15T12:00:00.000Z');
+  ('seed-item-detective', 'tv-series',  'The Sample Detective (sample)', NULL, 'seed-member-2', '2026-11-15T12:00:00.000Z', '2026-11-15T12:00:00.000Z'),
+  ('seed-item-novel',     'book',       'A Sample Novel (sample)',     NULL, 'seed-reviewer', '2026-11-18T12:00:00.000Z', '2026-11-18T12:00:00.000Z');
 
 INSERT OR IGNORE INTO item_values (item_id, attribute_id, value) VALUES
   ('seed-item-trattoria', 'place.location', '{"address":"Musterstrasse 1, 4051 Basel"}'),
@@ -43,7 +44,10 @@ INSERT OR IGNORE INTO item_values (item_id, attribute_id, value) VALUES
   ('seed-item-detective', 'screen.year', '2024'),
   ('seed-item-detective', 'screen.genres', '["genres-crime","genres-drama"]'),
   ('seed-item-detective', 'tv-series.seasons', '2'),
-  ('seed-item-detective', 'tv-series.status', 'status-ongoing');
+  ('seed-item-detective', 'tv-series.status', 'status-ongoing'),
+  ('seed-item-novel',     'book.author', 'Example Author'),
+  ('seed-item-novel',     'book.year', '1989'),
+  ('seed-item-novel',     'book.genres', '["book-genres-literary-fiction","book-genres-historical"]');
 
 -- Sample recommendations (migration 0006). Every item is recommended by the
 -- member who added it; some by others too, with notes.
@@ -53,7 +57,8 @@ INSERT INTO recommendations (item_id, member_id, note, created_at, updated_at) V
   ('seed-item-trattoria', 'seed-moderator', NULL,                                            '2026-11-28T13:00:00.000Z', '2026-11-28T13:00:00.000Z'),
   ('seed-item-stuebli',   'seed-admin',     'Rösti after a day on the slopes.',              '2026-11-12T12:00:00.000Z', '2026-11-12T12:00:00.000Z'),
   ('seed-item-detective', 'seed-member-2',  'Slow start, brilliant second season.',          '2026-11-15T12:00:00.000Z', '2026-11-15T12:00:00.000Z'),
-  ('seed-item-detective', 'seed-member-1',  NULL,                                            '2026-11-30T20:00:00.000Z', '2026-11-30T20:00:00.000Z')
+  ('seed-item-detective', 'seed-member-1',  NULL,                                            '2026-11-30T20:00:00.000Z', '2026-11-30T20:00:00.000Z'),
+  ('seed-item-novel',     'seed-reviewer',  'Quiet, sad and very funny in places.',          '2026-11-18T12:00:00.000Z', '2026-11-18T12:00:00.000Z')
 -- Migration 0006 may already have added the creators' recommendations
 -- without a note: fill the note in, keep anything a reviewer changed.
 ON CONFLICT (item_id, member_id) DO UPDATE SET note = COALESCE(recommendations.note, excluded.note);
@@ -86,7 +91,8 @@ INSERT OR IGNORE INTO flags (id, target_type, target_id, item_id, author_id, rea
   ('seed-flag-3', 'recommendation', 'seed-admin',          'seed-item-trattoria', 'seed-admin',     'spam',      NULL, 'seed-member-2', '2026-12-03T10:00:00.000Z');
 
 -- Best of 2026 picks (migration 0010): Sam and Robin both pick the series,
--- so it tops TV shows.
+-- so it tops TV shows; the reviewer picks the sample novel for Books.
 INSERT OR IGNORE INTO best_picks (member_id, item_id, year, created_at) VALUES
   ('seed-member-1', 'seed-item-detective', 2026, '2026-12-01T10:00:00.000Z'),
-  ('seed-member-2', 'seed-item-detective', 2026, '2026-12-02T10:00:00.000Z');
+  ('seed-member-2', 'seed-item-detective', 2026, '2026-12-02T10:00:00.000Z'),
+  ('seed-reviewer', 'seed-item-novel', 2026, '2026-12-03T10:00:00.000Z');

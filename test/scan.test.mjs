@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { makeEnv, call, login, fakeAI } from "./helpers.mjs";
 import { fetchableUrl, parseHtml, facts, cleanTitle, fromGoogleMaps, matchChoices } from "../src/scan.js";
+import { choiceRules } from "../src/scan-rules.js";
 
 // ---- A fake web ------------------------------------------------------------------
 
@@ -147,8 +148,18 @@ test("pick-list values match ignoring case, accents and plurals", () => {
     ids: ["g-crime", "g-drama", "c-cafe"],
     missing: ["Espionage"],
   });
-  const tv = [{ id: "sf", label: "Science fiction" }, { id: "h", label: "Historical" }, { id: "on", label: "Ongoing" }];
-  assert.deepEqual(matchChoices(["Science-Fiction", "History", "Running"], tv).ids, ["sf", "h", "on"]);
+  // Other names belong to a pick-list: "History" is "Historical" for screen
+  // genres, but books have a History genre of their own.
+  const tv = [{ id: "sf", label: "Science fiction" }, { id: "h", label: "Historical" }];
+  assert.deepEqual(matchChoices(["Science-Fiction", "History"], tv, choiceRules("screen.genres").aliases).ids, ["sf", "h"]);
+  assert.deepEqual(matchChoices(["Running"], [{ id: "on", label: "Ongoing" }], choiceRules("tv-series.status").aliases).ids, ["on"]);
+  assert.deepEqual(matchChoices(["History"], tv).ids, [], "no other names without the pick-list's rules");
+  const books = [{ id: "hist", label: "Historical" }, { id: "history", label: "History" }, { id: "crime", label: "Crime and thriller" }];
+  const bookAliases = choiceRules("book.genres").aliases;
+  assert.deepEqual(matchChoices(["History"], books, bookAliases).ids, ["history"]);
+  assert.deepEqual(matchChoices(["Historical Fiction", "Mystery & Thriller", "Krimi"], books, bookAliases).ids, ["hist", "crime"]);
+  assert.equal(choiceRules("book.genres").suggest, false);
+  assert.equal(choiceRules("screen.genres").suggest, true);
 });
 
 test("JSON-LD inside @graph is found; broken JSON-LD is ignored", () => {

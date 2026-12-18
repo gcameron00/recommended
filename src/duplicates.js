@@ -4,7 +4,9 @@
 // Within the same category, an existing item is a likely match when it has:
 //   - the same link (ignoring https/www/trailing slash/query), or
 //   - a similar name (after removing accents, punctuation, words like
-//     "the" or "restaurant", and anything in brackets), or
+//     "the" or "restaurant", and anything in brackets), unless both have
+//     authors and they are clearly different (books: different books often
+//     share a title), or
 //   - a location within 60 metres (for places).
 
 const SAME_PLACE_METRES = 60;
@@ -86,16 +88,34 @@ export function distanceMetres(a, b) {
   return 2 * 6371000 * Math.asin(Math.sqrt(h));
 }
 
-// Items in `categoryId` that may be the same as { name, url, point }.
+// Words of a list of authors that can tell them apart: names of three
+// letters or more, so initials don't count ("K. Ishiguro" and "Kazuo
+// Ishiguro" share "ishiguro").
+function authorWords(authors) {
+  return new Set(normaliseName(authors).split(" ").filter((w) => w.length >= 3));
+}
+
+// Whether two lists of authors may be the same people: they share a name.
+// When in doubt they may (the member is only asked, never stopped).
+export function sameAuthors(a, b) {
+  const x = authorWords(a);
+  const y = authorWords(b);
+  if (!x.size || !y.size) return true;
+  return [...x].some((w) => y.has(w));
+}
+
+// Items in `categoryId` that may be the same as { name, url, point, author }.
 // Returns up to five { id, name, reasons, rec_count, ... }, best first.
-export async function findSimilar(env, categoryId, { name, url = null, point = null }, { excludeId = null } = {}) {
+export async function findSimilar(env, categoryId, { name, url = null, point = null, author = null }, { excludeId = null } = {}) {
   const { results } = await env.DB.prepare(
     `SELECT i.id, i.name, i.url, i.image_id,
             (SELECT count(*) FROM recommendations r WHERE r.item_id = i.id) AS rec_count,
             (SELECT v.value FROM item_values v JOIN attributes a ON a.id = v.attribute_id
               WHERE v.item_id = i.id AND a.type = 'location' LIMIT 1) AS location,
             (SELECT v.value FROM item_values v JOIN attributes a ON a.id = v.attribute_id
-              WHERE v.item_id = i.id AND a.derived = 1 AND a.id LIKE '%.town' LIMIT 1) AS town
+              WHERE v.item_id = i.id AND a.derived = 1 AND a.id LIKE '%.town' LIMIT 1) AS town,
+            (SELECT v.value FROM item_values v JOIN attributes a ON a.id = v.attribute_id
+              WHERE v.item_id = i.id AND a.type = 'text' AND a.id LIKE '%.author' LIMIT 1) AS author
        FROM items i WHERE i.category_id = ? ORDER BY i.created_at DESC LIMIT 2000`,
   )
     .bind(categoryId)
@@ -112,8 +132,9 @@ export async function findSimilar(env, categoryId, { name, url = null, point = n
       score = Math.max(score, 1);
     }
     const similarity = nameSimilarity(name, item.name);
-    if (similarity >= NAME_MATCH) {
+    if (similarity >= NAME_MATCH && (!author || !item.author || sameAuthors(author, item.author))) {
       reasons.push(similarity === 1 ? "same name" : "similar name");
+      if (author && item.author) reasons.push("same author");
       score = Math.max(score, similarity);
     }
     const place = item.location ? JSON.parse(item.location) : null;

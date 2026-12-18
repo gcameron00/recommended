@@ -7,6 +7,8 @@
 // Model: Llama 3.3 70B (fp8, fast) in JSON mode. Zero data retention. Only
 // the public page's text is sent, never anything about the member.
 
+import { RULES } from "./scan-rules.js";
+
 export const AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 
 const fold = (s) =>
@@ -19,12 +21,15 @@ const fold = (s) =>
 
 const blank = (v) => v == null || v === "" || (Array.isArray(v) && !v.length);
 
-// The fields that matter most for each kind of category. A page missing any
+// The fields that matter most for each kind of category (src/scan-rules.js;
+// for a category made in Admin, guessed from its fields). A page missing any
 // of them (or one that doesn't say what it is) gets the AI step.
 function keyFields(category) {
   if (!category) return null;
-  if (category.attributes.some((a) => a.type === "location")) return ["address", "cuisines", "hours"];
-  if (category.attributes.some((a) => a.id.endsWith(".year"))) return ["year", "genres"];
+  if (RULES[category.id]?.aiKeys) return RULES[category.id].aiKeys;
+  if (category.attributes.some((a) => a.type === "location")) return RULES.restaurant.aiKeys;
+  if (category.attributes.some((a) => a.id.endsWith(".author"))) return RULES.book.aiKeys;
+  if (category.attributes.some((a) => a.id.endsWith(".year"))) return RULES["tv-series"].aiKeys;
   return [];
 }
 
@@ -45,24 +50,15 @@ function labels(categories, suffix) {
   return [...out];
 }
 
+// The answer's shape: the category and name, then every category's own
+// fields (src/scan-rules.js), whichever categories the site has: a category
+// made in Admin uses the same field names.
 function schema(categories) {
-  const str = { type: "string" };
-  const arr = { type: "array", items: { type: "string" } };
   const properties = {
     category: { type: "string", enum: [...categories.map((c) => c.id), "none"] },
-    name: str,
-    address: str,
-    phone: str,
-    website: str,
-    opening_hours: str,
-    cuisine: arr,
-    dietary: arr,
-    booking_advised: { type: "string", enum: ["yes", "no", "unknown"] },
-    year: str,
-    seasons: str,
-    status: { type: "string", enum: ["ongoing", "ended", "unknown"] },
-    genres: arr,
+    name: { type: "string" },
   };
+  for (const r of Object.values(RULES)) Object.assign(properties, r.ai?.fields ?? {});
   return { type: "object", properties, required: Object.keys(properties) };
 }
 
@@ -78,13 +74,11 @@ Rules:
 - category: which of these the thing is, or "none" if it is none of them:
 ${kinds}
 - name: the thing's full name as it calls itself (for example "Brasserie Les Trois Rois", not just "Brasserie"). No slogans or site names.
-- address: the street address of the place itself (street and number, postcode, town). Empty if not given.
-- phone: the place's own phone number, preferably for reservations, as written.
-- website: only if the page links to the place's own site and it is not this page.
-- opening_hours: short, in English, for example "Mon–Sat 12:00–14:00, 18:00–23:00; Sun 18:00–23:00".
+${Object.values(RULES)
+  .map((r) => r.ai?.prompt)
+  .filter(Boolean)
+  .join("\n")}
 - cuisine, dietary, genres: in English. Prefer these values where they fit: cuisine: ${cuisines.join(", ") || "any"}; dietary: ${dietary.join(", ") || "any"}; genres: ${genres.join(", ") || "any"}. Use another value only if none fits.
-- booking_advised: "yes" only if the page says to book or reserve; "unknown" otherwise.
-- year (first aired or released, four digits), seasons (a number), status: for TV series only.
 Answer in JSON only.`;
 }
 
@@ -112,10 +106,12 @@ function checked(answer, categories) {
     cuisines: list(a.cuisine),
     dietary: list(a.dietary),
     reservations: a.booking_advised === "yes" ? "true" : "",
-    year: /^(1[89]\d\d|20\d\d)$/.test(s(a.year)) ? s(a.year) : "",
+    year: /^(1[5-9]\d\d|20\d\d)$/.test(s(a.year)) ? s(a.year) : "",
     seasons: Number.isInteger(seasons) && seasons > 0 && seasons < 200 ? String(seasons) : "",
     status: { ongoing: "Ongoing", ended: "Ended" }[a.status] ?? "",
     genres: list(a.genres),
+    author: s(a.author, 200),
+    series: s(a.series, 120),
   };
 }
 
@@ -146,7 +142,7 @@ export function apply(found, answer) {
     found.name = answer.name;
     found.aiKeys.add("name");
   }
-  for (const key of ["address", "phone", "website", "hours", "cuisines", "dietary", "reservations", "year", "seasons", "status", "genres"]) {
+  for (const key of ["address", "phone", "website", "hours", "cuisines", "dietary", "reservations", "year", "seasons", "status", "genres", "author", "series"]) {
     if (blank(found[key]) && !blank(answer[key])) {
       found[key] = answer[key];
       found.aiKeys.add(key);

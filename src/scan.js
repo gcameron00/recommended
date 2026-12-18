@@ -9,16 +9,22 @@
 // 3. Google Maps links carry the place name and map point (or a search for
 //    the place) in the address itself, so they work even when the page
 //    can't be read.
-// 4. TV series: IMDb refuses automatic requests, so an IMDb link is looked
-//    up on TVmaze by its IMDb id; other series pages (such as JustWatch)
-//    get their gaps filled from TVmaze.
+// 4. Outside lookups, per category (src/scan-rules.js): IMDb refuses
+//    automatic requests, so an IMDb link is looked up on TVmaze by its IMDb
+//    id, and other series pages (such as JustWatch) get their gaps filled
+//    from TVmaze; Amazon refuses them too, so a book's Amazon link is looked
+//    up on Open Library by the ISBN in the link.
 // 5. Turn what was found into form values for a category.
+//
+// What is particular to each category (page types, key fields for the AI
+// step, other names for pick-list values, outside lookups) is in
+// src/scan-rules.js.
 
 import { fieldName } from "./catalog.js";
 import { fieldFor as suggestField } from "./suggestions.js";
 import * as geo from "./geo.js";
-import * as tvmaze from "./tvmaze.js";
 import * as ai from "./ai-fill.js";
+import { RULES, KNOWN_TYPES, LOOKUPS, choiceRules } from "./scan-rules.js";
 
 export { fetchableUrl, fetchPage, fetchImage, MAX_IMAGE_BYTES } from "./lib/fetch.js";
 import { fetchPage, MAX_HTML_BYTES } from "./lib/fetch.js";
@@ -96,13 +102,23 @@ export function visibleText(html) {
 
 // Photos on the page, in order: <img> sources (or the first srcset entry),
 // leaving out logos, icons, tracking pixels, SVGs and GIFs. Used when the
-// page names no preview image.
+// page names no preview image. A shop's main product image (Amazon's
+// id="landingImage", with its larger copy in data-old-hires) comes first.
+// Sources that aren't addresses (pieces of a script's template, such as
+// Amazon's "+t.image+") are skipped.
+const MAIN_IMAGE = /^(landingImage|imgBlkFront|ebooksImgBlkFront|main-?image|product-?image)$/i;
+const plausibleSrc = (src) => !!src && !src.startsWith("data:") && !/["'+{}<>\s\\]/.test(src);
+
 export function pageImages(html) {
   const out = [];
   for (const m of String(html ?? "").matchAll(/<img\b[^>]*>/gi)) {
     const a = attributes(m[0]);
-    const src = a.src && !a.src.startsWith("data:") ? a.src : (a.srcset ?? a["data-src"] ?? "").split(",")[0].trim().split(/\s+/)[0];
-    if (!src || src.startsWith("data:")) continue;
+    const src = plausibleSrc(a.src) ? a.src : (a.srcset ?? a["data-src"] ?? "").split(",")[0].trim().split(/\s+/)[0];
+    if (!plausibleSrc(src)) continue;
+    if (MAIN_IMAGE.test(a.id ?? "") || MAIN_IMAGE.test(a["data-a-image-name"] ?? "")) {
+      out.unshift(plausibleSrc(a["data-old-hires"]) ? a["data-old-hires"] : src);
+      continue;
+    }
     const hint = `${src} ${a.alt ?? ""} ${a.class ?? ""}`.toLowerCase();
     if (/logo|icon|sprite|avatar|badge|pixel|spacer|placeholder|flag|\.svg|\.gif/.test(hint)) continue;
     if ((Number(a.width) && Number(a.width) < 200) || (Number(a.height) && Number(a.height) < 150)) continue;
@@ -127,20 +143,9 @@ const text = (v) => (typeof v === "string" || typeof v === "number" ? clean(v) :
 
 // ---- What the page describes ------------------------------------------------------
 
-// schema.org types, and Open Graph types, that point to a category.
-export const CATEGORY_HINTS = {
-  restaurant: {
-    types: ["Restaurant", "FoodEstablishment", "CafeOrCoffeeShop", "BarOrPub", "Bakery", "FastFoodRestaurant", "IceCreamShop", "Winery", "Brewery", "Distillery"],
-    og: ["restaurant.restaurant", "restaurant"],
-  },
-  "tv-series": {
-    types: ["TVSeries", "TVSeason"],
-    og: ["video.tv_show"],
-  },
-};
-
-const KNOWN_TYPES = new Set(Object.values(CATEGORY_HINTS).flatMap((h) => h.types));
-const PLACE_TYPES = new Set(["LocalBusiness", "Place", "Organization", ...CATEGORY_HINTS.restaurant.types]);
+// schema.org types that point to a category are in src/scan-rules.js;
+// these describe a page's subject without saying which category.
+const PLACE_TYPES = new Set(["LocalBusiness", "Place", "Organization", ...RULES.restaurant.types]);
 const WORK_TYPES = new Set(["Movie", "CreativeWork", "TVEpisode", "VideoObject", "CreativeWorkSeries"]);
 
 // The JSON-LD object that best describes the page's subject.
@@ -251,6 +256,26 @@ export function fromGoogleMaps(rawUrl) {
   return { name, address, point: p };
 }
 
+const YEAR = /\b(1[5-9]\d\d|20\d\d)\b/;
+
+// People's names from schema.org (a Person, a list, or plain text) or a
+// meta tag; links (Open Graph's book:author is often a profile link) are
+// left out.
+function people(value) {
+  return list(value)
+    .map(text)
+    .filter((n) => n && !/^https?:\/\//i.test(n))
+    .slice(0, 4)
+    .join(", ")
+    .slice(0, 200);
+}
+
+// The series a book belongs to: schema.org isPartOf, when it is a series.
+function seriesOf(node) {
+  const part = list(node.isPartOf).find((p) => p && typeof p === "object" && typesOf(p).some((t) => /Series$/.test(t)));
+  return part ? text(part.name).slice(0, 120) : "";
+}
+
 // Everything found about the page's subject, independent of category.
 export function facts(page, { url, chain = [] } = {}) {
   const base = chain.at(-1) ?? url;
@@ -276,12 +301,14 @@ export function facts(page, { url, chain = [] } = {}) {
   const siteName = meta["og:site_name"] ?? "";
   const maps = chain.map(fromGoogleMaps).find(Boolean) ?? fromGoogleMaps(url);
 
+  // A translation's page may name the original work: that is the name.
+  const original = text(node.translationOfWork?.name ?? "");
   const f = {
     types,
     ogType: (meta["og:type"] ?? "").toLowerCase(),
     // A Google Maps page that could be read is usually a consent page, so
     // the name in the link wins over the page's title.
-    name: text(node.name) || maps?.name || cleanTitle(meta["og:title"] ?? meta["twitter:title"] ?? title, siteName, base) || "",
+    name: original || text(node.name) || maps?.name || cleanTitle(meta["og:title"] ?? meta["twitter:title"] ?? title, siteName, base) || "",
     url: absolute(canonical ?? meta["og:url"] ?? "") ?? url,
     description: clean(text(node.description) || meta["og:description"] || meta.description || "", 500),
     image: absolute(imageOf(node.image) ?? meta["og:image"] ?? meta["og:image:url"] ?? meta["twitter:image"] ?? "") ?? absolute(images[0]) ?? null,
@@ -296,14 +323,20 @@ export function facts(page, { url, chain = [] } = {}) {
     hours: formatHours(node),
     cuisines: list(node.servesCuisine).flatMap((c) => text(c).split(/\s*,\s*/)).filter(Boolean),
     reservations: node.acceptsReservations,
-    year: (/\b(1[89]\d\d|20\d\d)\b/.exec(text(node.startDate) || text(node.datePublished) || text(node.dateCreated) || meta["video:release_date"] || "") ?? [])[1] ?? "",
+    year: (YEAR.exec(text(node.startDate) || text(node.datePublished) || text(node.dateCreated) || meta["video:release_date"] || meta["book:release_date"] || "") ?? [])[1] ?? "",
     // The original title, when the page uses a translated one (JustWatch
     // in German: "Slow Horses – Ein Fall für Jackson Lamb" / "Slow Horses").
-    altName: list(node.alternateName).map(text).find(Boolean) ?? "",
+    altName: (original && text(node.name)) || (list(node.alternateName).map(text).find(Boolean) ?? ""),
     genres: list(node.genre).flatMap((g) => text(g).split(/\s*(?:,|&|\/)\s*/)).filter(Boolean),
+    author: people(node.author ?? node.creator) || (types.includes("Book") || /book/.test(meta["og:type"] ?? "") ? people(meta["book:author"]) : ""),
+    series: seriesOf(node),
     seasons: Number.isInteger(Number(node.numberOfSeasons)) && Number(node.numberOfSeasons) > 0 ? String(Number(node.numberOfSeasons)) : "",
     status: "",
     imageFallback: null,
+    // Other photos on the page, tried if the main image can't be fetched
+    // (Wikipedia's og:image is the full-size original; its page has a
+    // small thumbnail).
+    moreImages: images.slice(0, 4).map(absolute).filter(Boolean),
     googleMaps: !!maps,
     dietary: [],
     // Whether the name came from the page's structured details (reliable)
@@ -322,7 +355,7 @@ export function facts(page, { url, chain = [] } = {}) {
 // category or null.
 export function guessCategory(found, categories) {
   for (const c of categories) {
-    const hint = CATEGORY_HINTS[c.id];
+    const hint = RULES[c.id];
     if (hint && (found.types.some((t) => hint.types.includes(t)) || hint.og.includes(found.ogType))) return c;
   }
   const byAi = found.aiCategory && categories.find((c) => c.id === found.aiCategory);
@@ -345,29 +378,23 @@ const fold = (s) =>
     .trim();
 
 // Pick-list values matching the labels found (ignoring case, accents and a
-// plural "s"). Returns { ids, missing } where missing are labels with no
-// value, which can go in the "suggest it" field.
-// Other names for the same value, as other sites write them.
-// German ones too: JustWatch and others serve Swiss visitors in German.
-const ALIASES = {
-  history: "historical", "sci fi": "science fiction", scifi: "science fiction", running: "ongoing", "returning series": "ongoing",
-  krimi: "crime", komodie: "comedy", dokumentation: "documentary", dokumentarfilm: "documentary", geschichte: "historical",
-  historie: "historical", romantik: "romance", liebesfilm: "romance", abenteuer: "action", "reality tv": "reality", zeichentrick: "animation",
-  italienisch: "italian", schweizerisch: "swiss", franzosisch: "french", spanisch: "spanish", griechisch: "greek", indisch: "indian",
-  chinesisch: "chinese", japanisch: "japanese", koreanisch: "korean", mexikanisch: "mexican", amerikanisch: "american", britisch: "british",
-  "fisch meeresfruchte": "seafood", meeresfruchte: "seafood",
-};
-
-export function matchChoices(labels, choices = []) {
+// plural "s"), then by the pick-list's other names for its values (from
+// src/scan-rules.js: "History" is another name for "Historical" for screen
+// genres, but books have a History genre of their own). Returns
+// { ids, missing } where missing are labels with no value, which can go in
+// the "suggest it" field.
+export function matchChoices(labels, choices = [], aliases = {}) {
   const byLabel = new Map(choices.map((c) => [fold(c.label), c.id]));
+  const find = (key) => byLabel.get(key) ?? byLabel.get(key.replace(/s$/, "")) ?? byLabel.get(`${key}s`);
   const ids = [];
   const missing = [];
   for (const label of labels) {
-    const key = ALIASES[fold(label)] ?? fold(label);
-    const id = byLabel.get(key) ?? byLabel.get(key.replace(/s$/, "")) ?? byLabel.get(`${key}s`);
+    const own = fold(label);
+    const key = aliases[own] ?? own;
+    const id = find(own) ?? find(key);
     if (id) {
       if (!ids.includes(id)) ids.push(id);
-    } else if (key && !missing.some((m) => fold(m) === key)) {
+    } else if (key && !missing.some((m) => fold(m) === own)) {
       missing.push(clean(label, 60));
     }
   }
@@ -384,7 +411,7 @@ export function toForm(category, found) {
   const aiKeys = found.aiKeys ?? new Set();
   const SOURCE = {
     cuisine: "cuisines", dietary: "dietary", genres: "genres", status: "status", website: "website", phone: "phone",
-    opening_hours: "hours", booking: "reservations", year: "year", seasons: "seasons",
+    opening_hours: "hours", booking: "reservations", year: "year", seasons: "seasons", author: "author", series: "series",
   };
   data.set("name", found.name ?? "");
   data.set("url", found.url ?? "");
@@ -420,11 +447,13 @@ export function toForm(category, found) {
     } else if (a.type === "choice") {
       const labels =
         { cuisine: found.cuisines, dietary: found.dietary, genres: found.genres, status: found.status ? [found.status] : [] }[key] ?? [];
-      const { ids, missing } = matchChoices(labels, category.choices[a.id]);
+      const rules = choiceRules(a.id);
+      const { ids, missing } = matchChoices(labels, category.choices[a.id], rules.aliases);
       const use = a.multiple ? ids : ids.slice(0, 1);
+      const suggest = rules.suggest ? missing.slice(0, 1) : [];
       for (const id of use) data.append(fieldName(a), id);
-      if (missing.length) data.set(suggestField(a), missing[0]);
-      if (use.length || missing.length) filled.push(a.label);
+      if (suggest.length) data.set(suggestField(a), suggest[0]);
+      if (use.length || suggest.length) filled.push(a.label);
     } else if (key === "website" && a.type === "link") {
       set(a, found.website);
     } else if (key === "phone") {
@@ -438,87 +467,84 @@ export function toForm(category, found) {
       set(a, found.year);
     } else if (key === "seasons" && a.type === "number") {
       set(a, found.seasons);
+    } else if ((key === "author" || key === "series") && a.type === "text") {
+      set(a, found[key]);
     }
   }
+}
+
+// The images to try for the form, best first: the page's image, another
+// source's (TVmaze, Open Library), then other photos on the page. At most
+// three, so a scan never waits on many slow downloads.
+export function imageCandidates(found) {
+  return [...new Set([found.image, found.imageFallback, ...(found.moreImages ?? [])].filter(Boolean))].slice(0, 3);
 }
 
 // ---- All together --------------------------------------------------------------
 
-const TV_FIELDS = ["year", "genres", "seasons", "status", "image"];
-const blank = (v) => v == null || v === "" || (Array.isArray(v) && !v.length);
+const logKey = (lookup) => lookup.source.toLowerCase().replace(/[^a-z]/g, "");
 
-// Fills the blanks in `found` from a TVmaze show. Returns true if it did.
-function fillFromShow(found, show) {
-  const tv = tvmaze.showFacts(show);
-  let used = false;
-  // A translated title gives way to the original one, when TVmaze confirms
-  // it: "Slow Horses – Ein Fall für Jackson Lamb" becomes "Slow Horses".
-  if (found.altName && fold(found.altName) === fold(tv.name) && fold(found.name) !== fold(tv.name)) {
-    found.name = found.altName;
-    used = true;
-  }
-  for (const key of ["name", ...TV_FIELDS, "imageFallback"]) {
-    // TVmaze's structured data beats what AI read from the page.
-    if ((blank(found[key]) || found.aiKeys.has(key)) && !blank(tv[key])) {
-      found[key] = tv[key];
-      found.aiKeys.delete(key);
-      if (key !== "imageFallback") used = true;
-    }
-  }
-  if (!found.types.includes("TVSeries")) found.types.push("TVSeries");
-  return used;
-}
-
-// Scans a link: { url, found, problem, via, ai }. `found` is always set (a
-// Google Maps link still gives a name and point when the page can't be
-// read); `problem` explains why the page couldn't be read, if it couldn't;
-// `via` names another source that filled things in (TVmaze); `ai` says
-// whether the AI step ran ("used", "failed" or "skipped").
+// Scans a link: { url, found, problem, via, viaUrl, ai }. `found` is always
+// set (a Google Maps link still gives a name and point when the page can't
+// be read); `problem` explains why the page couldn't be read, if it
+// couldn't; `via` names another source that filled things in (TVmaze, Open
+// Library) and `viaUrl` links to it; `ai` says whether the AI step ran
+// ("used", "failed" or "skipped").
 // `categoryId` is the category the member chose, if they chose one;
 // `categories` are the loaded categories, for the AI step.
 export async function scan(env, url, { categoryId = null, categories = [] } = {}) {
   const log = { scan: url.hostname };
+  // Ids in the link that an outside source knows (an IMDb id, an Amazon
+  // link's ISBN), by lookup; lookups already asked; the one that was used.
+  const ids = new Map();
+  const tried = new Set();
+  let via = null;
+  const ask = async (lookup, found, html = "") => {
+    tried.add(lookup);
+    const result = await lookup.fill(env, found, { id: ids.get(lookup) ?? null, html });
+    log[logKey(lookup)] = result.log;
+    if (result.used) via = lookup;
+  };
+  const done = (found, problem, aiState) => ({ url, found, problem, via: via?.source ?? null, viaUrl: via?.sourceUrl ?? null, ai: aiState });
 
-  // IMDb: ask TVmaze first. A film, or a series TVmaze doesn't know, falls
-  // through to reading the page.
-  let imdbId = tvmaze.imdbIdFrom(url.href);
-  if (imdbId) {
-    const show = await tvmaze.byImdb(env, imdbId).catch(() => null);
-    log.tvmaze = show ? "found" : "not found";
-    if (show) {
-      const found = facts(null, { url: url.toString() });
-      found.url = `https://www.imdb.com/title/${imdbId}/`;
-      fillFromShow(found, show);
-      console.log(JSON.stringify({ ...log, ok: true, imdb: true }));
-      return { url, found, problem: null, via: "TVmaze", ai: "skipped" };
+  // IMDb: ask the outside source first, as IMDb refuses automatic
+  // requests. Something it doesn't know (a film) falls through to reading
+  // the page. Amazon is read first (readFirst), then asked about.
+  for (const lookup of LOOKUPS) {
+    const id = lookup.idFrom(url.href);
+    if (!id) continue;
+    ids.set(lookup, id);
+    if (lookup.readFirst) continue;
+    const found = facts(null, { url: url.toString() });
+    if (lookup.tidyUrl) found.url = lookup.tidyUrl(id);
+    await ask(lookup, found);
+    if (via) {
+      console.log(JSON.stringify({ ...log, ok: true, lookup: lookup.source }));
+      return done(found, null, "skipped");
     }
   }
 
   const page = await fetchPage(env, url);
   const parsed = page.error ? null : parseHtml(page.html);
   const found = facts(parsed, { url: url.toString(), chain: page.chain });
-  let via = null;
 
-  // A short link (or any redirect) may lead to IMDb: its id is in the chain.
-  if (!imdbId) imdbId = page.chain.map(tvmaze.imdbIdFrom).find(Boolean) ?? null;
-  if (imdbId) found.url = found.url === url.toString() ? `https://www.imdb.com/title/${imdbId}/` : found.url;
-
-  let triedTvmaze = false;
-  const tvmazeStep = async () => {
-    const tvLike =
-      categoryId === "tv-series" || found.aiCategory === "tv-series" || found.types.includes("TVSeries") || found.ogType === "video.tv_show" || !!imdbId;
-    if (triedTvmaze || !tvLike || !TV_FIELDS.some((k) => blank(found[k]) || found.aiKeys.has(k))) return;
-    triedTvmaze = true;
-    const id = imdbId ?? tvmaze.imdbIdInPage(page.html);
-    let show = id ? await tvmaze.byImdb(env, id).catch(() => null) : null;
-    for (const name of [found.name, found.altName]) {
-      if (show || !name) continue;
-      show = await tvmaze.byName(env, name, found.year).catch(() => null);
+  // A short link (or any redirect) may lead to IMDb or Amazon: the id is in
+  // the chain.
+  for (const lookup of LOOKUPS) {
+    if (!ids.has(lookup)) {
+      const id = page.chain.map(lookup.idFrom).find(Boolean);
+      if (id) ids.set(lookup, id);
     }
-    log.tvmaze = `${show ? "found" : "not found"}${id ? " by IMDb id" : " by name"}`;
-    if (show && fillFromShow(found, show)) via = "TVmaze";
+    if (ids.has(lookup) && lookup.tidyUrl && found.url === url.toString()) found.url = lookup.tidyUrl(ids.get(lookup));
+  }
+
+  // Outside sources fill the gaps their category's pages leave.
+  const lookupStep = async () => {
+    for (const lookup of LOOKUPS) {
+      if (!tried.has(lookup) && lookup.wants(found, { categoryId, id: ids.get(lookup) ?? null })) await ask(lookup, found, page.html ?? "");
+    }
   };
-  await tvmazeStep();
+  await lookupStep();
 
   // AI: only for a page that could be read, has some text, and leaves the
   // category or a key field unknown.
@@ -534,8 +560,9 @@ export async function scan(env, url, { categoryId = null, categories = [] } = {}
         console.error("AI fill failed", err?.message ?? err);
         aiState = "failed";
       }
-      // A page the AI recognised as a series gets TVmaze's details too.
-      await tvmazeStep();
+      // A page the AI recognised (as a series, say) gets that category's
+      // outside details too.
+      await lookupStep();
     }
   }
 
@@ -552,14 +579,19 @@ export async function scan(env, url, { categoryId = null, categories = [] } = {}
     // The member can use "Find on map".
   }
 
-  const problem = page.error ? (imdbId ? "IMDb doesn't let other sites read its pages, and TVmaze doesn't know this one." : page.error) : null;
+  // A link an outside source should have known, on a site that gave
+  // nothing (IMDb and Amazon refuse automatic requests), says why.
+  const unknown = [...ids.keys()].find((lookup) => lookup !== via);
+  // A page that couldn't be read but whose link an outside source knew
+  // (Amazon refusing, Open Library filling in) isn't a problem to report.
+  const problem = unknown && (page.error || !found.name) ? unknown.problem : via && ids.has(via) ? null : (page.error ?? null);
   // One line per scan in Workers Logs, to see which sites work. Only hosts,
   // never full links.
   console.log(
     JSON.stringify({
-      ...log, ok: !page.error || !!found.name, problem, via, ai: aiState, aiFilled: [...found.aiKeys],
+      ...log, ok: !page.error || !!found.name, problem, via: via?.source ?? null, ai: aiState, aiFilled: [...found.aiKeys],
       types: found.types.slice(0, 3), chain: page.chain.map((u) => new URL(u).hostname),
     }),
   );
-  return { url, found, problem, via, ai: aiState };
+  return done(found, problem, aiState);
 }

@@ -221,7 +221,9 @@ ${categoryTiles(categories, { href: (c) => `/items/new/${c.id}`, counts: false }
 // check it.
 function scannedNotice(scanned) {
   if (!scanned) return "";
-  const source = scanned.via === "TVmaze" ? `${e(scanned.host)}, with details from <a href="https://www.tvmaze.com/" rel="noopener">TVmaze</a>` : e(scanned.host);
+  const source = scanned.via
+    ? `${e(scanned.host)}, with details from ${scanned.viaUrl ? `<a href="${e(scanned.viaUrl)}" rel="noopener">${e(scanned.via)}</a>` : e(scanned.via)}`
+    : e(scanned.host);
   const what = scanned.filled.length ? `Filled in from ${source}: ${scanned.filled.map(e).join(", ")}.` : `Nothing could be filled in from ${source}.`;
   return `<div class="notice scan-notice">
   <p>${scanned.problem ? `We couldn't read that page: ${e(scanned.problem)} ` : ""}${what}</p>
@@ -260,7 +262,8 @@ function locationField(attribute, value, point, error) {
 </div>`;
 }
 
-function field(attribute, value, error, choices = []) {
+// `extra` is added to a plain input's attributes.
+function field(attribute, value, error, choices = [], extra = "") {
   const name = fieldName(attribute);
   const id = `f-${attribute.id.replace(/[^a-z0-9-]/gi, "-")}`;
   const req = attribute.required ? " required" : "";
@@ -291,9 +294,9 @@ function field(attribute, value, error, choices = []) {
       break;
     default: {
       const types = { number: "number", date: "date", datetime: "datetime-local", duration: "number", link: "url" };
-      const extra =
+      const size =
         attribute.type === "number" ? ' step="any"' : attribute.type === "duration" ? ' min="0" step="1"' : ' maxlength="300"';
-      input = `<input id="${id}" type="${types[attribute.type] ?? "text"}" name="${e(name)}" value="${e(v)}"${extra}${req}${attribute.type === "location" ? ' autocomplete="street-address"' : ""}>`;
+      input = `<input id="${id}" type="${types[attribute.type] ?? "text"}" name="${e(name)}" value="${e(v)}"${size}${req}${attribute.type === "location" ? ' autocomplete="street-address"' : ""}${extra}>`;
     }
   }
   return `<label for="${id}">${label}${help}${input}${err}</label>`;
@@ -308,7 +311,8 @@ export function itemFormPage({ category, item = null, data = null, errors = {}, 
     .map((a) =>
       a.type === "location"
         ? locationField(a, valueOf(a), pointOf(a), errors[fieldName(a)])
-        : field(a, valueOf(a), errors[fieldName(a)], category.choices[a.id]) + (a.type === "choice" ? suggestInput(a, data) : ""),
+        : field(a, valueOf(a), errors[fieldName(a)], category.choices[a.id], !item && a.type === "text" && a.id.endsWith(".author") ? " data-similar-author" : "") +
+          (a.type === "choice" ? suggestInput(a, data) : ""),
     )
     .join("");
   const name = data ? data.get("name") : (item?.name ?? "");
@@ -590,7 +594,7 @@ ${rows ? `<div class="table-wrap"><table><thead><tr><th>Value</th><th>For</th><t
 // on the site. Each match can be recommended instead (carrying the note);
 // or the member confirms theirs is new, which re-sends their form.
 export function similarPage({ category, similar, data, note, imageId }) {
-  const reasonText = { "same link": "Same link", "same name": "Same name", "similar name": "Similar name", "same place": "Same place" };
+  const reasonText = { "same link": "Same link", "same name": "Same name", "similar name": "Similar name", "same author": "Same author", "same place": "Same place" };
   const cards = similar
     .map(
       (s) => `<li class="similar-card">
