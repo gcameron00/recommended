@@ -159,14 +159,14 @@ async function requestLoginCode(ctx) {
   if (!email) return page(ctx, "Log in", views.loginPage({ error: "Enter a valid email address.", email: data.email }), 400);
 
   // The response is the same whether or not the address belongs to a member,
-  // so the page can't be used to find out who is a member.
+  // and whether or not they have used up their codes for the hour, so the
+  // page can't be used to find out who is a member.
   let previewCode = null;
   const member = await env.DB.prepare("SELECT * FROM members WHERE email = ?").bind(email).first();
   if (member && isActive(member)) {
     const code = await issueCode(env, { email, purpose: "login" });
-    if (!code) return page(ctx, "Log in", views.loginPage({ error: "Too many codes requested for this address. Try again in an hour.", email }), 429);
-    const result = await sendCode(env, { to: email, code, purpose: "login" });
-    if (!result.sent) previewCode = code;
+    const result = code ? await sendCode(env, { to: email, code, purpose: "login" }) : null;
+    if (result && !result.sent) previewCode = code;
   }
   return page(ctx, "Check your email", views.codePage({ email, previewCode }));
 }
