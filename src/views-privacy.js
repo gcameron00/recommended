@@ -36,11 +36,12 @@ export function privacyPage({ member = null }) {
   <li><strong>What you post</strong>: things you add, your recommendations and notes, comments, your top 5 and suggestions for lists. Recommendations and comments are public and named: that's what makes recommendations from people you trust work.</li>
   <li><strong>Private lists</strong>: what you've saved for later and who you follow. Only you see them. Nobody is told when you follow them.</li>
   <li><strong>Logins</strong>: when you last logged in, and each device you're logged in on (when it was last used and when the login ends).</li>
+  <li><strong>Login codes</strong>: each code we email, with the address it went to, for up to two days. If you start joining but don't finish, the name and address you entered go at the same time.</li>
   <li><strong>Who invited you</strong>, and any invites you send (with the note you added).</li>
   <li><strong>Reports</strong> you make about content. The person reported is never told who made a report.</li>
   <li><strong>Moderation</strong>: moderators' and administrators' actions are kept in a log, which administrators can read.</li>
-  <li><strong>When you sent feedback</strong>, for a day, so we can limit how often (see <a href="#feedback">Feedback</a>).</li>
-  <li><strong>When you filled in the form from a link or uploaded an image</strong>, for a day, so we can limit how often. We don't keep which link it was.</li>
+  <li><strong>When you sent feedback</strong>, for up to two days, so we can limit how often (see <a href="#feedback">Feedback</a>).</li>
+  <li><strong>When you filled in the form from a link or uploaded an image</strong>, for up to two days, so we can limit how often. We don't keep which link it was.</li>
 </ul>
 <p>We don't record what you view, and we don't build a profile of you for advertising or anyone else.</p>
 
@@ -70,7 +71,7 @@ export function privacyPage({ member = null }) {
 <p>Feedback is kept in a separate system, behind a login, that only the site's developers can use. A summary of it may become a public issue on GitHub, where the site's code lives, written without names or contact details. The developers may use AI tools to help sort, summarise and translate feedback. Please don't put personal details in your feedback. We don't reply to feedback individually.</p>
 <p>How long we keep it: your words are deleted 5 weeks after we've dealt with your feedback. If we hold on to an idea for later, we keep them for up to 6 months; anything we haven't dealt with after 3 months is deleted too. Your browser details and the code linking your messages go at the same time. What stays is a short note of what we decided and the summary, without your words. Deleted feedback is gone from backups within 30 days after that.</p>
 <p>As the feedback doesn't say who sent it, deleting your account doesn't remove feedback you've already sent: it's deleted on the schedule above.</p>
-<p>This site keeps only the times you sent feedback, for a day, to limit it to ${DAILY_LIMIT} a day.</p>
+<p>This site keeps only the times you sent feedback, for up to two days, to limit it to ${DAILY_LIMIT} a day.</p>
 
 <h2 id="security">Reporting a security problem</h2>
 <p>If you find a security problem with the site, please tell us at <a href="mailto:${SECURITY_EMAIL}">${SECURITY_EMAIL}</a> before telling anyone else, and give us a reasonable time to fix it. Please don't access other people's data or disrupt the site while looking. (This is also in <a href="/.well-known/security.txt">security.txt</a>.)</p>

@@ -262,9 +262,10 @@ export async function smallCopy(env, image) {
   return bytes;
 }
 
-// Deletes an image's file and its small copy from the store.
-export async function deleteFiles(env, image) {
-  await env.IMAGES.delete([image.r2_key, smallKey(image.id)]);
+// Deletes images' files and their small copies from the store (up to 500
+// images at a time).
+export async function deleteFiles(env, ...images) {
+  await env.IMAGES.delete(images.flatMap((image) => [image.r2_key, smallKey(image.id)]));
 }
 
 // Marks an image removed (replaced or deleted by its owner) and deletes the
