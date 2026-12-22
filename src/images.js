@@ -226,14 +226,56 @@ export async function upload(env, member, file, { counted = true } = {}) {
   return { image: { id, status, reason } };
 }
 
+// ---- Small copies -------------------------------------------------------------
+
+// Lists show a small WebP copy, made by Cloudflare Images (the RESIZER
+// binding) the first time one is asked for and kept in R2 next to the
+// original, so each image is resized once.
+const SMALL_WIDTH = 600;
+export const smallKey = (id) => `small/${id}.webp`;
+
+// The small copy's bytes, or null if it can't be made (no binding, the free
+// monthly allowance used up, a file Cloudflare can't read, no original).
+export async function smallCopy(env, image) {
+  const key = smallKey(image.id);
+  const stored = await env.IMAGES.get(key);
+  if (stored) return stored.arrayBuffer();
+  if (!env.RESIZER) return null;
+  const original = await env.IMAGES.get(image.r2_key);
+  if (!original) return null;
+  let bytes;
+  try {
+    const result = await env.RESIZER.input(original.body)
+      .transform({ width: SMALL_WIDTH, fit: "scale-down" })
+      .output({ format: "image/webp", quality: 80, anim: false });
+    bytes = await result.response().arrayBuffer();
+  } catch (err) {
+    console.error("Small copy failed", image.id, err);
+    return null;
+  }
+  await env.IMAGES.put(key, bytes, { httpMetadata: { contentType: "image/webp" } });
+  // Removed while the copy was being made: don't leave the copy behind.
+  if ((await loadImage(env, image.id))?.status !== "approved") {
+    await env.IMAGES.delete(key);
+    return null;
+  }
+  return bytes;
+}
+
+// Deletes an image's file and its small copy from the store.
+export async function deleteFiles(env, image) {
+  await env.IMAGES.delete([image.r2_key, smallKey(image.id)]);
+}
+
 // Marks an image removed (replaced or deleted by its owner) and deletes the
 // file. Safe to call with null.
 export async function remove(env, imageId) {
   if (!imageId) return;
   const image = await env.DB.prepare("SELECT * FROM images WHERE id = ?").bind(imageId).first();
   if (!image) return;
-  if (image.r2_key) await env.IMAGES.delete(image.r2_key);
   await env.DB.prepare("UPDATE images SET status = 'removed', r2_key = NULL WHERE id = ? AND status <> 'rejected'").bind(imageId).run();
+  // After the update, so a small copy being made meanwhile sees it.
+  if (image.r2_key) await deleteFiles(env, image);
 }
 
 // ---- Seeing images -----------------------------------------------------------
@@ -250,6 +292,10 @@ export function canSee(image, member) {
 }
 
 export const imageUrl = (image) => `/images/${image.id}.${TYPES[image.content_type]}`;
+
+// The small copy's address, for lists. Only for approved images: others have
+// no small copy.
+export const smallUrl = (image) => `/images/small/${image.id}.webp`;
 
 // Approved profile photos of the members in a list (rows with photo_id), by
 // image id.
@@ -303,7 +349,7 @@ export async function review(env, imageId, reviewer, approve) {
     ]);
     return true;
   }
-  if (image.r2_key) await env.IMAGES.delete(image.r2_key);
+  if (image.r2_key) await deleteFiles(env, image);
   await env.DB.batch([
     env.DB.prepare("UPDATE images SET status = 'rejected', reason = 'moderator', r2_key = NULL, reviewed_by = ?, reviewed_at = ? WHERE id = ?").bind(
       reviewer.id,

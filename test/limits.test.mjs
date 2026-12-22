@@ -49,7 +49,7 @@ test("lists work with more than 100 recommenders with photos", async () => {
   for (const path of ["/", "/search?q=trattoria", "/categories/restaurant", "/items/seed-item-trattoria", "/following"]) {
     const res = await call(env, path, { cookie });
     assert.equal(res.status, 200, path);
-    assert.match(await res.text(), /src="\/images\/p\d+\.png"/, `${path} shows photos`);
+    assert.match(await res.text(), /src="\/images\/small\/p\d+\.webp"/, `${path} shows photos`);
   }
 });
 

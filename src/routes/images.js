@@ -10,6 +10,7 @@ import { profilePage } from "../views.js";
 
 export const imageRoutes = [
   ["GET", "/images/:file", serveImage, { noSession: true }],
+  ["GET", "/images/small/:file", serveSmall, { noSession: true }],
   ["POST", "/me/photo", uploadPhoto, { auth: true }],
   ["POST", "/me/photo/remove", removePhoto, { auth: true }],
   ["GET", "/review/images", reviewQueue, { auth: true, staff: true }],
@@ -39,38 +40,73 @@ async function serveImage(ctx) {
   const viewer = approved ? null : await currentMember(request, env);
   if (!images.canSee(image, viewer)) return notFound(ctx, "image");
 
-  const headers = {
-    "Content-Type": image.content_type,
-    "X-Content-Type-Options": "nosniff",
-    "Content-Security-Policy": "default-src 'none'; sandbox",
-    "Cache-Control": approved ? `public, max-age=${HOUR}` : "private, no-store",
-  };
   if (!approved) {
     const object = await env.IMAGES.get(image.r2_key);
-    return object ? new Response(object.body, { headers }) : notFound(ctx, "image");
+    if (!object) return notFound(ctx, "image");
+    return new Response(object.body, { headers: { ...fileHeaders(image.content_type), "Cache-Control": "private, no-store" } });
+  }
+  return serveApproved(ctx, images.imageUrl(image), { tag: image.id, type: image.content_type }, async () => {
+    const object = await env.IMAGES.get(image.r2_key);
+    return object && { body: object.body, type: image.content_type, tag: image.id, keep: DAY };
+  });
+}
+
+// The small copy that lists show, for approved images only. When it can't be
+// made, the full image is sent in its place, and kept for an hour so that
+// the next try isn't at every request.
+async function serveSmall(ctx) {
+  const { env } = ctx;
+  const image = await images.loadImage(env, ctx.params.file.replace(/\.webp$/, ""));
+  if (!image?.r2_key || image.status !== "approved" || ctx.url.pathname !== images.smallUrl(image)) return notFound(ctx, "image");
+  return serveApproved(ctx, images.smallUrl(image), { tag: `${image.id}-small`, type: "image/webp" }, async () => {
+    const small = await images.smallCopy(env, image);
+    if (small) return { body: small, type: "image/webp", tag: `${image.id}-small`, keep: DAY };
+    const object = await env.IMAGES.get(image.r2_key);
+    return object && { body: object.body, type: image.content_type, tag: image.id, keep: HOUR };
+  });
+}
+
+const fileHeaders = (type) => ({
+  "Content-Type": type,
+  "X-Content-Type-Options": "nosniff",
+  "Content-Security-Policy": "default-src 'none'; sandbox",
+});
+
+// Sends an approved image from Cloudflare's cache, or from `load`, which
+// gives { body, type, tag, keep }: `tag` names this version of the file for
+// browsers, `keep` is how long Cloudflare's cache holds it, in seconds. A
+// browser that already has the `usual` version is told so without looking
+// further.
+async function serveApproved(ctx, path, usual, load) {
+  const known = ctx.request.headers.get("If-None-Match") ?? "";
+  const send = (body, type, etag) => {
+    const headers = { ...fileHeaders(type), "Cache-Control": `public, max-age=${HOUR}`, ETag: etag };
+    return new Response(body, { headers });
+  };
+  if (known.includes(`"${usual.tag}"`)) {
+    return new Response(null, { status: 304, headers: { "Cache-Control": `public, max-age=${HOUR}`, ETag: `"${usual.tag}"` } });
   }
 
-  headers.ETag = `"${image.id}"`;
-  if ((request.headers.get("If-None-Match") ?? "").includes(headers.ETag)) return new Response(null, { status: 304, headers });
-
   const cache = typeof caches !== "undefined" ? caches.default : null;
-  const cacheKey = new Request(ctx.url.origin + images.imageUrl(image));
+  const cacheKey = new Request(ctx.url.origin + path);
   try {
-    // Only the file comes from the cache; browsers get the headers above.
+    // Only the file, its type and its tag come from the cache.
     const hit = cache && (await cache.match(cacheKey));
-    if (hit) return new Response(hit.body, { headers });
+    if (hit) return send(hit.body, hit.headers.get("Content-Type") ?? usual.type, hit.headers.get("ETag") ?? `"${usual.tag}"`);
   } catch {}
 
-  const object = await env.IMAGES.get(image.r2_key);
-  if (!object) return notFound(ctx, "image");
-  const response = new Response(object.body, { headers });
+  const file = await load();
+  if (!file) return notFound(ctx, "image");
+  const etag = `"${file.tag}"`;
+  let body = file.body;
   if (cache) {
+    const copy = new Response(body, { headers: { ...fileHeaders(file.type), "Cache-Control": `public, max-age=${file.keep}`, ETag: etag } });
+    body = copy.clone().body;
     try {
-      const copy = new Response(response.clone().body, { headers: { ...headers, "Cache-Control": `public, max-age=${DAY}` } });
       await cache.put(cacheKey, copy);
     } catch {}
   }
-  return response;
+  return send(body, file.type, etag);
 }
 
 // ---- Profile photo -----------------------------------------------------------------

@@ -98,6 +98,11 @@ Learned while building Phases 0–3. Keep this list short and current.
   value (`IN (SELECT value FROM json_each(?))`), and use `instr` for words
   people type.
 
+**Images**
+- An image has two files in R2: the original and, once a list has shown it,
+  a small copy. Delete them with `deleteFiles` in `src/images.js`, after
+  updating the database, never with `env.IMAGES.delete`.
+
 **Tests and checks**
 - Tests use `test/d1.mjs` (real migrations on Node's SQLite) and the fakes in
   `test/helpers.mjs` (email, address lookup, R2, AI): no network.

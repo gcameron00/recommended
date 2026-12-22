@@ -5,7 +5,7 @@ import { nowIso } from "./lib/http.js";
 import { newId } from "./lib/crypto.js";
 import { isActive } from "./auth.js";
 import { postingLimitMessage } from "./recommendations.js";
-import { approvedPhotos, imageUrl } from "./images.js";
+import { approvedPhotos, smallUrl } from "./images.js";
 
 // ---- Following ----------------------------------------------------------------
 
@@ -88,7 +88,7 @@ export async function addFaces(env, items, viewerId = null, { limit = 3, onlyFol
   const byItem = {};
   for (const r of results) {
     const list = (byItem[r.item_id] ??= []);
-    if (list.length < limit) list.push({ id: r.id, display_name: r.display_name, photo: photos[r.photo_id] ? imageUrl(photos[r.photo_id]) : null });
+    if (list.length < limit) list.push({ id: r.id, display_name: r.display_name, photo: photos[r.photo_id] ? smallUrl(photos[r.photo_id]) : null });
   }
   for (const item of items) item.faces = byItem[item.id] ?? [];
   return items;

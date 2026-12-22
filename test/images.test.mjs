@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { makeEnv, fakeAI, call, login, lastCode } from "./helpers.mjs";
-import { stripMetadata, sniffType, MAX_BYTES } from "../src/images.js";
+import { stripMetadata, sniffType, MAX_BYTES, smallKey } from "../src/images.js";
 
 // ---- Test images ------------------------------------------------------------
 
@@ -378,4 +378,99 @@ test("only moderators and administrators see and act on the review queue", async
   assert.doesNotMatch(nav, /href="\/review\/flags"/);
   const mo = await login(env, "moderator@example.com");
   assert.match(await (await call(env, "/me", { cookie: mo })).text(), /href="\/review\/flags"/);
+});
+
+// ---- Small copies -------------------------------------------------------------
+
+const small = (path) => path.replace(/images\/(.+)\.jpg/, "images/small/$1.webp");
+const idOf = (path) => path.match(/images\/(.+)\.jpg/)[1];
+
+async function withPhoto(joined = 60) {
+  const env = makeEnv();
+  await setJoined(env, "seed-member-1", joined);
+  const cookie = await login(env, "member1@example.com");
+  const path = await addPhoto(env, cookie);
+  return { env, cookie, path, id: idOf(path) };
+}
+
+test("a small copy is made once, when first asked for, and kept", async () => {
+  const { env, path, id } = await withPhoto();
+  assert.equal(env.RESIZER.calls, 0);
+  for (let i = 0; i < 3; i++) {
+    const res = await call(env, small(path));
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get("Content-Type"), "image/webp");
+    assert.equal(res.headers.get("Cache-Control"), "public, max-age=3600");
+    assert.match(res.headers.get("Content-Security-Policy"), /sandbox/);
+    assert.equal(await res.text(), "small 600 scale-down image/webp");
+  }
+  assert.equal(env.RESIZER.calls, 1);
+  assert.ok(env.IMAGES.objects.has(smallKey(id)));
+
+  const etag = `"${id}-small"`;
+  assert.equal((await call(env, small(path), { headers: { "If-None-Match": etag } })).status, 304);
+  assert.equal((await call(env, path, { headers: { "If-None-Match": etag } })).status, 200, "not the full image's tag");
+  assert.equal((await call(env, `/images/small/${id}.jpg`)).status, 404);
+  assert.equal((await call(env, "/images/small/nope.webp")).status, 404);
+});
+
+test("the full image stands in when a small copy can't be made", async () => {
+  await withCache(async (stored) => {
+    const { env, path, id } = await withPhoto();
+    env.RESIZER.fail = true;
+    const { error } = console;
+    console.error = () => {};
+    try {
+      for (let i = 0; i < 3; i++) {
+        const res = await call(env, small(path));
+        assert.equal(res.status, 200);
+        assert.equal(res.headers.get("Content-Type"), "image/jpeg");
+        assert.equal(res.headers.get("ETag"), `"${id}"`);
+        assert.ok(has(new Uint8Array(await res.arrayBuffer()), "IMAGEDATA"));
+      }
+    } finally {
+      console.error = error;
+    }
+    assert.equal(env.RESIZER.calls, 1, "the next try waits for the cache");
+    assert.equal([...stored.values()][0].headers.get("Cache-Control"), "public, max-age=3600");
+    assert.ok(!env.IMAGES.objects.has(smallKey(id)));
+
+    stored.clear(); // an hour later
+    env.RESIZER.fail = false;
+    assert.equal((await call(env, small(path))).headers.get("Content-Type"), "image/webp");
+    stored.clear();
+    env.RESIZER = undefined;
+    env.IMAGES.objects.delete(smallKey(id));
+    assert.equal((await call(env, small(path))).headers.get("Content-Type"), "image/jpeg", "without the binding");
+  });
+});
+
+test("the small copy goes with the image, even one being made at the time", async () => {
+  await withCache(async () => {
+    const { env, cookie, path } = await withPhoto();
+    await call(env, small(path));
+    assert.equal(env.IMAGES.objects.size, 2);
+    await call(env, "/me/photo/remove", { method: "POST", cookie });
+    assert.equal(env.IMAGES.objects.size, 0);
+    assert.equal((await call(env, small(path))).status, 404, "though it's cached");
+  });
+
+  const { env, cookie, path } = await withPhoto();
+  env.RESIZER.during = () => call(env, "/me/photo/remove", { method: "POST", cookie });
+  assert.equal((await call(env, small(path))).status, 404);
+  assert.equal(env.IMAGES.objects.size, 0);
+
+  const other = await withPhoto();
+  await call(other.env, small(other.path));
+  await call(other.env, "/me/delete", { method: "POST", cookie: other.cookie });
+  await call(other.env, "/me/delete/confirm", { method: "POST", cookie: other.cookie, form: { code: lastCode(other.env) } });
+  assert.equal(other.env.IMAGES.objects.size, 0, "account deleted");
+});
+
+test("an image waiting for review has no small copy, for anyone", async () => {
+  const { env, cookie, path } = await withPhoto(1);
+  assert.equal((await call(env, small(path), { cookie })).status, 404);
+  assert.equal((await call(env, small(path), { cookie: await login(env, "admin@example.com") })).status, 404);
+  assert.equal(env.RESIZER.calls, 0);
+  assert.match(await (await call(env, "/members/seed-member-1", { cookie })).text(), new RegExp(`class="profile-avatar" src="${path}"`));
 });

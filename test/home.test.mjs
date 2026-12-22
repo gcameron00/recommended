@@ -63,7 +63,7 @@ test("things without a picture get an illustration; approved pictures show", asy
   await env.DB.prepare("UPDATE items SET image_id = 'img-1' WHERE id = 'seed-item-trattoria'").run();
   await env.DB.prepare("UPDATE items SET image_id = 'img-2' WHERE id = 'seed-item-stuebli'").run();
   const after = await page(env, "/categories/restaurant", cookie);
-  assert.match(after, /<span class="card-pic"><img src="\/images\/img-1\.jpg"/);
+  assert.match(after, /<span class="card-pic"><img src="\/images\/small\/img-1\.webp"/);
   assert.doesNotMatch(after, /img-2/, "pending pictures stay out of lists");
 });
 
