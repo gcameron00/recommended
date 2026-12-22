@@ -97,6 +97,9 @@ Learned while building Phases 0–3. Keep this list short and current.
   patterns of 50 bytes (the tests enforce both): bind a list as one JSON
   value (`IN (SELECT value FROM json_each(?))`), and use `instr` for words
   people type.
+- Every wait for D1 slows the page: run queries together with `Promise.all`
+  or `batch`, and get the category list from `categoriesFor(ctx)`.
+  `test/trips.test.mjs` limits how many waits each main page may have.
 
 **Images**
 - An image has two files in R2: the original and, once a list has shown it,

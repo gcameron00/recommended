@@ -2,7 +2,7 @@
 
 import { redirect, form, nowIso } from "../lib/http.js";
 import { newId } from "../lib/crypto.js";
-import { page, notFound, forbidden } from "../app.js";
+import { page, categoriesFor, notFound, forbidden } from "../app.js";
 import * as catalog from "../catalog.js";
 import * as v from "../views-catalog.js";
 import * as geo from "../geo.js";
@@ -121,22 +121,28 @@ function* pageParams(searchParams) {
 }
 
 async function browse(ctx) {
-  const categories = await catalog.listCategories(ctx.env.DB);
+  const categories = await categoriesFor(ctx);
   return page(ctx, "Browse", v.categoriesPage({ categories, member: ctx.member }));
 }
 
 async function browseCategory(ctx) {
+  categoriesFor(ctx);
   const category = await catalog.loadCategory(ctx.env.DB, ctx.params.id);
   if (!category || category.archived_at) return notFound(ctx, "category");
   const params = ctx.url.searchParams;
-  const filters = await lists.filtersFor(ctx.env, category);
-  const chosen = lists.chosenFilters(filters, params);
   const q = String(params.get("q") ?? "").trim().slice(0, 100);
   const sort = lists.SORTS[params.get("sort")] ? params.get("sort") : "recommended";
   const following = followingScope(ctx);
-  const items = await lists.search(ctx.env, { categoryId: category.id, q, filters, chosen, sort, following });
-  await people.addFaces(ctx.env, items, ctx.member?.id, { onlyFollowed: !!following });
-  const categories = await catalog.listCategories(ctx.env.DB);
+  const find = async (filters, chosen) => {
+    const items = await lists.search(ctx.env, { categoryId: category.id, q, filters, chosen, sort, following });
+    return people.addFaces(ctx.env, items, ctx.member?.id, { onlyFollowed: !!following });
+  };
+  // Only a search with filters has to wait for the filters on offer.
+  const filtering = [...params.keys()].some((k) => k.startsWith("f:"));
+  const [filters, unfiltered] = await Promise.all([lists.filtersFor(ctx.env, category), filtering ? null : find([], {})]);
+  const chosen = lists.chosenFilters(filters, params);
+  const items = unfiltered ?? (await find(filters, chosen));
+  const categories = await categoriesFor(ctx);
   // Only the parameters the page understands are carried into its links.
   const kept = new URLSearchParams([...pageParams(ctx.url.searchParams)]);
   return page(
@@ -152,11 +158,12 @@ async function browseCategory(ctx) {
 // ---- Items -----------------------------------------------------------------
 
 async function chooseCategory(ctx) {
-  const categories = await catalog.listCategories(ctx.env.DB);
+  const categories = await categoriesFor(ctx);
   return page(ctx, "Add something", v.chooseCategoryPage({ categories }));
 }
 
 async function newItemForm(ctx) {
+  categoriesFor(ctx);
   const category = await catalog.loadCategory(ctx.env.DB, ctx.params.category);
   if (!category || category.archived_at) return notFound(ctx, "category");
   return formPage(ctx, category, {});
@@ -231,7 +238,7 @@ async function formPage(ctx, category, { item = null, data = null, errors = {}, 
 async function scanLink(ctx) {
   const { env } = ctx;
   const data = await form(ctx.request);
-  const categories = await catalog.listCategories(env.DB);
+  const categories = await categoriesFor(ctx);
   const given = data.category ? await catalog.loadCategory(env.DB, data.category) : null;
   if (data.category && (!given || given.archived_at)) return notFound(ctx, "category");
 
@@ -298,6 +305,7 @@ async function uploadFrom(ctx, data) {
 const canEdit = (member, item) => !!member && (member.id === item.created_by || member.role !== "member");
 
 async function showItem(ctx) {
+  categoriesFor(ctx);
   const item = await catalog.loadItem(ctx.env.DB, ctx.params.id);
   if (!item) return notFound(ctx, "item");
   return itemPageFor(ctx, item);
@@ -307,7 +315,12 @@ async function showItem(ctx) {
 // (and the comment being written, so it isn't lost).
 async function itemPageFor(ctx, item, { recError = null, commentError = null, commentDraft = "", pickError = null, status = 200 } = {}) {
   const viewerId = ctx.member?.id ?? null;
-  const [category, image, recommendations, comments, saved, followed, picked] = await Promise.all([
+  // Other things in the category, most recommended first.
+  const moreLikeIt = async () => {
+    const found = await lists.search(ctx.env, { categoryId: item.category_id, sort: "recommended", limit: 9 });
+    return people.addFaces(ctx.env, found.filter((i) => i.id !== item.id).slice(0, 8), viewerId);
+  };
+  const [category, image, recommendations, comments, saved, followed, picked, more] = await Promise.all([
     catalog.loadCategory(ctx.env.DB, item.category_id),
     images.loadImage(ctx.env, item.image_id),
     recs.forItem(ctx.env, item.id, viewerId),
@@ -315,11 +328,9 @@ async function itemPageFor(ctx, item, { recError = null, commentError = null, co
     people.isSaved(ctx.env, viewerId, item.id),
     viewerId ? people.following(ctx.env, viewerId) : [],
     best.isPicked(ctx.env, viewerId, item.id, best.pickYear()),
+    moreLikeIt(),
   ]);
   const photos = await images.approvedPhotos(ctx.env, [...recommendations, ...comments]);
-  // More from the category, most recommended first.
-  const more = (await lists.search(ctx.env, { categoryId: category.id, sort: "recommended", limit: 9 })).filter((i) => i.id !== item.id).slice(0, 8);
-  await people.addFaces(ctx.env, more, viewerId);
   const body = v.itemPage({
     more,
     suggested: ctx.url.searchParams.has("suggested"),
@@ -460,6 +471,7 @@ async function loadEditable(ctx) {
 }
 
 async function editItemForm(ctx) {
+  categoriesFor(ctx);
   const { item, category, response } = await loadEditable(ctx);
   if (response) return response;
   return formPage(ctx, category, { item });

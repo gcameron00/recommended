@@ -5,10 +5,22 @@ import { layout, messagePage } from "./views.js";
 import { listCategories } from "./catalog.js";
 import { metaTags } from "./og.js";
 
-// The sidebar lists the categories, with how many things each has. A route
-// can set ctx.og for the page's sharing preview (see og.js).
+// The categories, with how many things each has: for the sidebar, and for
+// routes that use them too. Loaded once per request. A route that has other
+// things to load calls this first, without waiting, so that the sidebar's
+// list loads at the same time.
+export function categoriesFor(ctx) {
+  if (!ctx.categories) {
+    ctx.categories = listCategories(ctx.env.DB);
+    // Lets a later caller (such as the error page) try again.
+    ctx.categories.catch(() => (ctx.categories = null));
+  }
+  return ctx.categories;
+}
+
+// A route can set ctx.og for the page's sharing preview (see og.js).
 export async function page(ctx, title, body, status = 200, headers = {}, head = "") {
-  const categories = await listCategories(ctx.env.DB).catch(() => []);
+  const categories = await categoriesFor(ctx).catch(() => []);
   const meta = metaTags({ title, origin: ctx.url?.origin, path: ctx.url?.pathname ?? "/", og: ctx.og });
   return html(layout({ title, member: ctx.member, environment: ctx.env.ENVIRONMENT, body, head: `${meta}\n${head}`, path: ctx.url?.pathname ?? "/", categories }), { status, headers });
 }

@@ -99,8 +99,20 @@ export async function inTown(env, town, { limit = 10, following = null } = {}) {
 // no; text (such as the derived town or country) offers the values items
 // actually have; numbers offer a from/to range.
 export async function filtersFor(env, category) {
+  const searchable = category.attributes.filter((a) => a.searchable);
+  const texts = searchable.filter((a) => a.type === "text");
+  const used = texts.length
+    ? await env.DB.batch(
+        texts.map((a) =>
+          env.DB.prepare(
+            `SELECT DISTINCT v.value FROM item_values v JOIN items i ON i.id = v.item_id
+              WHERE v.attribute_id = ? AND i.category_id = ? ORDER BY v.value COLLATE NOCASE LIMIT 200`,
+          ).bind(a.id, category.id),
+        ),
+      )
+    : [];
   const filters = [];
-  for (const a of category.attributes.filter((x) => x.searchable)) {
+  for (const a of searchable) {
     if (a.type === "choice") {
       filters.push({ attribute: a, kind: "choice", options: (category.choices[a.id] ?? []).map((c) => ({ value: c.id, label: c.label })) });
     } else if (a.type === "boolean") {
@@ -108,12 +120,7 @@ export async function filtersFor(env, category) {
     } else if (a.type === "number" || a.type === "duration") {
       filters.push({ attribute: a, kind: "range" });
     } else if (a.type === "text") {
-      const { results } = await env.DB.prepare(
-        `SELECT DISTINCT v.value FROM item_values v JOIN items i ON i.id = v.item_id
-          WHERE v.attribute_id = ? AND i.category_id = ? ORDER BY v.value COLLATE NOCASE LIMIT 200`,
-      )
-        .bind(a.id, category.id)
-        .all();
+      const { results } = used[texts.indexOf(a)];
       if (results.length) filters.push({ attribute: a, kind: "value", options: results.map((r) => ({ value: r.value, label: r.value })) });
     }
   }

@@ -5,7 +5,7 @@ import { nowIso } from "./lib/http.js";
 import { newId } from "./lib/crypto.js";
 import { isActive } from "./auth.js";
 import { postingLimitMessage } from "./recommendations.js";
-import { approvedPhotos, smallUrl } from "./images.js";
+import { smallUrl } from "./images.js";
 
 // ---- Following ----------------------------------------------------------------
 
@@ -75,8 +75,9 @@ export async function addFaces(env, items, viewerId = null, { limit = 3, onlyFol
   for (const item of items) item.faces = [];
   if (!ids.length) return items;
   const { results } = await env.DB.prepare(
-    `SELECT r.item_id, m.id, m.display_name, m.photo_id
+    `SELECT r.item_id, m.id, m.display_name, p.id AS photo_id
        FROM recommendations r JOIN members m ON m.id = r.member_id
+       LEFT JOIN images p ON p.id = m.photo_id AND p.status = 'approved'
       WHERE m.status = 'active' AND r.item_id IN (SELECT value FROM json_each(?1))
         ${onlyFollowed ? "AND EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = ?2 AND f.followed_id = m.id)" : ""}
       ORDER BY EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = ?2 AND f.followed_id = m.id) DESC,
@@ -84,11 +85,10 @@ export async function addFaces(env, items, viewerId = null, { limit = 3, onlyFol
   )
     .bind(JSON.stringify(ids), viewerId ?? "")
     .all();
-  const photos = await approvedPhotos(env, results);
   const byItem = {};
   for (const r of results) {
     const list = (byItem[r.item_id] ??= []);
-    if (list.length < limit) list.push({ id: r.id, display_name: r.display_name, photo: photos[r.photo_id] ? smallUrl(photos[r.photo_id]) : null });
+    if (list.length < limit) list.push({ id: r.id, display_name: r.display_name, photo: r.photo_id ? smallUrl({ id: r.photo_id }) : null });
   }
   for (const item of items) item.faces = byItem[item.id] ?? [];
   return items;
