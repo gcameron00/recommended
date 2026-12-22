@@ -93,7 +93,10 @@ Learned while building Phases 0–3. Keep this list short and current.
   (`INSERT OR IGNORE`, or `ON CONFLICT … DO UPDATE` when a migration may
   already have created the row, as with recommendations).
 - D1 and the tests' SQLite both support `json_each`, `julianday` and `?1`
-  numbered parameters.
+  numbered parameters. D1 allows only 100 bound values per query and LIKE
+  patterns of 50 bytes (the tests enforce both): bind a list as one JSON
+  value (`IN (SELECT value FROM json_each(?))`), and use `instr` for words
+  people type.
 
 **Tests and checks**
 - Tests use `test/d1.mjs` (real migrations on Node's SQLite) and the fakes in

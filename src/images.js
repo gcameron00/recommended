@@ -251,9 +251,9 @@ export async function approvedPhotos(env, rows) {
   const ids = [...new Set(rows.map((r) => r.photo_id).filter(Boolean))];
   if (!ids.length) return {};
   const { results } = await env.DB.prepare(
-    `SELECT * FROM images WHERE status = 'approved' AND id IN (${ids.map(() => "?").join(", ")})`,
+    "SELECT * FROM images WHERE status = 'approved' AND id IN (SELECT value FROM json_each(?))",
   )
-    .bind(...ids)
+    .bind(JSON.stringify(ids)) // one value: D1 allows 100 per query
     .all();
   return Object.fromEntries(results.map((img) => [img.id, img]));
 }
