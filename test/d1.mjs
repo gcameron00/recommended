@@ -2,6 +2,10 @@
 // in-memory SQLite (D1 is SQLite). It covers the parts of the D1 API the
 // Worker uses: prepare().bind().first() / .all() / .run(), batch() and exec().
 //
+// It also enforces D1's own limits, which are far below SQLite's usual ones
+// (https://developers.cloudflare.com/d1/platform/limits/): 100 values bound
+// per query, and LIKE patterns of 50 bytes.
+//
 // createTestDb() applies every file in migrations/ in order, exactly as
 // `wrangler d1 migrations apply` would, and optionally the preview seed.
 
@@ -19,9 +23,32 @@ export function migrationFiles() {
     .sort();
 }
 
+export const MAX_BOUND = 100;
+export const MAX_LIKE_BYTES = 50;
+
+// SQLite's LIKE (ignoring the case of a-z), replaced so that long patterns
+// fail as they do on D1.
+function like(pattern, text, escape = null) {
+  if (pattern === null || text === null) return null;
+  if (Buffer.byteLength(String(pattern)) > MAX_LIKE_BYTES) throw new Error("D1_ERROR: LIKE or GLOB pattern too complex: SQLITE_ERROR");
+  let re = "";
+  const chars = [...String(pattern)];
+  for (let i = 0; i < chars.length; i++) {
+    const literal = chars[i] === escape;
+    const c = literal ? (chars[++i] ?? "") : chars[i];
+    if (!literal && c === "%") re += ".*";
+    else if (!literal && c === "_") re += ".";
+    else if (/[a-z]/i.test(c)) re += `[${c.toLowerCase()}${c.toUpperCase()}]`;
+    else re += c.replace(/[\\^$.*+?()[\]{}|/-]/g, "\\$&");
+  }
+  return new RegExp(`^${re}$`, "su").test(String(text)) ? 1 : 0;
+}
+
 export function createTestDb({ seed = false } = {}) {
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec("PRAGMA foreign_keys = ON;"); // D1 enforces foreign keys
+  sqlite.function("like", { deterministic: true }, (pattern, text) => like(pattern, text));
+  sqlite.function("like", { deterministic: true }, (pattern, text, escape) => like(pattern, text, escape));
   for (const file of migrationFiles()) {
     sqlite.exec(readFileSync(join(migrationsDir, file), "utf8"));
   }
@@ -52,6 +79,7 @@ class TestStatement {
     this.params = params;
   }
   bind(...params) {
+    if (params.length > MAX_BOUND) throw new Error(`D1_ERROR: too many SQL variables (${params.length}): SQLITE_ERROR`);
     return new TestStatement(this.sqlite, this.sql, params);
   }
   async first(column) {

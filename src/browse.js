@@ -155,7 +155,8 @@ export async function search(env, { categoryId = null, q = "", filters = [], cho
   };
   if (categoryId) where.push(`i.category_id = ${bind(categoryId)}`);
   for (const word of String(q).trim().split(/\s+/).filter(Boolean).slice(0, 8)) {
-    where.push(`i.name LIKE ${bind(`%${word.replace(/[\\%_]/g, (m) => `\\${m}`)}%`)} ESCAPE '\\'`);
+    // Not LIKE: D1 refuses LIKE patterns over 50 bytes (a pasted link).
+    where.push(`instr(lower(i.name), lower(${bind(word)})) > 0`);
   }
   for (const f of filters) {
     const value = chosen[f.attribute.id];
@@ -167,7 +168,7 @@ export async function search(env, { categoryId = null, q = "", filters = [], cho
       if (value.max !== undefined) parts.push(`CAST(v.value AS REAL) <= ${bind(value.max)}`);
       where.push(`EXISTS (SELECT 1 FROM item_values v WHERE v.item_id = i.id AND v.attribute_id = ${attr} AND ${parts.join(" AND ")})`);
     } else {
-      const list = value.map(bind).join(", ");
+      const list = `SELECT value FROM json_each(${bind(JSON.stringify(value))})`;
       const several = f.kind === "choice" && f.attribute.multiple;
       where.push(
         several

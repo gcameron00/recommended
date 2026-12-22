@@ -15,7 +15,7 @@ import {
 } from "./auth.js";
 import { sendCode } from "./email.js";
 import * as views from "./views.js";
-import { page } from "./app.js";
+import { page, notFound } from "./app.js";
 import { catalogRoutes } from "./routes/catalog.js";
 import { imageRoutes } from "./routes/images.js";
 import { memberRoutes } from "./routes/members.js";
@@ -32,39 +32,44 @@ const ROLES = ["member", "moderator", "admin"];
 
 export default {
   async fetch(request, env) {
-    const url = new URL(request.url);
-    const path = url.pathname.replace(/\/+$/, "") || "/";
-    const method = request.method;
-
-    if (path === "/api/health") return Response.json(await health(env));
-
-    const route = matchRoute(method, path);
-    if (!route) return env.ASSETS.fetch(request);
-
-    if (method === "POST" && !isSameOrigin(request)) {
-      return html("Forbidden", { status: 403 });
-    }
-    // Routes marked noSession look up the member themselves, only if needed
-    // (a public image or sharing card doesn't depend on who asks).
-    const member = route.noSession ? null : await currentMember(request, env);
-    const ctx = { request, env, url, member, params: route.params };
-
-    if (route.auth && !member) {
-      return route.api ? Response.json({ error: "Log in first." }, { status: 401 }) : redirect("/login");
-    }
-    if (route.admin && member.role !== "admin") {
-      return page(ctx, "Not allowed", views.messagePage({ heading: "Not allowed", text: "Only administrators can see this page." }), 403);
-    }
-    if (route.staff && member.role !== "admin" && member.role !== "moderator") {
-      return page(ctx, "Not allowed", views.messagePage({ heading: "Not allowed", text: "Only moderators and administrators can see this page." }), 403);
-    }
+    const ctx = { request, env, url: new URL(request.url), member: null, params: {} };
     try {
-      return await route.handler(ctx);
+      return await respond(ctx);
     } catch (err) {
       return errorPage(ctx, err);
     }
   },
 };
+
+async function respond(ctx) {
+  const { request, env, url } = ctx;
+  const path = url.pathname.replace(/\/+$/, "") || "/";
+  const method = request.method;
+
+  if (path === "/api/health") return Response.json(await health(env));
+
+  const route = matchRoute(method, path);
+  if (!route) return env.ASSETS.fetch(request);
+
+  if (method === "POST" && !isSameOrigin(request)) {
+    return html("Forbidden", { status: 403 });
+  }
+  // Routes marked noSession look up the member themselves, only if needed
+  // (a public image or sharing card doesn't depend on who asks).
+  ctx.member = route.noSession ? null : await currentMember(request, env);
+  ctx.params = route.params;
+
+  if (route.auth && !ctx.member) {
+    return route.api ? Response.json({ error: "Log in first." }, { status: 401 }) : redirect("/login");
+  }
+  if (route.admin && ctx.member.role !== "admin") {
+    return page(ctx, "Not allowed", views.messagePage({ heading: "Not allowed", text: "Only administrators can see this page." }), 403);
+  }
+  if (route.staff && ctx.member.role !== "admin" && ctx.member.role !== "moderator") {
+    return page(ctx, "Not allowed", views.messagePage({ heading: "Not allowed", text: "Only moderators and administrators can see this page." }), 403);
+  }
+  return route.handler(ctx);
+}
 
 // Something broke while answering. The error goes to the logs (without the
 // request's form data); the member gets a page with a way to tell us.
@@ -119,8 +124,13 @@ function matchRoute(method, path) {
     const re = new RegExp(`^${pattern.replace(/:(\w+)/g, (_, k) => (keys.push(k), "([^/]+)"))}$`);
     const match = path.match(re);
     if (match) {
-      const params = Object.fromEntries(keys.map((k, i) => [k, decodeURIComponent(match[i + 1])]));
-      return { handler, params, ...opts };
+      try {
+        const params = Object.fromEntries(keys.map((k, i) => [k, decodeURIComponent(match[i + 1])]));
+        return { handler, params, ...opts };
+      } catch {
+        // A broken address, such as a link cut off inside "%C3%A9".
+        return { handler: (ctx) => notFound(ctx), params: {} };
+      }
     }
   }
   return null;

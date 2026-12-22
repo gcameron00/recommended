@@ -79,10 +79,10 @@ async function choicesFor(db, attributeIds, { current = true } = {}) {
   const { results } = await db
     .prepare(
       `SELECT * FROM choice_values WHERE ${current ? "status = 'approved' AND archived_at IS NULL AND" : ""}
-          attribute_id IN (${attributeIds.map(() => "?").join(", ")})
+          attribute_id IN (SELECT value FROM json_each(?))
         ORDER BY position, label`,
     )
-    .bind(...attributeIds)
+    .bind(JSON.stringify(attributeIds))
     .all();
   for (const c of results) (byAttribute[c.attribute_id] ??= []).push(c);
   return byAttribute;
