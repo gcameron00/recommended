@@ -38,6 +38,11 @@ test("your own page has Edit profile and your links; others get Follow", async (
   assert.match(own, /<a class="button secondary" href="\/me">Edit profile<\/a>/);
   assert.match(own, /<nav class="profile-links" aria-label="Yours"><a href="\/saved">/);
   assert.match(await page(env, "/members/seed-moderator", sam), /action="\/members\/seed-moderator\/follow"/);
+  // Log out is on your own page only.
+  const logOut = /<form method="post" action="\/logout"><button class="secondary">Log out<\/button><\/form>/;
+  assert.match(own, logOut);
+  assert.doesNotMatch(await page(env, "/members/seed-moderator", sam), logOut);
+  assert.doesNotMatch(await page(env, "/members/seed-member-1"), logOut);
   // The top bar's face goes to your page.
   assert.match(own, /<a class="top-me" href="\/members\/seed-member-1"/);
 });

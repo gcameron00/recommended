@@ -641,7 +641,8 @@ function followButton(member, viewer, isFollowing) {
 
 // A member's public page: a colour band, their photo (or initial), name,
 // bio, top 5, then everything they recommend as a picture grid with a tab
-// per category. On your own page: Edit profile, Saved, People you follow.
+// per category. On your own page: Edit profile, Log out,
+// Saved, People you follow.
 export function memberPage({ member, photo, recommendations, viewer, isFollowing = false, topFive = "", tab = null }) {
   const own = viewer?.id === member.id;
   const pic = canSee(photo, viewer)
@@ -674,7 +675,7 @@ export function memberPage({ member, photo, recommendations, viewer, isFollowing
     )
     .join("");
   const actions = own
-    ? `<a class="button secondary" href="/me">Edit profile</a>`
+    ? `<div class="row-buttons"><a class="button secondary" href="/me">Edit profile</a><form method="post" action="/logout"><button class="secondary">Log out</button></form></div>`
     : followButton(member, viewer, isFollowing);
   return `<header class="profile">
   <div class="cover ${hue(member.id)}"></div>
@@ -686,7 +687,7 @@ export function memberPage({ member, photo, recommendations, viewer, isFollowing
   </div>
   ${member.bio ? `<p class="bio">${e(member.bio)}</p>` : ""}
   ${own ? `<nav class="profile-links" aria-label="Yours"><a href="/saved">${icon("bookmark", "icon tiny")}Saved for later</a><a href="/following">${icon("user", "icon tiny")}People you follow</a><a href="/my-top-5">${icon("trophy", "icon tiny")}Your top 5</a></nav>
-  <p class="muted small">This is how other people see you, except these links. Your email is never shown.</p>` : ""}
+  <p class="muted small">This is how other people see you, except these links and the buttons above. Your email is never shown.</p>` : ""}
 </header>
 ${topFive}
 <section id="recs" class="profile-recs">
