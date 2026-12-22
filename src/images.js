@@ -12,6 +12,7 @@
 import { newId } from "./lib/crypto.js";
 import { logStatement } from "./moderation.js";
 import { nowIso } from "./lib/http.js";
+import * as allowance from "./allowance.js";
 
 export const MAX_BYTES = 4 * 1024 * 1024; // Clef-flash accepts up to 4 MiB
 export const AI_MODEL = "@cf/cloudflare/clef-flash";
@@ -184,8 +185,10 @@ export async function isNewMember(env, member) {
 // ---- Upload --------------------------------------------------------------------
 
 // Checks, cleans, classifies and stores an uploaded file. Returns
-// { image } (status approved or pending) or { error } for the member.
-export async function upload(env, member, file) {
+// { image } (status approved or pending) or { error } for the member. Counts
+// towards the member's daily uploads, unless `counted` is false (an image
+// from a scanned page, which the limit on scans covers).
+export async function upload(env, member, file, { counted = true } = {}) {
   if (!file || typeof file === "string" || !file.size) return { error: "Choose an image file." };
   if (file.size > MAX_BYTES) return { error: "That image is too large: the limit is 4 MB." };
   const raw = new Uint8Array(await file.arrayBuffer());
@@ -193,6 +196,9 @@ export async function upload(env, member, file) {
   if (!type) return { error: "Use a JPEG, PNG or WebP image." };
   const bytes = stripMetadata(raw, type);
   if (!bytes) return { error: "That image file looks damaged. Try saving it again or use another." };
+  if (counted && !(await allowance.use(env, member, "upload"))) {
+    return { error: `You can upload ${allowance.DAILY.upload} images a day. Please try again tomorrow.` };
+  }
 
   const id = newId();
   const check = await aiCheck(env, bytes, type);

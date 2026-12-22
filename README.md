@@ -106,6 +106,7 @@ src/app.js         page rendering shared by route modules
 src/catalog.js     categories, attribute groups, items: loading, checking, saving
 src/geo.js         address lookup (OpenStreetMap Nominatim)
 src/images.js      image uploads: checks, metadata removal, AI check, review
+src/allowance.js   daily limits on reading links and uploading images
 src/recommendations.js  recommendations and the new-member posting limit
 src/duplicates.js  "is it already here?" matching
 src/browse.js      trending, most recommended, search and filters

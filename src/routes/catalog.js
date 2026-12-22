@@ -14,6 +14,7 @@ import { categoryPage } from "../views-browse.js";
 import * as sugg from "../suggestions.js";
 import * as people from "../people.js";
 import * as scanner from "../scan.js";
+import * as allowance from "../allowance.js";
 import * as best from "../best.js";
 import { followingScope } from "./home.js";
 import * as og from "../og.js";
@@ -240,6 +241,11 @@ async function scanLink(ctx) {
     if (given) return formPage(ctx, given, { errors: { scan: error } });
     return page(ctx, "Add something", v.chooseCategoryPage({ categories, scanError: error, scanUrl: data.url }), 400);
   }
+  if (!(await allowance.use(env, ctx.member, "scan"))) {
+    const error = `You can fill in the form from ${allowance.DAILY.scan} links a day. You can still add things by typing the details.`;
+    if (given) return formPage(ctx, given, { errors: { scan: error } });
+    return page(ctx, "Add something", v.chooseCategoryPage({ categories, scanError: error, scanUrl: data.url }), 429);
+  }
 
   // Full categories (with fields and pick-lists): to guess the kind of
   // thing, and to tell the AI step what values the site uses.
@@ -264,7 +270,7 @@ async function scanLink(ctx) {
     const file = await scanner.fetchImage(env, candidate);
     tried.push(`${new URL(candidate).hostname}:${file ? "ok" : "failed"}`);
     if (!file) continue;
-    stored = await images.upload(env, ctx.member, file);
+    stored = await images.upload(env, ctx.member, file, { counted: false });
     break;
   }
   if (stored?.image) {

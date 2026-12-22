@@ -6,6 +6,14 @@ import { wrap, itemCardSvg, siteCardSvg, textWidth } from "../src/og/card.js";
 import { BOLD } from "../src/og/metrics.js";
 import { renderNode } from "./og-node.mjs";
 
+// Asks for a card as a site would: following the redirect to its current
+// address.
+async function getCard(env, id) {
+  const first = await call(env, `/og/items/${id}.png`);
+  assert.equal(first.status, 302);
+  return call(env, first.headers.get("Location"));
+}
+
 const meta = (html, property) => html.match(new RegExp(`<meta property="${property}" content="([^"]*)">`))?.[1] ?? null;
 
 test("every page has sharing tags; the site card by default", async () => {
@@ -35,7 +43,7 @@ test("an item page points at its own card, with a version", async () => {
 
 test("the card: a PNG, cacheable, with the item's details", async () => {
   const env = makeEnv();
-  const res = await call(env, "/og/items/seed-item-stuebli.png?v=anything");
+  const res = await getCard(env, "seed-item-stuebli");
   assert.equal(res.status, 200);
   assert.equal(res.headers.get("Content-Type"), "image/png");
   assert.equal(res.headers.get("Cache-Control"), "public, max-age=86400");
@@ -49,17 +57,47 @@ test("the card: a PNG, cacheable, with the item's details", async () => {
   assert.equal((await call(env, "/og/items/seed-item-stuebli.jpg")).status, 404);
 });
 
+test("made-up versions redirect to the current card and never draw one", async () => {
+  const env = makeEnv();
+  const image = meta(await (await call(env, "/items/seed-item-stuebli")).text(), "og:image");
+  for (const query of ["", "?v=", "?v=anything", "?v=000000000000", "?x=1"]) {
+    const res = await call(env, `/og/items/seed-item-stuebli.png${query}`);
+    assert.equal(res.status, 302, query);
+    assert.equal(new URL(res.headers.get("Location"), image).href, image, "the address the item page gives");
+    assert.equal(res.headers.get("Cache-Control"), "no-store");
+  }
+  assert.equal(env.OG_RENDER.svgs.length, 0);
+});
+
+test("a card is drawn once, whatever else is in its address", async () => {
+  const env = makeEnv();
+  const address = (await call(env, "/og/items/seed-item-stuebli.png")).headers.get("Location");
+  const stored = new Map();
+  globalThis.caches = { default: { match: async (k) => stored.get(k.url)?.clone(), put: async (k, r) => void stored.set(k.url, new Response(await r.arrayBuffer())) } };
+  try {
+    for (const extra of ["", "&x=1", "&x=2", "&utm_source=y"]) {
+      const res = await call(env, address + extra);
+      assert.equal(res.status, 200);
+      assert.equal(res.headers.get("Content-Type"), "image/png");
+      assert.equal((await res.arrayBuffer()).byteLength, 4);
+    }
+  } finally {
+    delete globalThis.caches;
+  }
+  assert.equal(env.OG_RENDER.svgs.length, 1);
+});
+
 test("the card uses an approved JPEG or PNG photo, not a pending one or WebP", async () => {
   const env = makeEnv();
   const png = readFileSync(new URL("../public/apple-touch-icon.png", import.meta.url));
   await env.IMAGES.put("images/og1.png", png, { httpMetadata: { contentType: "image/png" } });
   await env.DB.prepare("INSERT INTO images (id, r2_key, content_type, bytes, uploaded_by, status) VALUES ('og1', 'images/og1.png', 'image/png', ?, 'seed-admin', 'approved')").bind(png.length).run();
   await env.DB.prepare("UPDATE items SET image_id = 'og1' WHERE id = 'seed-item-stuebli'").run();
-  await call(env, "/og/items/seed-item-stuebli.png");
+  await getCard(env, "seed-item-stuebli");
   assert.match(env.OG_RENDER.svgs.at(-1), /<image href="data:image\/png;base64,iVBOR/);
   for (const [status, type] of [["pending", "image/png"], ["approved", "image/webp"]]) {
     await env.DB.prepare("UPDATE images SET status = ?, content_type = ? WHERE id = 'og1'").bind(status, type).run();
-    await call(env, "/og/items/seed-item-stuebli.png");
+    await getCard(env, "seed-item-stuebli");
     assert.doesNotMatch(env.OG_RENDER.svgs.at(-1), /<image /, `${status} ${type}`);
   }
 });
