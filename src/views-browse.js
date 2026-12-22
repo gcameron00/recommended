@@ -47,7 +47,7 @@ function feedCard(r) {
 function feature(item) {
   const sub = [item.category_name, item.town].filter(Boolean).map(e).join(" · ");
   return `<a class="feature" href="/items/${e(item.id)}">
-  ${picture(item, { cls: "feature-pic" })}
+  ${picture(item, { cls: "feature-pic", full: true })}
   <span class="feature-text"><span class="badge">${icon("spark", "icon tiny")} Trending</span>
   <strong>${e(item.name)}</strong>${sub ? `<span class="feature-sub">${sub}</span>` : ""}
   ${item.top_note ? `<span class="feature-note">“${e(item.top_note)}”</span>` : ""}

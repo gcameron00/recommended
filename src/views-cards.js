@@ -4,7 +4,7 @@
 
 import { escape as e } from "./lib/http.js";
 import { icon, categoryIcon } from "./icons.js";
-import { imageUrl } from "./images.js";
+import { imageUrl, smallUrl } from "./images.js";
 
 // A stable colour for a member or an item, as one of eight classes (the
 // site's Content-Security-Policy doesn't allow inline styles).
@@ -39,9 +39,11 @@ export function faces(item, { count = item.rec_count, text = true } = {}) {
 }
 
 // The item's picture, or an illustration: its category's icon on a colour.
-export function picture(item, { cls = "pic" } = {}) {
+// A small copy, unless `full` (for pictures shown large).
+export function picture(item, { cls = "pic", full = false } = {}) {
   if (item.image_id && item.image_type) {
-    return `<span class="${cls}"><img src="${e(imageUrl({ id: item.image_id, content_type: item.image_type }))}" alt="" loading="lazy"></span>`;
+    const image = { id: item.image_id, content_type: item.image_type };
+    return `<span class="${cls}"><img src="${e(full ? imageUrl(image) : smallUrl(image))}" alt="" loading="lazy"></span>`;
   }
   return `<span class="${cls} art ${hue(item.id)}" aria-hidden="true">${icon(categoryIcon({ id: item.category_id }), "art-icon")}</span>`;
 }

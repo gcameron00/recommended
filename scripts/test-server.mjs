@@ -26,6 +26,7 @@ const { previewEnv } = await import(join(repo, "test/helpers.mjs"));
 
 const env = previewEnv();
 // Draw sharing cards for real (the tests' stand-in only records them).
+env.RESIZER = null; // no small copies here: lists show the full images
 env.OG_RENDER = (await import(join(repo, "test/og-node.mjs"))).renderNode;
 const TYPES = {
   ".css": "text/css",

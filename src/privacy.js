@@ -3,7 +3,7 @@
 // deletion").
 
 import { nowIso } from "./lib/http.js";
-import { imageUrl } from "./images.js";
+import { imageUrl, deleteFiles } from "./images.js";
 import { logStatement } from "./moderation.js";
 
 export const FORMER_MEMBER = "Former member";
@@ -177,5 +177,5 @@ export async function deleteAccount(env, member) {
     ).bind(id, `deleted-${id}@deleted.invalid`, FORMER_MEMBER, now),
     logStatement(env, member, { action: "account_deleted", targetType: "member", targetId: id, memberId: id, at: now }),
   ]);
-  for (const image of unused) await env.IMAGES.delete(image.r2_key);
+  for (const image of unused) await deleteFiles(env, image);
 }

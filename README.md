@@ -190,7 +190,9 @@ open them.
   page), `/search`, and filters on category pages.
 - **Images** (item images, profile photos) are checked, cleaned and stored
   in R2 (`IMAGES`, EU jurisdiction; `src/images.js`), checked by Workers AI
-  (`AI`, Clef-flash), and served at `/images/…`. Held images wait at
+  (`AI`, Clef-flash), and served at `/images/…`. Lists show small copies
+  (`/images/small/…`), made once by Cloudflare Images (`RESIZER`) and kept in
+  R2. Held images wait at
   `/review/images` for moderators. Tests use a fake store and a fake AI.
 - **Locations** are looked up through the site (`/api/geocode`, which asks
   OpenStreetMap's Nominatim, `src/geo.js`) and shown with Leaflet

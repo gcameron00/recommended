@@ -13,7 +13,7 @@ import * as v from "../views-browse.js";
 import * as best from "../best.js";
 import { redirect, form } from "../lib/http.js";
 import { notFound } from "../app.js";
-import { approvedPhotos, imageUrl } from "../images.js";
+import { approvedPhotos, smallUrl } from "../images.js";
 
 export const homeRoutes = [
   ["GET", "/", home],
@@ -47,7 +47,7 @@ async function home(ctx) {
   const around = town ? await browse.inTown(env, town, { following }) : [];
   await people.addFaces(env, [...trending, ...recommended, ...newest, ...around], member.id, { onlyFollowed: !!following });
   const photos = await approvedPhotos(env, feed);
-  for (const r of feed) r.photo = photos[r.photo_id] ? imageUrl(photos[r.photo_id]) : null;
+  for (const r of feed) r.photo = photos[r.photo_id] ? smallUrl(photos[r.photo_id]) : null;
   return page(
     ctx,
     "Home",

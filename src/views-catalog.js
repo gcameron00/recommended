@@ -8,7 +8,7 @@ import { escape as e } from "./lib/http.js";
 import { TYPES, fieldName, displayValue, formValue, locationPoint } from "./catalog.js";
 import { adminNav } from "./views.js";
 import { imageField, figure } from "./views-images.js";
-import { imageUrl, canSee } from "./images.js";
+import { imageUrl, smallUrl, canSee } from "./images.js";
 import { NOTE_MAX } from "./recommendations.js";
 import { COMMENT_MAX } from "./people.js";
 import { fieldFor as suggestField } from "./suggestions.js";
@@ -442,7 +442,7 @@ function whoRecommends({ recommendations, photos, viewer, followedIds }) {
   if (!n) return `<p class="who-big muted">Nobody has recommended this yet.</p>`;
   const faces = recommendations
     .slice(0, 5)
-    .map((r) => cardAvatar({ id: r.member_id, display_name: r.display_name, photo: photos[r.photo_id] ? imageUrl(photos[r.photo_id]) : null }, "sm"))
+    .map((r) => cardAvatar({ id: r.member_id, display_name: r.display_name, photo: photos[r.photo_id] ? smallUrl(photos[r.photo_id]) : null }, "sm"))
     .join("");
   const followed = viewer ? recommendations.filter((r) => followedIds.has(r.member_id)) : [];
   const names = followed.slice(0, 2).map((r) => e(r.display_name));
@@ -532,7 +532,7 @@ function stars(n) {
 }
 
 function avatar(photo, name, id = name) {
-  return cardAvatar({ id, display_name: name, photo: photo ? imageUrl(photo) : null }, "sm");
+  return cardAvatar({ id, display_name: name, photo: photo ? smallUrl(photo) : null }, "sm");
 }
 
 function recommendationsSection({ item, recommendations, photos, viewer, recError, followedIds = new Set() }) {
@@ -646,7 +646,7 @@ function followButton(member, viewer, isFollowing) {
 export function memberPage({ member, photo, recommendations, viewer, isFollowing = false, topFive = "", tab = null }) {
   const own = viewer?.id === member.id;
   const pic = canSee(photo, viewer)
-    ? `<img class="profile-avatar" src="${e(imageUrl(photo))}" alt="Photo of ${e(member.display_name)}">`
+    ? `<img class="profile-avatar" src="${e(photo.status === "approved" ? smallUrl(photo) : imageUrl(photo))}" alt="Photo of ${e(member.display_name)}">`
     : `<span class="profile-avatar avatar-initial ${hue(member.id)}" aria-hidden="true">${e((member.display_name.trim()[0] ?? "?").toUpperCase())}</span>`;
   const n = recommendations.length;
   // Tabs: All, then each category they recommend in, by how many.

@@ -68,6 +68,14 @@ binding = "IMAGES"
 bucket_name = "recommended-images"
 jurisdiction = "eu"
 
+# Cloudflare Images, only to make the small copies of images that lists show
+# (src/images.js). Each image is resized once, and the copy kept in R2. The
+# first 5,000 a month are free; on the Images Free plan more are refused, not
+# charged, and lists then show the full images. The preview twin is under
+# [previews].
+[images]
+binding = "RESIZER"
+
 # Workers AI, for the automatic image check (Clef-flash).
 [ai]
 binding = "AI"
@@ -132,6 +140,10 @@ migrations_dir = "migrations"
 binding = "IMAGES"
 bucket_name = "recommended-images-preview"
 jurisdiction = "eu"
+
+# Small copies of images, as in production (kept in the preview store).
+[previews.images]
+binding = "RESIZER"
 
 [previews.ai]
 binding = "AI"

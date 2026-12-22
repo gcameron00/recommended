@@ -65,10 +65,32 @@ export function fakeR2() {
       const o = objects.get(key);
       return o ? { body: o.bytes, httpMetadata: { contentType: o.contentType }, arrayBuffer: async () => o.bytes.slice().buffer } : null;
     },
-    async delete(key) {
-      objects.delete(key);
+    async delete(keys) {
+      for (const key of [keys].flat()) objects.delete(key);
     },
   };
+}
+
+// A stand-in for the Cloudflare Images binding: "resizes" to a short text
+// naming the options. `calls` counts; `fail` makes it throw; `during` runs
+// while an image is being resized.
+export function fakeResizer({ fail = false } = {}) {
+  const resizer = {
+    calls: 0,
+    fail,
+    during: null,
+    input: () => ({
+      transform: (t) => ({
+        output: async (o) => {
+          resizer.calls++;
+          await resizer.during?.();
+          if (resizer.fail) throw new Error("IMAGES_TRANSFORM_ERROR 9422");
+          return { response: () => new Response(`small ${t.width} ${t.fit} ${o.format}`) };
+        },
+      }),
+    }),
+  };
+  return resizer;
 }
 
 // A stand-in for Workers AI's Clef-flash. `scores` sets the probability for
@@ -113,6 +135,7 @@ export function makeEnv({ environment = "production", seed = true, allowed = nul
   return {
     GEO_FETCH: geo,
     IMAGES: fakeR2(),
+    RESIZER: fakeResizer(),
     AI: ai,
     ENVIRONMENT: environment,
     MAIL_FROM: "noreply@goodshout.club",
