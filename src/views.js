@@ -30,7 +30,7 @@ function sectionOf(path, member) {
 // Recommend button. Tablets: the same as a narrow icon rail. Phones: a top
 // bar with the logo, search and your photo, and a tab bar at the bottom with
 // Recommend in the middle. Review and Admin appear for those roles; Log out
-// is on the profile page. The top bar's search is left off the home and
+// is on your own profile page and its settings. The top bar's search is left off the home and
 // search pages, which have their own.
 export function layout({ title, member = null, environment, body, head = "", path = "/", categories = [] }) {
   const current = sectionOf(path, member);
