@@ -70,43 +70,50 @@ export async function endAllSessions(env, memberId) {
 
 // ---- One-time codes --------------------------------------------------------
 
-// Creates a code for an email address, unless too many were requested in the
-// last hour. Returns the plain code (to send) or null when rate limited.
-export async function issueCode(env, { email, purpose, inviteId = null, displayName = null }) {
-  const recent = await env.DB.prepare("SELECT count(*) AS n FROM login_codes WHERE email = ? AND created_at > ?")
-    .bind(email, nowIso(-60 * 60 * 1000))
-    .first("n");
-  if (recent >= CODES_PER_HOUR) return null;
+// Every reason a code is refused gets the same answer: "wrong", "expired" and
+// "too many tries" would show that a code was sent, so that the address
+// belongs to a member.
+const CODE_REFUSED = `That code didn't work. Check it and try again, or ask for a new one: a code lasts ${CODE_MINUTES} minutes and stops working after ${CODE_MAX_ATTEMPTS} wrong tries.`;
 
+// Creates a code for an email address, unless too many were requested in the
+// last hour. Returns the plain code (to send) or null when rate limited. The
+// limit is checked by the INSERT itself, so requests sent at the same moment
+// can't get past it.
+export async function issueCode(env, { email, purpose, inviteId = null, displayName = null }) {
   const code = randomCode();
-  // Earlier unused codes for this address stop working once a new one is sent.
-  await env.DB.batch([
-    env.DB.prepare("UPDATE login_codes SET used_at = ? WHERE email = ? AND used_at IS NULL").bind(nowIso(), email),
+  const id = newId();
+  const [inserted] = await env.DB.batch([
     env.DB.prepare(
       `INSERT INTO login_codes (id, email, code_hash, purpose, invite_id, display_name, expires_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    ).bind(newId(), email, await codeHash(email, code), purpose, inviteId, displayName, nowIso(CODE_MINUTES * 60 * 1000)),
+       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
+        WHERE (SELECT count(*) FROM login_codes WHERE email = ?2 AND created_at > ?8) < ?9`,
+    ).bind(id, email, await codeHash(email, code), purpose, inviteId, displayName, nowIso(CODE_MINUTES * 60 * 1000), nowIso(-60 * 60 * 1000), CODES_PER_HOUR),
+    // Earlier unused codes for this address stop working once a new one is sent.
+    env.DB.prepare(
+      `UPDATE login_codes SET used_at = ?1 WHERE email = ?2 AND used_at IS NULL AND id <> ?3
+          AND EXISTS (SELECT 1 FROM login_codes WHERE id = ?3)`,
+    ).bind(nowIso(), email, id),
   ]);
-  return code;
+  return inserted.meta.changes ? code : null;
 }
 
 // Checks a code. Returns the code row when it matches (and marks it used), or
-// { error } explaining why not.
+// { error }. Each try is counted before the code is compared, and using the
+// code is a single conditional update, so tries sent at the same moment can't
+// get past the limit or use a code twice.
 export async function checkCode(env, email, code) {
   const row = await env.DB.prepare(
-    "SELECT * FROM login_codes WHERE email = ? AND used_at IS NULL ORDER BY created_at DESC LIMIT 1",
+    `UPDATE login_codes SET attempts = attempts + 1
+      WHERE id = (SELECT id FROM login_codes WHERE email = ?1 AND used_at IS NULL ORDER BY created_at DESC LIMIT 1)
+        AND used_at IS NULL AND expires_at > ?2 AND attempts < ?3
+      RETURNING *`,
   )
-    .bind(email)
+    .bind(email, nowIso(), CODE_MAX_ATTEMPTS)
     .first();
-  if (!row || row.expires_at <= nowIso()) return { error: "That code has expired. Ask for a new one." };
-  if (row.attempts >= CODE_MAX_ATTEMPTS) return { error: "Too many wrong attempts. Ask for a new code." };
+  if (!row || !/^\d{6}$/.test(code ?? "") || (await codeHash(email, code)) !== row.code_hash) return { error: CODE_REFUSED };
 
-  if (!/^\d{6}$/.test(code ?? "") || (await codeHash(email, code)) !== row.code_hash) {
-    await env.DB.prepare("UPDATE login_codes SET attempts = attempts + 1 WHERE id = ?").bind(row.id).run();
-    return { error: "That code isn't right. Check it and try again." };
-  }
-  await env.DB.prepare("UPDATE login_codes SET used_at = ? WHERE id = ?").bind(nowIso(), row.id).run();
-  return row;
+  const used = await env.DB.prepare("UPDATE login_codes SET used_at = ? WHERE id = ? AND used_at IS NULL").bind(nowIso(), row.id).run();
+  return used.meta.changes ? row : { error: CODE_REFUSED };
 }
 
 function codeHash(email, code) {

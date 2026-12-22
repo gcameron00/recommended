@@ -75,11 +75,11 @@ test("wrong codes are counted and lock the code after five", async () => {
   for (let i = 0; i < 5; i++) {
     const res = await call(env, "/login/verify", { method: "POST", form: { email: "member1@example.com", code: bad } });
     assert.equal(res.status, 400);
-    assert.match(await res.text(), /isn&#39;t right/);
+    assert.match(await res.text(), /didn&#39;t work/);
   }
   const locked = await call(env, "/login/verify", { method: "POST", form: { email: "member1@example.com", code: good } });
   assert.equal(sessionFrom(locked), null);
-  assert.match(await locked.text(), /Too many wrong attempts/);
+  assert.match(await locked.text(), /didn&#39;t work/);
 });
 
 test("a code works once and expires", async () => {
@@ -94,7 +94,7 @@ test("a code works once and expires", async () => {
   await call(env, "/login", { method: "POST", form: { email: "member1@example.com" } });
   await env.DB.prepare("UPDATE login_codes SET expires_at = '2000-01-01T00:00:00.000Z'").run();
   const expired = await call(env, "/login/verify", { method: "POST", form: { email: "member1@example.com", code: lastCode(env) } });
-  assert.match(await expired.text(), /expired/);
+  assert.match(await expired.text(), /didn&#39;t work/);
 });
 
 test("a new code replaces the previous one", async () => {
@@ -114,8 +114,62 @@ test("at most five codes an hour per address", async () => {
     assert.equal((await call(env, "/login", { method: "POST", form: { email: "member1@example.com" } })).status, 200);
   }
   const sixth = await call(env, "/login", { method: "POST", form: { email: "member1@example.com" } });
-  assert.equal(sixth.status, 429);
+  assert.equal(sixth.status, 200, "the same answer as any other address");
   assert.equal(env.EMAIL.sent.length, 5);
+  // The fifth code still works: the refused request didn't replace it.
+  const verified = await call(env, "/login/verify", { method: "POST", form: { email: "member1@example.com", code: lastCode(env) } });
+  assert.ok(sessionFrom(verified));
+});
+
+test("the hourly limit holds for requests sent at the same moment", async () => {
+  const env = makeEnv();
+  await Promise.all(Array.from({ length: 12 }, () => call(env, "/login", { method: "POST", form: { email: "member1@example.com" } })));
+  assert.equal(env.EMAIL.sent.length, 5);
+});
+
+test("the five-try limit holds for guesses sent at the same moment", async () => {
+  const env = makeEnv();
+  await call(env, "/login", { method: "POST", form: { email: "member1@example.com" } });
+  const good = lastCode(env);
+  const guesses = Array.from({ length: 40 }, (_, i) => String((Number(good) + 1 + i) % 1_000_000).padStart(6, "0"));
+  const all = await Promise.all(
+    [...guesses, good].map((code) => call(env, "/login/verify", { method: "POST", form: { email: "member1@example.com", code } })),
+  );
+  assert.ok(all.every((res) => !sessionFrom(res)), "the right code came after the limit");
+  assert.equal(await env.DB.prepare("SELECT max(attempts) AS n FROM login_codes").first("n"), 5);
+});
+
+test("the right code on the fifth try works", async () => {
+  const env = makeEnv();
+  await call(env, "/login", { method: "POST", form: { email: "member1@example.com" } });
+  const good = lastCode(env);
+  const verify = (code) => call(env, "/login/verify", { method: "POST", form: { email: "member1@example.com", code } });
+  for (let i = 0; i < 4; i++) await verify(good === "000000" ? "111111" : "000000");
+  assert.ok(sessionFrom(await verify(good)));
+});
+
+test("a code used twice at the same moment logs in once", async () => {
+  const env = makeEnv();
+  await call(env, "/login", { method: "POST", form: { email: "member1@example.com" } });
+  const form = { email: "member1@example.com", code: lastCode(env) };
+  const both = await Promise.all([1, 2].map(() => call(env, "/login/verify", { method: "POST", form })));
+  assert.equal(both.filter(sessionFrom).length, 1);
+});
+
+test("log-in answers are the same for members and strangers", async () => {
+  const env = makeEnv();
+  const answers = async (email) => {
+    const out = [];
+    const add = async (path, form) => {
+      const res = await call(env, path, { method: "POST", form });
+      out.push(`${res.status} ${(await res.text()).replaceAll(email, "X")}`);
+    };
+    for (let i = 0; i < 6; i++) await add("/login", { email }); // past the hourly limit
+    const bad = lastCode(env) === "000000" ? "111111" : "000000";
+    for (let i = 0; i < 6; i++) await add("/login/verify", { email, code: bad }); // past the tries
+    return out;
+  };
+  assert.deepEqual(await answers("member1@example.com"), await answers("nobody@example.com"));
 });
 
 test("suspended members can't log in, and their sessions stop working", async () => {

@@ -2,6 +2,7 @@
 
 import { escape as e } from "./lib/http.js";
 import { SITE_NAME } from "./email.js";
+import { CODES_PER_HOUR } from "./auth.js";
 import { figure, ACCEPT, IMAGE_HELP } from "./views-images.js";
 import { icon, categoryIcon, LOGO_MARK } from "./icons.js";
 import { shortDate } from "./lib/dates.js";
@@ -170,7 +171,7 @@ ${intro}
   <label>Code <input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required autofocus></label>
   <button>Log in</button>
 </form>
-<p class="muted"><a href="/login">Use a different address or get a new code</a></p>`;
+<p class="muted"><a href="/login">Use a different address or get a new code</a> (up to ${CODES_PER_HOUR} an hour)</p>`;
 }
 
 export function messagePage({ heading, text, link }) {
