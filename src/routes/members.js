@@ -3,7 +3,7 @@
 // of who they follow and what they've saved for later (both private).
 
 import { redirect, form } from "../lib/http.js";
-import { page, notFound } from "../app.js";
+import { page, notFound, categoriesFor } from "../app.js";
 import * as recs from "../recommendations.js";
 import * as images from "../images.js";
 import * as people from "../people.js";
@@ -11,7 +11,6 @@ import { isActive } from "../auth.js";
 import { memberPage, savedPage, followingPage } from "../views-catalog.js";
 import { messagePage } from "../views.js";
 import * as best from "../best.js";
-import * as catalog from "../catalog.js";
 import { memberTopFive } from "../views-browse.js";
 
 export const memberRoutes = [
@@ -23,6 +22,7 @@ export const memberRoutes = [
 ];
 
 async function showMember(ctx) {
+  categoriesFor(ctx);
   const member = await ctx.env.DB.prepare("SELECT * FROM members WHERE id = ?").bind(ctx.params.id).first();
   if (!member || !isActive(member)) return notFound(ctx, "member");
   const year = best.pickYear();
@@ -31,7 +31,7 @@ async function showMember(ctx) {
     recs.byMember(ctx.env, member.id),
     people.isFollowing(ctx.env, ctx.member?.id, member.id),
     best.memberPicks(ctx.env, member.id, year),
-    catalog.listCategories(ctx.env.DB),
+    categoriesFor(ctx),
   ]);
   const sections = best.SECTIONS.map((s) => ({ ...s, category: best.matchCategory(s, categories) }));
   const topFive = memberTopFive({ year, sections, picks });
@@ -51,12 +51,14 @@ async function unfollowMember(ctx) {
 }
 
 async function showFollowing(ctx) {
+  categoriesFor(ctx);
   const members = await people.following(ctx.env, ctx.member.id);
   const photos = await images.approvedPhotos(ctx.env, members);
   return page(ctx, "People you follow", followingPage({ members, photos }));
 }
 
 async function showSaved(ctx) {
+  categoriesFor(ctx);
   const items = await people.savedItems(ctx.env, ctx.member.id);
   await people.addFaces(ctx.env, items, ctx.member.id);
   return page(ctx, "Saved for later", savedPage({ items }));

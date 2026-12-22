@@ -92,8 +92,16 @@ class TestStatement {
   async run() {
     return this.runSync();
   }
+  // Like D1, gives the rows too (a batch of SELECTs relies on it).
   runSync() {
-    const r = this.sqlite.prepare(this.sql).run(...this.params);
-    return { success: true, meta: { changes: r.changes, last_row_id: Number(r.lastInsertRowid) } };
+    const statement = this.sqlite.prepare(this.sql);
+    if (statement.columns().length) {
+      const before = this.sqlite.prepare("SELECT total_changes() AS n").get().n;
+      const results = statement.all(...this.params);
+      const changes = this.sqlite.prepare("SELECT total_changes() AS n").get().n - before;
+      return { success: true, results, meta: { changes } };
+    }
+    const r = statement.run(...this.params);
+    return { success: true, results: [], meta: { changes: r.changes, last_row_id: Number(r.lastInsertRowid) } };
   }
 }

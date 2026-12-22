@@ -70,54 +70,53 @@ export async function listGroups(db) {
   return results;
 }
 
-// Pick-list values by attribute id. `current` limits them to approved,
-// unarchived values (what a form offers); otherwise all values are returned,
-// so items still show values that were archived later.
-async function choicesFor(db, attributeIds, { current = true } = {}) {
-  const byAttribute = {};
-  if (!attributeIds.length) return byAttribute;
-  const { results } = await db
-    .prepare(
-      `SELECT * FROM choice_values WHERE ${current ? "status = 'approved' AND archived_at IS NULL AND" : ""}
-          attribute_id IN (SELECT value FROM json_each(?))
-        ORDER BY position, label`,
-    )
-    .bind(JSON.stringify(attributeIds))
-    .all();
-  for (const c of results) (byAttribute[c.attribute_id] ??= []).push(c);
-  return byAttribute;
-}
-
 // A category with everything needed to show or fill in its items: its groups
 // in order, and the effective attribute list (group attributes first, then
 // its own), each with this category's required/searchable settings.
+// `choices` holds the pick-list values a form offers (approved, unarchived)
+// by attribute id; `allChoices` holds all of them, so items still show
+// values that were archived later. One trip to the database.
 export async function loadCategory(db, id) {
-  const category = await db.prepare("SELECT * FROM categories WHERE id = ?").bind(id).first();
+  const [found, groups, attributes, values] = await db.batch([
+    db.prepare("SELECT * FROM categories WHERE id = ?").bind(id),
+    db
+      .prepare(
+        `SELECT g.*, cg.position AS cg_position FROM category_groups cg JOIN attribute_groups g ON g.id = cg.group_id
+          WHERE cg.category_id = ? ORDER BY cg.position, g.name`,
+      )
+      .bind(id),
+    db
+      .prepare(
+        `SELECT a.*, COALESCE(s.required, 0) AS required, COALESCE(s.searchable, 0) AS searchable,
+                g.name AS group_name, cg.position AS group_position
+           FROM attributes a
+           LEFT JOIN category_groups cg ON cg.group_id = a.group_id AND cg.category_id = ?1
+           LEFT JOIN attribute_groups g ON g.id = a.group_id
+           LEFT JOIN category_attribute_settings s ON s.attribute_id = a.id AND s.category_id = ?1
+          WHERE a.archived_at IS NULL AND (cg.category_id IS NOT NULL OR a.category_id = ?1)
+          ORDER BY CASE WHEN a.group_id IS NULL THEN 1 ELSE 0 END, cg.position, a.position, a.label`,
+      )
+      .bind(id),
+    db
+      .prepare(
+        `SELECT * FROM choice_values
+          WHERE attribute_id IN (
+                SELECT a.id FROM attributes a
+                 WHERE a.type = 'choice' AND a.archived_at IS NULL
+                   AND (a.category_id = ?1 OR a.group_id IN (SELECT group_id FROM category_groups WHERE category_id = ?1)))
+          ORDER BY position, label`,
+      )
+      .bind(id),
+  ]);
+  const category = found.results[0];
   if (!category) return null;
-  const { results: groups } = await db
-    .prepare(
-      `SELECT g.*, cg.position AS cg_position FROM category_groups cg JOIN attribute_groups g ON g.id = cg.group_id
-        WHERE cg.category_id = ? ORDER BY cg.position, g.name`,
-    )
-    .bind(id)
-    .all();
-  const { results: attributes } = await db
-    .prepare(
-      `SELECT a.*, COALESCE(s.required, 0) AS required, COALESCE(s.searchable, 0) AS searchable,
-              g.name AS group_name, cg.position AS group_position
-         FROM attributes a
-         LEFT JOIN category_groups cg ON cg.group_id = a.group_id AND cg.category_id = ?
-         LEFT JOIN attribute_groups g ON g.id = a.group_id
-         LEFT JOIN category_attribute_settings s ON s.attribute_id = a.id AND s.category_id = ?
-        WHERE a.archived_at IS NULL AND (cg.category_id IS NOT NULL OR a.category_id = ?)
-        ORDER BY CASE WHEN a.group_id IS NULL THEN 1 ELSE 0 END, cg.position, a.position, a.label`,
-    )
-    .bind(id, id, id)
-    .all();
-  const choiceIds = attributes.filter((a) => a.type === "choice").map((a) => a.id);
-  const choices = await choicesFor(db, choiceIds);
-  const allChoices = await choicesFor(db, choiceIds, { current: false });
-  return { ...category, groups, attributes, choices, allChoices };
+  const choices = {};
+  const allChoices = {};
+  for (const c of values.results) {
+    (allChoices[c.attribute_id] ??= []).push(c);
+    if (c.status === "approved" && c.archived_at === null) (choices[c.attribute_id] ??= []).push(c);
+  }
+  return { ...category, groups: groups.results, attributes: attributes.results, choices, allChoices };
 }
 
 export async function loadGroup(db, id) {
@@ -137,15 +136,17 @@ export async function loadGroup(db, id) {
 }
 
 export async function loadItem(db, id) {
-  const item = await db
-    .prepare(
-      `SELECT i.*, m.display_name AS created_by_name, m.deleted_at AS created_by_deleted FROM items i JOIN members m ON m.id = i.created_by WHERE i.id = ?`,
-    )
-    .bind(id)
-    .first();
+  const [found, values] = await db.batch([
+    db
+      .prepare(
+        `SELECT i.*, m.display_name AS created_by_name, m.deleted_at AS created_by_deleted FROM items i JOIN members m ON m.id = i.created_by WHERE i.id = ?`,
+      )
+      .bind(id),
+    db.prepare("SELECT attribute_id, value FROM item_values WHERE item_id = ?").bind(id),
+  ]);
+  const item = found.results[0];
   if (!item) return null;
-  const { results } = await db.prepare("SELECT attribute_id, value FROM item_values WHERE item_id = ?").bind(id).all();
-  item.values = Object.fromEntries(results.map((r) => [r.attribute_id, r.value]));
+  item.values = Object.fromEntries(values.results.map((r) => [r.attribute_id, r.value]));
   return item;
 }
 

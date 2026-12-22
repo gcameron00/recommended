@@ -5,14 +5,13 @@
 // wrangler.toml sends "/" to the Worker first (run_worker_first) so it can
 // choose.
 
-import { page } from "../app.js";
+import { page, notFound, categoriesFor } from "../app.js";
 import * as browse from "../browse.js";
 import * as catalog from "../catalog.js";
 import * as people from "../people.js";
 import * as v from "../views-browse.js";
 import * as best from "../best.js";
 import { redirect, form } from "../lib/http.js";
-import { notFound } from "../app.js";
 import { approvedPhotos, smallUrl } from "../images.js";
 
 export const homeRoutes = [
@@ -39,14 +38,16 @@ async function home(ctx) {
     browse.trending(env, { following, limit: 11 }),
     browse.mostRecommended(env, { following }),
     browse.newest(env, { following }),
-    catalog.listCategories(env.DB),
+    categoriesFor(ctx),
     people.followingFeed(env, member.id),
     people.following(env, member.id),
     browse.favouriteTown(env, member.id),
   ]);
   const around = town ? await browse.inTown(env, town, { following }) : [];
-  await people.addFaces(env, [...trending, ...recommended, ...newest, ...around], member.id, { onlyFollowed: !!following });
-  const photos = await approvedPhotos(env, feed);
+  const [photos] = await Promise.all([
+    approvedPhotos(env, feed),
+    people.addFaces(env, [...trending, ...recommended, ...newest, ...around], member.id, { onlyFollowed: !!following }),
+  ]);
   for (const r of feed) r.photo = photos[r.photo_id] ? smallUrl(photos[r.photo_id]) : null;
   return page(
     ctx,
@@ -56,11 +57,12 @@ async function home(ctx) {
 }
 
 async function searchAll(ctx) {
+  categoriesFor(ctx);
   const q = String(ctx.url.searchParams.get("q") ?? "").trim().slice(0, 100);
   const following = followingScope(ctx);
   const results = q ? await browse.search(ctx.env, { q, sort: "recommended", following }) : [];
   await people.addFaces(ctx.env, results, ctx.member?.id, { onlyFollowed: !!following });
-  const categories = await catalog.listCategories(ctx.env.DB);
+  const categories = await categoriesFor(ctx);
   return page(ctx, q ? `Search: ${q}` : "Search", v.searchPage({ q, results, categories, member: ctx.member, following: !!following }));
 }
 
@@ -70,22 +72,25 @@ async function searchAll(ctx) {
 async function bestOfYear(ctx) {
   const year = best.validYear(ctx.params.year);
   if (!year) return notFound(ctx);
-  const categories = await catalog.listCategories(ctx.env.DB);
-  const sections = await best.bestOf(ctx.env, categories, year);
-  const mine = ctx.member && year === best.pickYear() ? await best.memberPicks(ctx.env, ctx.member.id, year) : null;
+  const categories = await categoriesFor(ctx);
+  const [sections, mine] = await Promise.all([
+    best.bestOf(ctx.env, categories, year),
+    ctx.member && year === best.pickYear() ? best.memberPicks(ctx.env, ctx.member.id, year) : null,
+  ]);
   return page(ctx, `Best of ${year}`, v.bestOfPage({ year, sections, mine }));
 }
 
 // "My top 5 of <year>": a member enters their picks for the current year.
 async function myTopFive(ctx, { error = null, status = 200 } = {}) {
   const year = best.pickYear();
-  const categories = await catalog.listCategories(ctx.env.DB);
+  const [categories, mine] = await Promise.all([categoriesFor(ctx), best.memberPicks(ctx.env, ctx.member.id, year)]);
   const sections = best.SECTIONS.map((s) => ({ ...s, category: best.matchCategory(s, categories) }));
-  const mine = await best.memberPicks(ctx.env, ctx.member.id, year);
   const options = {};
-  for (const s of sections.filter((x) => x.category)) {
-    options[s.category.id] = await best.pickOptions(ctx.env, s.category.id, ctx.member.id, year);
-  }
+  await Promise.all(
+    sections.filter((s) => s.category).map(async ({ category }) => {
+      options[category.id] = await best.pickOptions(ctx.env, category.id, ctx.member.id, year);
+    }),
+  );
   return page(
     ctx,
     `My top 5 of ${year}`,
