@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv, fakeAI, call, login } from "./helpers.mjs";
+import { makeEnv, fakeAI, call, login, lastCode } from "./helpers.mjs";
 import { stripMetadata, sniffType, MAX_BYTES } from "../src/images.js";
 
 // ---- Test images ------------------------------------------------------------
@@ -133,7 +133,7 @@ test("an established member's image goes live, cleaned, and is cached publicly",
   const served = await call(env, `/images/${image.id}.jpg`);
   assert.equal(served.status, 200);
   assert.equal(served.headers.get("Content-Type"), "image/jpeg");
-  assert.equal(served.headers.get("Cache-Control"), "public, max-age=31536000, immutable");
+  assert.equal(served.headers.get("Cache-Control"), "public, max-age=3600");
   assert.match(served.headers.get("Content-Security-Policy"), /sandbox/);
   assert.equal(served.headers.get("Set-Cookie"), null);
   assert.equal((await call(env, `/images/${image.id}.png`)).status, 404, "wrong extension");
@@ -278,6 +278,89 @@ test("members add, see and remove their profile photo", async () => {
   await call(env, "/me/photo/remove", { method: "POST", cookie });
   assert.equal(await env.DB.prepare("SELECT photo_id FROM members WHERE id = 'seed-member-1'").first("photo_id"), null);
   assert.equal(env.IMAGES.objects.size, 0);
+});
+
+// A stand-in for Cloudflare's cache (caches.default) while `fn` runs.
+async function withCache(fn) {
+  const stored = new Map();
+  globalThis.caches = {
+    default: {
+      match: async (key) => stored.get(key.url)?.clone(),
+      put: async (key, res) => void stored.set(key.url, new Response(await res.arrayBuffer(), { headers: res.headers })),
+    },
+  };
+  try {
+    return await fn(stored);
+  } finally {
+    delete globalThis.caches;
+  }
+}
+
+async function addPhoto(env, cookie, file = jpegFile()) {
+  await call(env, "/me/photo", { method: "POST", cookie, multipart: [["photo", file]] });
+  const id = await env.DB.prepare("SELECT photo_id FROM members WHERE id = 'seed-member-1'").first("photo_id");
+  return `/images/${id}.jpg`;
+}
+
+test("a cached photo stops being served as soon as it's removed, replaced or its account deleted", async () => {
+  const removals = {
+    removed: (env, cookie) => call(env, "/me/photo/remove", { method: "POST", cookie, form: {} }),
+    replaced: (env, cookie) => addPhoto(env, cookie),
+    "account deleted": async (env, cookie) => {
+      await call(env, "/me/delete", { method: "POST", cookie });
+      return call(env, "/me/delete/confirm", { method: "POST", cookie, form: { code: lastCode(env) } });
+    },
+  };
+  for (const [how, remove] of Object.entries(removals)) {
+    await withCache(async (stored) => {
+      const env = makeEnv();
+      await setJoined(env, "seed-member-1", 60);
+      const cookie = await login(env, "member1@example.com");
+      const path = await addPhoto(env, cookie);
+      assert.equal((await call(env, path)).status, 200);
+      assert.equal(stored.size, 1, "in the cache");
+      await remove(env, cookie);
+      assert.equal(stored.size, 1, "still in the cache");
+      assert.equal((await call(env, path)).status, 404, how);
+      const etag = `"${path.match(/images\/(.+)\.jpg/)[1]}"`;
+      assert.equal((await call(env, path, { headers: { "If-None-Match": etag } })).status, 404, `${how}: a browser asking again`);
+    });
+  }
+});
+
+test("a cached image is served without reading the store, and once whatever the query", async () => {
+  await withCache(async (stored) => {
+    const env = makeEnv();
+    await setJoined(env, "seed-member-1", 60);
+    const path = await addPhoto(env, await login(env, "member1@example.com"));
+    const first = new Uint8Array(await (await call(env, path)).arrayBuffer());
+    // A copy stored before December 2026 told browsers to keep it for a year.
+    const [key] = stored.keys();
+    stored.set(key, new Response(first, { headers: { "Cache-Control": "public, max-age=31536000, immutable" } }));
+    env.IMAGES.get = async () => assert.fail("read the store");
+    const again = await call(env, `${path}?x=1`);
+    assert.deepEqual(new Uint8Array(await again.arrayBuffer()), first);
+    assert.equal(again.headers.get("Content-Type"), "image/jpeg");
+    assert.equal(again.headers.get("Cache-Control"), "public, max-age=3600");
+    assert.equal(stored.size, 1);
+
+    const unchanged = await call(env, path, { headers: { "If-None-Match": again.headers.get("ETag") } });
+    assert.equal(unchanged.status, 304);
+    assert.equal(await unchanged.text(), "");
+  });
+});
+
+test("an image waiting for review is never put in the cache", async () => {
+  await withCache(async (stored) => {
+    const env = makeEnv();
+    await setJoined(env, "seed-member-1", 1);
+    const cookie = await login(env, "member1@example.com");
+    const path = await addPhoto(env, cookie);
+    const own = await call(env, path, { cookie });
+    assert.equal(own.status, 200);
+    assert.equal(own.headers.get("ETag"), null);
+    assert.equal(stored.size, 0);
+  });
 });
 
 test("only moderators and administrators see and act on the review queue", async () => {

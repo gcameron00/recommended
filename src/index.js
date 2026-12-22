@@ -45,7 +45,7 @@ export default {
       return html("Forbidden", { status: 403 });
     }
     // Routes marked noSession look up the member themselves, only if needed
-    // (serving a cached public image shouldn't touch the database).
+    // (a public image or sharing card doesn't depend on who asks).
     const member = route.noSession ? null : await currentMember(request, env);
     const ctx = { request, env, url, member, params: route.params };
 
