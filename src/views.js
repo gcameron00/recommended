@@ -7,6 +7,7 @@ import { figure, ACCEPT, IMAGE_HELP } from "./views-images.js";
 import { icon, categoryIcon, LOGO_MARK } from "./icons.js";
 import { shortDate } from "./lib/dates.js";
 import { hue } from "./views-cards.js";
+import { IMAGE_DAYS } from "./cleanup.js";
 
 const ROLE_LABELS = { member: "Member", moderator: "Moderator", admin: "Administrator" };
 
@@ -295,9 +296,13 @@ ${notice(error, "error")}
 <p class="muted">You can't change your own role, so the site always keeps at least one administrator.</p>`;
 }
 
-export function settingsPage({ settings, saved, error }) {
+export function settingsPage({ settings, saved, error, cleaned = null }) {
+  const n = (count, one) => `${count} ${one}${count === 1 ? "" : "s"}`;
+  const result = cleaned
+    ? `Clean-up done. Deleted: ${n(cleaned.codes, "login code")}, ${n(cleaned.sessions, "expired login")}, ${n(cleaned.images, "unused image")} and ${n(cleaned.times, "daily-limit record")}.`
+    : "";
   return `<h1>Admin</h1>${adminNav("/admin/settings")}
-${saved ? notice("Saved.") : ""}${notice(error, "error")}
+${saved ? notice("Saved.") : ""}${notice(error, "error")}${notice(result)}
 <h2>New-member limit</h2>
 <p>New members can post (new recommendations, including adding items, and comments) only a few times a day for their first days.</p>
 <form method="post" action="/admin/settings" class="stack">
@@ -306,5 +311,10 @@ ${saved ? notice("Saved.") : ""}${notice(error, "error")}
   <label>Posts a day allowed during it
     <input type="number" name="new_member_daily_posts" min="0" max="100" value="${e(settings.new_member_daily_posts)}" required></label>
   <button>Save</button>
+</form>
+<h2>Clean-up</h2>
+<p>Once a day the site deletes what it no longer needs: login codes a day after they expire, logins that have ended, pictures left over for ${IMAGE_DAYS} days from forms nobody sent, and the times kept for daily limits. You can also run it now.</p>
+<form method="post" action="/admin/clean-up">
+  <button class="secondary">Run the clean-up now</button>
 </form>`;
 }

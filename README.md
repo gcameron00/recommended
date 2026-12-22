@@ -107,6 +107,7 @@ src/catalog.js     categories, attribute groups, items: loading, checking, savin
 src/geo.js         address lookup (OpenStreetMap Nominatim)
 src/images.js      image uploads: checks, metadata removal, AI check, review
 src/allowance.js   daily limits on reading links and uploading images
+src/cleanup.js     the daily clean-up (Cron Trigger, 03:17 UTC; on demand from /admin/settings)
 src/recommendations.js  recommendations and the new-member posting limit
 src/duplicates.js  "is it already here?" matching
 src/browse.js      trending, most recommended, search and filters

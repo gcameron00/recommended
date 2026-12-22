@@ -89,6 +89,12 @@ binding = "AI"
 binding = "FEEDBACK_QUEUE"
 queue = "goodshout-feedback"
 
+# The daily clean-up (src/cleanup.js), at 03:17 UTC. Cron Triggers run in
+# production only: in a Preview, an administrator runs it from
+# /admin/settings.
+[triggers]
+crons = ["17 3 * * *"]
+
 # Workers Logs: one invocation log per request that reaches the Worker, plus
 # any console.log/warn/error. Static files in public/ never reach the Worker,
 # so they aren't logged. Kept 7 days. Billed by GB ingested and stored under

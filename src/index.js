@@ -26,6 +26,7 @@ import { moderationRoutes } from "./routes/moderation.js";
 import { privacyRoutes } from "./routes/privacy.js";
 import { ogRoutes } from "./routes/og.js";
 import { feedbackRoutes } from "./routes/feedback.js";
+import { cleanUp } from "./cleanup.js";
 
 const INVITE_DAYS = 14;
 const ROLES = ["member", "moderator", "admin"];
@@ -38,6 +39,12 @@ export default {
     } catch (err) {
       return errorPage(ctx, err);
     }
+  },
+
+  // The daily clean-up (the Cron Trigger in wrangler.toml, production only).
+  // An error is left to surface, so Cloudflare shows the run as failed.
+  async scheduled(controller, env) {
+    console.log(JSON.stringify({ event: "clean_up", ...(await cleanUp(env)) }));
   },
 };
 
@@ -107,6 +114,7 @@ const ROUTES = [
   ["POST", "/admin/members/:id/role", changeRole, { auth: true, admin: true }],
   ["GET", "/admin/settings", showSettings, { auth: true, admin: true }],
   ["POST", "/admin/settings", saveSettings, { auth: true, admin: true }],
+  ["POST", "/admin/clean-up", runCleanUp, { auth: true, admin: true }],
   ...catalogRoutes,
   ...imageRoutes,
   ...memberRoutes,
@@ -416,4 +424,9 @@ async function saveSettings(ctx) {
   }
   await ctx.env.DB.batch(updates);
   return redirect("/admin/settings?saved=1");
+}
+
+async function runCleanUp(ctx) {
+  const cleaned = await cleanUp(ctx.env);
+  return page(ctx, "Settings", views.settingsPage({ settings: await readSettings(ctx.env), cleaned }));
 }
