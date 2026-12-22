@@ -40,6 +40,7 @@ export function privacyPage({ member = null }) {
   <li><strong>Reports</strong> you make about content. The person reported is never told who made a report.</li>
   <li><strong>Moderation</strong>: moderators' and administrators' actions are kept in a log, which administrators can read.</li>
   <li><strong>When you sent feedback</strong>, for a day, so we can limit how often (see <a href="#feedback">Feedback</a>).</li>
+  <li><strong>When you filled in the form from a link or uploaded an image</strong>, for a day, so we can limit how often. We don't keep which link it was.</li>
 </ul>
 <p>We don't record what you view, and we don't build a profile of you for advertising or anyone else.</p>
 
