@@ -1,0 +1,30 @@
+# Once a month, Dependabot opens pull requests for newer versions of what the
+# site is built with. CI and the Preview build test each one; a human reviews
+# and merges it. Fixes for known flaws are separate: they are turned on in the
+# repository's settings and don't wait for the month.
+version: 2
+updates:
+  # Wrangler and resvg (package.json, package-lock.json).
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    # Leave a new release a week, in case it turns out to be faulty.
+    cooldown:
+      default-days: 7
+    # One pull request for small updates. A new major version, which may need
+    # changes here, gets its own.
+    groups:
+      npm-minor-and-patch:
+        update-types: [minor, patch]
+
+  # The ready-made steps used by .github/workflows.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions:
+        patterns: ["*"]

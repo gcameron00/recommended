@@ -157,6 +157,10 @@ secret put NAME` sets one for every new Preview (existing Previews keep
 theirs; use `npx wrangler preview secret put NAME --name <branch>` for one). Routes and Cron Triggers apply to production
 only. Previews need Wrangler 4.135.0 or later, pinned in `package.json`.
 
+Dependabot proposes dependency updates once a month (`.github/dependabot.yml`).
+Before merging one that updates Wrangler, check that its Preview build passed
+and the Preview opens.
+
 Preview URLs are protected by Cloudflare Access: only allowed reviewers can
 open them.
 
