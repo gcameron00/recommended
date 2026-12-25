@@ -167,7 +167,9 @@ export async function aiCheck(env, bytes, type) {
     }
     return { scores, highest: Math.max(...Object.values(scores)) };
   } catch (err) {
-    console.error("AI image check failed", err);
+    // Workers Logs keeps an Error's stack trace but not its message, so log
+    // the message as text (here and wherever an error is logged).
+    console.error(`AI image check failed: ${err?.message ?? err}`, err);
     return null;
   }
 }
@@ -250,7 +252,7 @@ export async function smallCopy(env, image) {
       .output({ format: "image/webp", quality: 80, anim: false });
     bytes = await result.response().arrayBuffer();
   } catch (err) {
-    console.error("Small copy failed", image.id, err);
+    console.error(`Small copy failed for ${image.id}: ${err?.message ?? err}`, err);
     return null;
   }
   await env.IMAGES.put(key, bytes, { httpMetadata: { contentType: "image/webp" } });

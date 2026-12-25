@@ -298,7 +298,7 @@ export async function fillDerived(env, category, values, previous = {}) {
         if (found) values[location.id] = JSON.stringify({ ...place, lat: found.lat, lon: found.lon });
       }
     } catch (err) {
-      console.error("Location lookup failed", err);
+      console.error(`Location lookup failed: ${err?.message ?? err}`, err);
     }
     if (!found) {
       clear();

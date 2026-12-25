@@ -83,7 +83,7 @@ async function geocode(ctx) {
   try {
     return Response.json({ results: await geo.search(ctx.env, q) });
   } catch (err) {
-    console.error("Address search failed", err);
+    console.error(`Address search failed: ${err?.message ?? err}`, err);
     return Response.json({ results: [], error: "The address search isn't answering. Try again shortly." }, { status: 502 });
   }
 }
