@@ -98,6 +98,7 @@ and Previews replicate production with their own data. Details in
 ```
 docs/idea.md       the concept: what the site is and the decisions made so far
 docs/plan.md       how we build it: working practices, phases, open decisions
+docs/lessons.md    rules learnt from errors in earlier projects
 migrations/        D1 migrations, applied to production and preview databases
 public/            static files, served directly by Workers Assets
 seeds/preview.sql  fake data loaded into the preview database on every Preview build
