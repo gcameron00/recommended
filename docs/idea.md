@@ -187,6 +187,8 @@ When a visitor comes to the site it displays the most recommended and trending i
 
 Visitors may search by name, and filter a category by its searchable attributes (for example cuisine and town for restaurants, or genre and year for TV series), sorting by most recommended, trending, newest or name.
 
+Search engines and AI assistants may read the public pages, except filtered category pages and searches, which only repeat them. Using what members write to train AI models is refused (`robots.txt`).
+
 Members may flag (report) an item, recommendation or comment for moderation, selecting from a list of reasons and optionally adding details (see Moderation). They can't report their own content, and the author isn't told who reported it.
 
 ## Moderation

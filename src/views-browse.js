@@ -1,7 +1,7 @@
 // The members' home page, search results, and category pages with filters.
 
 import { escape as e } from "./lib/http.js";
-import { SORTS } from "./browse.js";
+import { SORTS, DEFAULT_SORT } from "./browse.js";
 import { icon, categoryIcon } from "./icons.js";
 import { when } from "./lib/dates.js";
 import { avatar, card, faces, hue, itemRow, picture, shelf } from "./views-cards.js";
@@ -127,15 +127,16 @@ ${q ? itemList(results, { empty }) : ""}`;
 
 // The address of the category page with some parameters changed: `drop`
 // removes one name=value pair (or every value of a name, without a value),
-// `add` adds pairs.
+// `add` adds pairs. The same filters always give the same address, whatever
+// order they were chosen in: pairs are sorted, and ones that change nothing
+// (empty, repeated, the default sort) left out. Otherwise crawlers find every
+// order of every set of filters (issue #62).
 function withParams(base, params, { drop = [], add = [] } = {}) {
-  const next = new URLSearchParams();
-  for (const [k, v] of params) {
-    if (drop.some(([dk, dv]) => dk === k && (dv === undefined || dv === v))) continue;
-    next.append(k, v);
-  }
-  for (const [k, v] of add) next.append(k, v);
-  const qs = next.toString();
+  const kept = [...params].filter(([k, v]) => !drop.some(([dk, dv]) => dk === k && (dv === undefined || dv === v)));
+  const pairs = [...kept, ...add]
+    .filter(([k, v]) => v !== "" && !(k === "sort" && v === DEFAULT_SORT))
+    .map((pair) => new URLSearchParams([pair]).toString());
+  const qs = [...new Set(pairs)].sort().join("&");
   return qs ? `${base}?${qs}` : base;
 }
 

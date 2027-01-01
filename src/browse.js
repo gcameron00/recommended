@@ -45,6 +45,7 @@ const ORDER = {
   name: "i.name COLLATE NOCASE",
 };
 export const SORTS = { recommended: "Most recommended", trending: "Trending", newest: "Newest", name: "Name" };
+export const DEFAULT_SORT = "recommended";
 
 // A ranked list. `where` narrows it (its binds are ?4 on).
 // `following` is the id of a member whose followed people
