@@ -131,7 +131,7 @@ async function browseCategory(ctx) {
   if (!category || category.archived_at) return notFound(ctx, "category");
   const params = ctx.url.searchParams;
   const q = String(params.get("q") ?? "").trim().slice(0, 100);
-  const sort = lists.SORTS[params.get("sort")] ? params.get("sort") : "recommended";
+  const sort = lists.SORTS[params.get("sort")] ? params.get("sort") : lists.DEFAULT_SORT;
   const following = followingScope(ctx);
   const find = async (filters, chosen) => {
     const items = await lists.search(ctx.env, { categoryId: category.id, q, filters, chosen, sort, following });

@@ -56,6 +56,8 @@ log. Phase 7's privacy part is in: a public privacy page (`/privacy`), and
 download all of it as JSON, and delete their account (after an emailed code).
 It names who runs the site and gives privacy@ and security@ addresses, also
 in `/.well-known/security.txt` (renew its `Expires` every December).
+`public/robots.txt` closes filtered category pages and searches to crawlers, and
+refuses AI training.
 Shared links show a preview card: each item gets one drawn with its name,
 category, town or year, recommendation count and photo; other pages use the
 site's card. Saved to a phone's home screen, the site has its own icon and
