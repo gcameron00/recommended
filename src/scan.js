@@ -257,7 +257,13 @@ export function fromGoogleMaps(rawUrl) {
   const isSearch = url.pathname === "/search" && url.searchParams.has("q");
   if (!isMaps && !isSearch) return null;
 
-  const path = decodeURIComponent(url.pathname.replace(/\+/g, " "));
+  let path;
+  try {
+    path = decodeURIComponent(url.pathname.replace(/\+/g, " "));
+  } catch {
+    // A broken address, such as a link cut off inside "%C3%A9".
+    return null;
+  }
   const exact = /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/.exec(url.href);
   const at = /@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/.exec(url.href);
   const text = /\/maps\/(?:place|search)\/([^/@]+)/.exec(path)?.[1] ?? url.searchParams.get("query") ?? url.searchParams.get("q") ?? "";

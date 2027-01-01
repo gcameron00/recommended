@@ -140,6 +140,9 @@ test("Google Maps links give a name, address or map point", () => {
   assert.equal(g("https://www.google.com/maps/?cid=123")?.name ?? null, null);
   assert.equal(g("https://www.google.com/webhp"), null);
   assert.equal(g("https://example.com/maps/place/X/@1,2"), null);
+  // Broken percent-encoding, such as a link that was cut off.
+  assert.equal(g("https://www.google.com/maps/place/%8A/@46.8,9.2,17z"), null);
+  assert.equal(facts(null, { url: "https://www.google.com/maps/place/Caf%C3" }).point, null);
 });
 
 test("pick-list values match ignoring case, accents and plurals", () => {
